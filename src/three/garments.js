@@ -780,22 +780,22 @@ export function paintCollar(jersey, meta) {
   const wCm = (meta.collar?.width || 0.03) * 100;
   const bands = Array.isArray(jersey.collar) ? jersey.collar
     : [[jersey.collar || jersey.base, wCm]];
-  const v0 = 0.08, v1 = 0.95;
-  ctx.fillStyle = bands[0][0] || jersey.base;
-  ctx.fillRect(0, 0, W, H);
-  let acc = 0;
+  // Bands are listed from the neck edge outward. On the collar mesh the canvas's top row is the
+  // OUTER edge (tools/build_player.py), so distances from the neck are measured from the bottom.
+  const v0 = 0.05, v1 = 0.92;
   const total = Math.max(wCm, bands.reduce((a, [, w]) => a + w, 0));
-  for (const [col, w] of bands) {
-    const y0 = (v0 + (acc / total) * (v1 - v0)) * H;
-    acc += w;
-    const y1 = (v0 + (acc / total) * (v1 - v0)) * H;
-    ctx.fillStyle = col || jersey.base;
-    ctx.fillRect(0, y0, W, y1 - y0 + 0.5);
-  }
-  // anything past the last band is jersey colour
-  const yEnd = (v0 + (acc / total) * (v1 - v0)) * H;
+  const yAt = (cm) => H - (v0 + (cm / total) * (v1 - v0)) * H;
+  // anything past the last band is jersey colour; the rolled neck edge continues the first band
   ctx.fillStyle = jersey.base;
-  ctx.fillRect(0, yEnd, W, H - yEnd);
+  ctx.fillRect(0, 0, W, H);
+  ctx.fillStyle = bands[0][0] || jersey.base;
+  ctx.fillRect(0, yAt(0), W, H - yAt(0));
+  let acc = 0;
+  for (const [col, w] of bands) {
+    ctx.fillStyle = col || jersey.base;
+    ctx.fillRect(0, yAt(acc + w), W, yAt(acc) - yAt(acc + w) + 0.5);
+    acc += w;
+  }
   if (jersey.collarStars) {
     // small stars set into the front of the collar either side of the V (Patriots Nor'easter)
     const { c: col, n = 3 } = jersey.collarStars;
