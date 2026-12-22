@@ -32,6 +32,7 @@ import { trace, growMitred, pathBox } from './outline.js';
 // its bottom left, y UP, holes by even-odd fill. It wins over the parametric digit; missing digits fall back to that.
 // adv: { 1: 0.4 }: advance widths of glyphs (default: the path's own width, moved to start at x = 0); kern: { 74: -0.03 }:
 // extra space between two digits, for both kinds. Glyphs aren't slanted unless slant is set.
+// lead: { 0: 'M...', ... }: outlines used instead for the first digit of a two-digit number (Vikings).
 // join: 'round' rounds the corners of the outlines (default: cut sharp, following the figure).
 const BASE = {
   W: 0.6, th: 0.165, tv: 0.19, m: 0.53, hook: 0.2, ro: 0.1, ri: 0.04, rt: 0.02, cut: 'round',
@@ -207,8 +208,8 @@ const poly = (pts) => (g) => { pts.forEach(([x, y], i) => (i ? g.lineTo(x, y) : 
 // Each digit is a list of [+/-, shape] operations applied in order, plus its
 // advance width.
 
-function digit(d, S) {
-  const path = S.glyphs?.[d];
+function digit(d, S, first = false) {
+  const path = (first && S.lead?.[d]) || S.glyphs?.[d];
   if (path) {
     const box = pathBox(path), adv = S.adv?.[d];
     return { path, dx: adv == null ? -box[0] : 0, width: adv ?? box[2] - box[0] };
@@ -495,7 +496,7 @@ export function numeralPattern(p) {
 export function numeralLayers(text, colors, styleKey, { o1 = 0.05, o2 = 0.045, shadow = null, fillPattern = null, px = 300 } = {}) {
   const S = numeralStyle(styleKey) || numeralStyle('block');
   const chars = [...String(text)].filter((ch) => /\d/.test(ch));
-  const digits = chars.map((ch) => digit(ch, S));
+  const digits = chars.map((ch, i) => digit(ch, S, i === 0 && chars.length > 1));
   // space after each digit
   const gaps = chars.map((ch, i) => (i < chars.length - 1 ? S.gap + (S.kern?.[ch + chars[i + 1]] || 0) : 0));
   if (!digits.length) return null;
