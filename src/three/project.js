@@ -28,6 +28,32 @@ function meshData(mesh, root) {
   return d;
 }
 
+// The cloth's direction with its folds ironed out: normals averaged over about 2 cm. What a decal covers is
+// decided by this, or a crease that happens to turn away would leave a slit in the artwork.
+function broad(d) {
+  if (d.B) return d.B;
+  const { P, N, I, n } = d, id = new Uint32Array(n), at = new Map();
+  for (let i = 0; i < n; i++) {
+    const k = `${Math.round(P[i * 3] * 1e5)},${Math.round(P[i * 3 + 1] * 1e5)},${Math.round(P[i * 3 + 2] * 1e5)}`;
+    if (!at.has(k)) at.set(k, at.size);
+    id[i] = at.get(k);
+  }
+  const m = at.size; let A = new Float32Array(m * 3);
+  for (let i = 0; i < n * 3; i++) A[id[(i / 3) | 0] * 3 + (i % 3)] = N[i];
+  for (let pass = 0; pass < 8; pass++) {
+    const Q = A.slice();
+    for (let t = 0; t < I.length; t += 3) for (let e = 0; e < 3; e++) {
+      const a = id[I[t + e]] * 3, b = id[I[t + (e + 1) % 3]] * 3;
+      for (let k = 0; k < 3; k++) { Q[a + k] += A[b + k]; Q[b + k] += A[a + k]; }
+    }
+    for (let i = 0; i < m * 3; i += 3) { const l = Math.hypot(Q[i], Q[i + 1], Q[i + 2]) || 1; Q[i] /= l; Q[i + 1] /= l; Q[i + 2] /= l; }
+    A = Q;
+  }
+  const B = (d.B = new Float32Array(n * 3));
+  for (let i = 0; i < n; i++) for (let k = 0; k < 3; k++) B[i * 3 + k] = A[id[i] * 3 + k];
+  return B;
+}
+
 // Nearest hit of a ray with the meshes: { point, normal } (normal faces the ray's origin).
 export function castRay(meshes, root, origin, dir) {
   const [ox, oy, oz] = origin.toArray(), D = dir.clone().normalize(), dx = D.x, dy = D.y, dz = D.z;
@@ -80,15 +106,20 @@ export function patchNormal(meshes, root, hit, r) {
 // as a geometry with uv across the box and the cloth's own normals and occlusion. Null when empty.
 // Where the cloth turns away the decal ends on the line where it reaches `minDot`, cut through the
 // triangles, not on a ragged row of whole ones; or, with `cut` ([normal, offset]), on that plane.
-export function projectDecal(mesh, root, centre, X, Y, Z, size, face, minDot = 0.35, cut = null) {
-  const { P, N, C, I, n } = meshData(mesh, root);
+// `wrap`: lay the decal round a cylinder of this radius along Y behind the centre (a mark that goes round the
+// arm) instead of flat along Z.
+export function projectDecal(mesh, root, centre, X, Y, Z, size, face, minDot = 0.35, cut = null, wrap = 0) {
+  const data = meshData(mesh, root), { P, N, C, I, n } = data, B = broad(data);
   const hx = size.x / 2, hy = size.y / 2, hz = size.z / 2;
+  const toward = (k, t) => { const s = Math.sin(t), c = Math.cos(t); return B[k] * (Z.x * c + X.x * s) + B[k + 1] * (Z.y * c + X.y * s) + B[k + 2] * (Z.z * c + X.z * s); };
   const L = new Float32Array(n * 3), S = new Float32Array(n), out = new Uint8Array(n);
   for (let i = 0, k = 0; i < n; i++, k += 3) {
     const x = P[k] - centre.x, y = P[k + 1] - centre.y, z = P[k + 2] - centre.z;
-    const a = L[k] = x * X.x + y * X.y + z * X.z, b = L[k + 1] = x * Y.x + y * Y.y + z * Y.z, c = L[k + 2] = x * Z.x + y * Z.y + z * Z.z;
+    let a = x * X.x + y * X.y + z * X.z, b = x * Y.x + y * Y.y + z * Y.z, c = x * Z.x + y * Z.y + z * Z.z, turn = 0;
+    if (wrap) { turn = Math.atan2(a, c + wrap); c = Math.hypot(a, c + wrap) - wrap; a = turn * wrap; }
+    L[k] = a; L[k + 1] = b; L[k + 2] = c;
     out[i] = (a < -hx ? 1 : 0) | (a > hx ? 2 : 0) | (b < -hy ? 4 : 0) | (b > hy ? 8 : 0) | (c < -hz ? 16 : 0) | (c > hz ? 32 : 0);
-    S[i] = cut ? P[k] * cut[0].x + P[k + 1] * cut[0].y + P[k + 2] * cut[0].z - cut[1] : N[k] * face.x + N[k + 1] * face.y + N[k + 2] * face.z - minDot;
+    S[i] = cut ? P[k] * cut[0].x + P[k + 1] * cut[0].y + P[k + 2] * cut[0].z - cut[1] : (wrap ? toward(k, turn) : B[k] * face.x + B[k + 1] * face.y + B[k + 2] * face.z) - minDot;
     if (S[i] < 0) out[i] |= 64;
   }
   // vertex: position, normal, colour, local x y
@@ -98,18 +129,18 @@ export function projectDecal(mesh, root, centre, X, Y, Z, size, face, minDot = 0
     uv.push(p[9] / size.x + 0.5, p[10] / size.y + 0.5);
     return pos.length / 3 - 1;
   };
-  const vert = (i) => [P[i * 3], P[i * 3 + 1], P[i * 3 + 2], N[i * 3], N[i * 3 + 1], N[i * 3 + 2], C[i * 3], C[i * 3 + 1], C[i * 3 + 2], L[i * 3], L[i * 3 + 1], -S[i]];
+  const vert = (i) => [P[i * 3], P[i * 3 + 1], P[i * 3 + 2], N[i * 3], N[i * 3 + 1], N[i * 3 + 2], C[i * 3], C[i * 3 + 1], C[i * 3 + 2], L[i * 3], L[i * 3 + 1], -S[i], L[i * 3 + 2]];
   const shared = (i) => { let k = remap.get(i); if (k === undefined) remap.set(i, (k = push(vert(i)))); return k; };
   for (let t = 0; t < I.length; t += 3) {
     const a = I[t], b = I[t + 1], c = I[t + 2];
     if (out[a] & out[b] & out[c]) continue;
     const o = out[a] | out[b] | out[c];
-    if (o & 48 && (out[a] & 48 || out[b] & 48 || out[c] & 48)) continue;       // straddles the depth limits
-    const sx = N[a * 3] + N[b * 3] + N[c * 3], sy = N[a * 3 + 1] + N[b * 3 + 1] + N[c * 3 + 1], sz = N[a * 3 + 2] + N[b * 3 + 2] + N[c * 3 + 2];
-    if ((sx * face.x + sy * face.y + sz * face.z) / (Math.hypot(sx, sy, sz) || 1) < minDot - 0.3) continue;
+    if (wrap && Math.max(L[a * 3], L[b * 3], L[c * 3]) - Math.min(L[a * 3], L[b * 3], L[c * 3]) > wrap * 3) continue;   // across the back of the cylinder
+    const sx = B[a * 3] + B[b * 3] + B[c * 3], sy = B[a * 3 + 1] + B[b * 3 + 1] + B[c * 3 + 1], sz = B[a * 3 + 2] + B[b * 3 + 2] + B[c * 3 + 2];
+    if (!wrap && (sx * face.x + sy * face.y + sz * face.z) / (Math.hypot(sx, sy, sz) || 1) < minDot - 0.3) continue;
     if (!o) { idx.push(shared(a), shared(b), shared(c)); continue; }
     let poly = [vert(a), vert(b), vert(c)];
-    for (const [k, h, s] of [[9, hx, 1], [9, hx, -1], [10, hy, 1], [10, hy, -1], [11, 0, 1]]) {
+    for (const [k, h, s] of [[9, hx, 1], [9, hx, -1], [10, hy, 1], [10, hy, -1], [11, 0, 1], [12, hz, 1], [12, hz, -1]]) {
       const next = [];
       for (let i = 0; i < poly.length; i++) {
         const p = poly[i], q = poly[(i + 1) % poly.length], dp = h - p[k] * s, dq = h - q[k] * s;

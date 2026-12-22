@@ -199,6 +199,14 @@ for s in 'LR':
 corner_v = np.zeros((len(JP.Q), 4))
 torso = JP.panel < 2
 corner_v[torso] = vz[JP.Q[torso]]
+# the back panel runs over the crest of the shoulder to its seam on the front slope: by height alone that strip
+# would share its texels with the back just behind the crest, so v runs on past the crest by the cloth's length
+_vb = vz.copy()
+for _k in np.where(np.abs(np.arange(2 * JP.H + 1) - JP.H) >= JP.KN)[0]:
+    _c = JP.back[:, _k]; _t = int(vz[_c].argmax())
+    _vb[_c[_t:]] = vz[_c[_t]] + np.concatenate([[0], np.cumsum(seg(W[_c[_t:]]))]) / (z1 - z0)
+corner_v[JP.panel == 1] = _vb[JP.Q[JP.panel == 1]]
+print('  highest v on the back panel', round(float(corner_v[JP.panel == 1].max()), 3))
 for s, p in (('L', 2), ('R', 3)):
     vv = np.zeros(JP.n); vv[JP.sleeve[s].ravel()] = (LS[s] / SLEN).ravel()
     corner_v[JP.panel == p] = vv[JP.Q[JP.panel == p]]

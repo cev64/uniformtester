@@ -379,7 +379,7 @@ export class Player {
   // `axis` projects along a fixed world direction instead of the hit face's normal; `order` is the renderOrder.
   // `inside` draws on the inner face of the cloth (seen through the neck opening): the decal is
   // oriented along `axis` but kept on triangles facing the other way, and rendered back-side.
-  decal(meshes, hit, width, height, texture, { up = new THREE.Vector3(0, 1, 0), depth = 0.18, rough = 0.6, minDot = 0.35, finish = null, normal = null, axis = null, order = 2, inside = false, cut = null } = {}) {
+  decal(meshes, hit, width, height, texture, { up = new THREE.Vector3(0, 1, 0), depth = 0.18, rough = 0.6, minDot = 0.35, finish = null, normal = null, axis = null, order = 2, inside = false, cut = null, wrap = 0 } = {}) {
     if (!hit || !texture) return;
     // aimed along the cloth's mean direction under the decal, not one fold's
     const n = axis ? axis.clone().normalize() : patchNormal(meshes, this.group, hit, Math.max(0.02, Math.min(width, height) * 0.5));
@@ -393,7 +393,7 @@ export class Player {
       : new THREE.MeshPhysicalMaterial({ ...common, roughness: rough, sheen: 0.2, side: inside ? THREE.BackSide : THREE.FrontSide });
     let used = false;
     for (const mesh of meshes) {
-      const geo = projectDecal(mesh, this.group, hit.point, X, Y, n, new THREE.Vector3(width, height, depth), inside ? n.clone().negate() : n, minDot, cut);
+      const geo = projectDecal(mesh, this.group, hit.point, X, Y, n, new THREE.Vector3(width, height, depth), inside ? n.clone().negate() : n, minDot, cut, wrap);
       if (!geo) continue;
       const d = new THREE.Mesh(geo, mat);
       used = true;
@@ -573,8 +573,9 @@ export class Player {
       const c = document.createElement('canvas'); c.width = W; c.height = H;
       const ctx = c.getContext('2d');
       // seen from behind the decal's +u runs toward world -x: the left shoulder's outer end is at u = 0
-      const P = ([x, y]) => [(sx > 0 ? x1 - x * reach : x * reach - x0) * ppm, (yT - sh.y - y) * ppm];
-      if (stripes) stripeGroup(ctx, P, stripes.back || [0.205, 0.17, -0.03], yT - sh.y, stripes.bands, stripes.cut);
+      const at = (k) => ([x, y]) => [(sx > 0 ? x1 - x * k : x * k - x0) * ppm, (yT - sh.y - y) * ppm], P = at(reach);
+      // stripes stay in true metres, as their front half does, or the two would not meet on the pad top
+      if (stripes) stripeGroup(ctx, at(1), stripes.back || [0.205, 0.17, -0.03], yT - sh.y, stripes.bands, stripes.cut);
       for (const [col, pts, r = 0] of spec.shapes) {
         ctx.fillStyle = col;
         ctx.beginPath();
@@ -831,7 +832,7 @@ export class Player {
         const meshes = [...sleeves, ...torso];
         const hit = this.raycast(meshes, at.clone().add(dir.clone().multiplyScalar(0.6)), dir.clone().negate());
         const size = sp.size || 0.1;
-        const opts = { depth: where === 'top' ? 0.2 : 0.14, style: patchStyle, up, minDot: sp.minDot ?? 0.2 };
+        const opts = { depth: where === 'top' ? 0.2 : where === 'outer' ? 0.26 : 0.14, style: patchStyle, up, minDot: sp.minDot ?? 0.2, wrap: sp.t === 'sleevehorn' ? 0.095 : 0 };
         if (sp.img && logos[logoKey(sp.img)]) this.image(meshes, hit, size, logos[logoKey(sp.img)], opts);
         else {
           const c = paintLogo(sp, facing);

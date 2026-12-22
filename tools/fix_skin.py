@@ -28,7 +28,8 @@ bg = (dist < 9) & (var < 5)
 skin = ~bg
 
 yy, xx = np.mgrid[0:H, 0:W] / np.array([H, W])[:, None, None]
-face = (xx > 0.63) & (yy > 0.17) & (yy < 0.86)        # head island (face + scalp)
+arm = (xx < 0.758) & (yy < 0.262 - (xx - 0.63) * 0.40)   # the tip of the left arm reaches in beside the head
+face = (xx > 0.63) & (yy > 0.17) & (yy < 0.86) & ~arm  # head island (face + scalp)
 extremities = (yy > 0.8) & (xx < 0.8)                  # hands, feet, small parts
 body = skin & ~face & ~extremities
 
