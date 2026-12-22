@@ -411,6 +411,20 @@ export class StageSet {
     r.shadowMap.enabled = autoShadow;
   }
 
+  // Is any of the floor that mirrors the player in the frame?
+  reflectionInView(camera) {
+    const v = new THREE.Vector3();
+    camera.updateMatrixWorld();
+    // the mirror image of him from the knees down, which is all the floor shows
+    for (const y of [0, -0.45]) for (const x of [-0.45, 0.45]) for (const z of [-0.45, 0.45]) {
+      v.set(x, y, z).applyMatrix4(camera.matrixWorldInverse);
+      if (v.z > -0.1) return true;
+      v.applyMatrix4(camera.projectionMatrix);
+      if (v.y > -1 && v.y < 1.2) return true;
+    }
+    return false;
+  }
+
   // The player mirrored in the floor: only the parts low enough to show, at a
   // fraction of the resolution (the floor blurs it anyway).
   renderReflection(scene, camera, player, w, h, scale) {
@@ -423,9 +437,8 @@ export class StageSet {
     const fwd = new THREE.Vector3(0, 0, -1).transformDirection(camera.matrixWorld);
     const up = new THREE.Vector3(0, 1, 0).transformDirection(camera.matrixWorld);
     flip(pos); flip(fwd); flip(up);
-    cam.up.copy(up);
     cam.position.copy(pos);
-    cam.lookAt(pos.clone().add(fwd));
+    cam.quaternion.setFromRotationMatrix(new THREE.Matrix4().lookAt(pos, pos.clone().add(fwd), up));
     cam.updateMatrix();
     cam.updateMatrixWorld(true);
     cam.projectionMatrix.copy(camera.projectionMatrix);
@@ -436,10 +449,14 @@ export class StageSet {
     for (const o of this.highParts(player)) if (o.visible) { o.visible = false; hidden.push(o); }
     this.mesh.visible = false;
     const old = r.getClearColor(new THREE.Color()), oldA = r.getClearAlpha();
+    // the shadow map waits for the main pass, when the whole player is there to cast it
+    const shadows = r.shadowMap.needsUpdate;
+    r.shadowMap.needsUpdate = this.uniforms.uShadow.value ? false : shadows;     // (the very first frame has none yet)
     r.setClearColor(0x000000, 0);
     r.setRenderTarget(this.reflect);
     r.clear();
     r.render(scene, cam);
+    r.shadowMap.needsUpdate = shadows;
     r.setRenderTarget(null);
     r.setClearColor(old, oldA);
     this.mesh.visible = true;
@@ -460,7 +477,7 @@ export class StageSet {
       if (!o.isMesh) return;
       let p = o; while (p) { if (p === player.helmet?.group) return; p = p.parent; }
       box.setFromObject(o);
-      if (box.min.y > 0.62) list.push(o);
+      if (box.min.y > 0.42 || player.meshes?.lace?.includes(o)) list.push(o);
     });
     this.high = { list, stamp: player.decals?.length, token: player.token };
     return list;

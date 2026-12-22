@@ -9,7 +9,7 @@ import { FullScreenQuad } from 'three/addons/postprocessing/Pass.js';
 // ── tone curve ──
 // Colour-true: straight through the mid tones so team colours land on their
 // hex, then a soft shoulder on the brightest channel that keeps the hue.
-const TONE = { start: 0.58, toe: 0.68, desat: 0.08 };
+const TONE = { start: 0.58, toe: 0.85, desat: 0.08 };
 const TONE_GLSL = /* glsl */`
 vec3 toneMap(vec3 c) {
   c = max(c, 0.0);
