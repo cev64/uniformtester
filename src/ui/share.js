@@ -40,11 +40,11 @@ export async function saveImage(state, teams, stages) {
     const tx = right ? x0 + half - m - box - 28 : x0 + m + box + 28;
     ctx.fillStyle = '#a9acb2';
     ctx.font = '500 26px "Mona Sans", sans-serif';
-    ctx.fillText(team.city, tx, y + 24);
+    ctx.fillText(team.city, tx, y + 12);
     ctx.fillStyle = '#f4f3f0';
     ctx.font = '850 104px "Mona Sans", "Barlow Condensed", sans-serif';
     if ('fontStretch' in ctx) ctx.fontStretch = 'condensed';
-    ctx.fillText(team.name.toUpperCase(), tx, y + 106);
+    ctx.fillText(team.name.toUpperCase(), tx, y + 108);
     if ('fontStretch' in ctx) ctx.fontStretch = 'normal';
   }
   const blob = await new Promise((r) => c.toBlob(r, 'image/png'));

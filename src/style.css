@@ -81,12 +81,12 @@ button { background: none; border: 0; padding: 0; cursor: pointer; text-align: i
   content: ""; position: absolute; z-index: 1; inset: 0; pointer-events: none;
   background:
     linear-gradient(to bottom, rgb(10 11 13 / 0.84), rgb(10 11 13 / 0.6) 44px, rgb(10 11 13 / 0.16) 90px, transparent 130px),
-    linear-gradient(to right, rgb(10 11 13 / 0.78), rgb(10 11 13 / 0.5) calc(var(--m) + var(--col) * 0.6), transparent calc(var(--m) + var(--col) + 60px));
+    linear-gradient(to right, rgb(10 11 13 / 0.88), rgb(10 11 13 / 0.72) calc(var(--m) + var(--col) * 0.6), transparent calc(var(--m) + var(--col) + 60px));
 }
 .half[data-side="1"]::after {
   background:
     linear-gradient(to bottom, rgb(10 11 13 / 0.84), rgb(10 11 13 / 0.6) 44px, rgb(10 11 13 / 0.16) 90px, transparent 130px),
-    linear-gradient(to left, rgb(10 11 13 / 0.78), rgb(10 11 13 / 0.5) calc(var(--m) + var(--col) * 0.6), transparent calc(var(--m) + var(--col) + 60px));
+    linear-gradient(to left, rgb(10 11 13 / 0.88), rgb(10 11 13 / 0.72) calc(var(--m) + var(--col) * 0.6), transparent calc(var(--m) + var(--col) + 60px));
 }
 .canvas { position: absolute; inset: 0; opacity: 0; transition: opacity 0.6s var(--ease); }
 .canvas canvas { display: block; width: 100% !important; height: 100% !important; touch-action: none; cursor: grab; outline: none; }
