@@ -3,79 +3,41 @@
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
-  <title>Gridiron Uniform Lab</title>
-  <meta name="description" content="Mix and match every NFL team's 2026 helmets, jerseys, pants and socks on a 3D player, and stage matchups side by side." />
+  <title>Uniform Lab</title>
+  <meta name="description" content="Pick the uniforms for any NFL matchup. Every team's 2026 helmets, jerseys, pants and socks on a 3D player." />
+  <meta name="theme-color" content="#0a0b0d" />
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Cpath fill='%230a0b0d' d='M0 0h32v32H0z'/%3E%3Cpath fill='%23f4f3f0' d='M6 7h6v11.500q0 2 2 2h4q2 0 2-2V7h6v13q0 6-6 6h-8q-6 0-6-6z'/%3E%3C/svg%3E" />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <!-- interface face -->
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Mona+Sans:wdth,wght@75..125,400..900&display=swap" />
+  <!-- lettering on the uniforms: src/three/fonts.js needs every one of these -->
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Abril+Fatface&family=Alfa+Slab+One&family=Anton&family=Bree+Serif:wght@700&family=Barlow+Condensed:wght@500;600;700;800&family=Barlow:wght@400;500;600&family=Big+Shoulders+Display:wght@700;800;900&family=Cinzel:wght@700;800;900&family=Graduate&family=Jost:wght@600;700;800&family=Russo+One&family=Saira+Condensed:wght@600;700;800&family=Saira+Semi+Condensed:wght@700;800&family=Teko:wght@500;600;700&family=Oswald:wght@500;600;700&family=Rye&family=Pirata+One&family=Yellowtail&display=swap" />
   <link rel="stylesheet" href="./src/style.css" />
 </head>
 <body>
-  <header class="topbar">
-    <div class="brand">
-      <svg class="brand-mark" viewBox="0 0 40 40" aria-hidden="true">
-        <path d="M6 30 C6 12 18 4 26 4 C35 4 38 12 38 20 L38 24 L31 24 L29 30 L20 31 L17 36 L9 36 Z" fill="currentColor"/>
-        <path d="M9 20 C10 9 19 5 26 5.5" stroke="#0b0e0d" stroke-width="3" fill="none"/>
-      </svg>
-      <div>
-        <div class="brand-name">Uniform Lab</div>
-        <div class="brand-sub">2026 season · all 32 teams</div>
-      </div>
+  <header class="bar">
+    <h1 class="wordmark">Uniform Lab</h1>
+    <div class="modes" role="radiogroup" aria-label="Mode">
+      <button type="button" role="radio" data-mode="matchup" aria-checked="false">Matchup</button>
+      <button type="button" role="radio" data-mode="single" aria-checked="false">Single team</button>
     </div>
-    <div class="modes" role="tablist" aria-label="Mode">
-      <button id="mode-single" role="tab" data-mode="single" aria-selected="true">Locker Room</button>
-      <button id="mode-matchup" role="tab" data-mode="matchup" aria-selected="false">Matchup</button>
-    </div>
+    <div class="tools" role="toolbar" aria-label="Tools"></div>
   </header>
 
-  <main class="app" id="app" data-mode="single">
-    <section class="stage-wrap" aria-label="3D preview">
-      <div class="stages">
-        <div class="stage-slot" data-side="0">
-          <div class="stage-canvas" id="stage-0"></div>
-          <div class="stage-label" id="label-0"></div>
-        </div>
-        <div class="vs" aria-hidden="true">VS</div>
-        <div class="stage-slot" data-side="1">
-          <div class="stage-canvas" id="stage-1"></div>
-          <div class="stage-label" id="label-1"></div>
-        </div>
-      </div>
-      <div class="stage-tools">
-        <div class="seg" role="group" aria-label="Camera">
-          <button data-view="front">Front</button>
-          <button data-view="three">¾</button>
-          <button data-view="side">Side</button>
-          <button data-view="back">Back</button>
-          <button data-view="helmet">Helmet</button>
-        </div>
-        <button class="tool" id="spin" aria-pressed="false" title="Turntable">
-          <svg viewBox="0 0 20 20" aria-hidden="true"><path d="M16 10a6 6 0 1 1-2-4.5M16 3v3.5h-3.5" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>
-          Spin
-        </button>
-        <button class="tool" id="shuffle" title="Random combo">
-          <svg viewBox="0 0 20 20" aria-hidden="true"><path d="M3 6h3l7 8h4M13 6h4M3 14h3l2-2.4M15 4l2 2-2 2M15 12l2 2-2 2" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>
-          Shuffle
-        </button>
-      </div>
-      <p class="webgl-error" id="webgl-error" hidden>This browser couldn't start 3D graphics (WebGL). Try a recent Chrome, Safari, Firefox or Edge.</p>
-    </section>
-
-    <aside class="panel" id="panel" aria-label="Uniform builder"></aside>
+  <main class="app" id="app">
+    <div class="field" aria-label="3D players">
+      <div class="half" data-side="0"><div class="canvas" id="stage-0"></div><div class="loading" aria-hidden="true"></div></div>
+      <div class="half" data-side="1"><div class="canvas" id="stage-1"></div><div class="loading" aria-hidden="true"></div></div>
+    </div>
+    <div class="webgl-error" id="webgl-error" role="alert" hidden>
+      <h2>3D graphics are off</h2>
+      <p>This browser could not start WebGL, so the players can't be drawn. Turn on hardware acceleration in its settings, or open this page in a current Chrome, Safari, Firefox or Edge.</p>
+    </div>
   </main>
 
-  <div class="picker" id="picker" hidden>
-    <div class="picker-sheet" role="dialog" aria-modal="true" aria-labelledby="picker-title">
-      <div class="picker-head">
-        <h2 id="picker-title">Pick a team</h2>
-        <input id="picker-search" type="search" placeholder="Search teams" autocomplete="off" />
-        <button class="icon-btn" id="picker-close" aria-label="Close">
-          <svg viewBox="0 0 20 20" aria-hidden="true"><path d="M5 5l10 10M15 5L5 15" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>
-        </button>
-      </div>
-      <div class="picker-grid" id="picker-grid"></div>
-    </div>
-  </div>
+  <p class="sr" id="live" role="status"></p>
+  <p class="toast" id="toast" role="status"></p>
 
   <!-- Lets the unbuilt source run straight from GitHub Pages: bare "three" imports resolve to the CDN.
        Vite ignores this during dev/build and bundles its own copy. -->
