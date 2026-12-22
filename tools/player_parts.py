@@ -51,7 +51,7 @@ def hem_facing(mat, X, N, Q, ring, prev, uv_v=0.0, depth=0.02):
         Q2 = Q2[:, ::-1]; nn = -nn
     nn[:M] = n
     return dict(name=mat, material=mat, P=V, N=nn, uv=np.stack([u, 0.004 + 0 * u + uv_v], 1), uv1=np.stack([u * 0.4, k * 0.01], 1),
-                color=np.stack([np.array([1, 0.8, 0.5, 0.25])[k], 0 * u, 0 * u], 1), T=quad_t(Q2))
+                color=np.stack([np.array([1, 0.92, 0.7, 0.4])[k], 0 * u, 0 * u], 1), T=quad_t(Q2))
 
 
 # ─── collar ───────────────────────────────────────────────────────────
@@ -100,7 +100,7 @@ def socks(R, field, pants_hem, NR=100, M=80):
     f = field.blur(0.004); out = {}; Ls = []
     for s, sg in SG.items():
         ax = R.SHIN[s]; top = R.KNEE[s] + ax * (pants_hem - 0.05)
-        bot_t = (R.ANK[s][2] + 0.010 - top[2]) / ax[2]
+        bot_t = (R.ANK[s][2] + 0.027 - top[2]) / ax[2]
         lat = unit(np.array([sg, 0, 0]) - ax * ax[0] * sg); fr = np.cross(ax, lat); fr = fr if fr[1] < 0 else -fr
         a = (np.arange(M) / M - 0.5) * 2 * np.pi               # u - .5, + = front
         d = np.cos(a)[:, None] * lat + np.sin(a)[:, None] * fr

@@ -116,7 +116,10 @@ def shoulder_pads(R, noarm, body):
     # over the shoulder the pad is a thin shell on the deltoid, ending level with the top of the biceps
     shell = 0.0085 * ss(0.17, 0.21, ax) * ss(SHZ - 0.075, SHZ - 0.045, Z)
     t = np.maximum(t, shell)
-    plate = base.d - t - 0.001
+    # the back plate is stiff: it bridges the groove of the spine, so names and numbers lie flat
+    flat = back * (1 - ss(0.10, 0.15, ax)) * (1 - ss(SHZ + 0.0, SHZ + 0.06, Z))
+    skin_ = base.d - 0.012 * flat * (1 - ss(0.0, 0.075, ax))
+    plate = np.minimum(base.d, skin_ * flat + base.d * (1 - flat)) - t - 0.001
     # epaulet caps: a flattened shell over the deltoid, tilted down and out
     cap = None
     for s in (1, -1):
@@ -289,7 +292,7 @@ def lerp(a, b, t):
     return a + (b - a) * t
 
 
-def jersey_embed(R, P, hull, waist_z, hem_drop, offset):
+def jersey_embed(R, P, hull, waist_z, hem_drop, offset, tilt=(0, 0)):
     """first placement of the pattern round the collider, then shrink-wrapped to a taut surface"""
     V = np.zeros((P.n, 3)); NC, JA, JU, H, KN, MS = P.NC, P.JA, P.JU, P.H, P.KN, P.MS
     z_a = R.SHZ - 0.112
@@ -299,9 +302,12 @@ def jersey_embed(R, P, hull, waist_z, hem_drop, offset):
     th = (np.arange(NC) / NC - 0.5) * 2 * np.pi               # 0 = front, + = the wearer's left
     for j, z in enumerate(zs):
         d = np.stack([np.sin(th), -np.cos(th), np.zeros(NC)], 1)
+        # the rows tip with the waistband toward the hem, so the slack is the same all round
+        tip = (1 - j / JA) ** 1.5 * np.stack([0 * th, 0 * th, tilt[0] * 0.17 * np.sin(th) - tilt[1] * 0.14 * np.cos(th)], 1)
         # equal arc spacing: march out to the hull
-        r = _ray(hull, np.array([0, YC, z]), d, offset, 0.30, cap_x=0.215)
-        p = np.array([0, YC, z]) + d * r[:, None]
+        o_ = np.array([0, YC, z]) + tip
+        r = _ray(hull, o_, d, offset, 0.30, cap_x=0.215)
+        p = o_ + d * r[:, None]
         # respace the columns by arc length, separately for front and back, keeping the side seams at the sides
         q = np.concatenate([p, p[:1]])
         L = np.concatenate([[0], np.cumsum(np.linalg.norm(np.diff(q, axis=0), axis=1))])
@@ -431,7 +437,7 @@ class Waist:
 
 
 def jersey_drape(R, P, hull, col, body, waist, pants_field, log=print):
-    V, outer = jersey_embed(R, P, hull, waist.z0, 0.048, 0.004)
+    V, outer = jersey_embed(R, P, hull, waist.z0, 0.045, 0.004, (waist.sx, waist.sy))
     NC = P.NC
     kind_low = np.zeros(P.n, bool); kind_low[P.low.ravel()] = True
     rowof = -np.ones(P.n, int); rowof[P.low.ravel()] = np.repeat(np.arange(P.JA + 1), NC)

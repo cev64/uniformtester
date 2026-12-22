@@ -79,7 +79,13 @@ meta = {'regions': {}, 'pattern': {}}
 
 # ─── occlusion field of the dressed body ──────────────────────────────
 JX = pc.smooth(jersey['X3'], jersey['NQ'], 4, 0.45, mu=-0.47, fixed=np.where(np.bincount(jersey['NQ'].ravel(), minlength=len(jersey['X3'])) < 4)[0])
-PX = pc.smooth(pants['X'], pants['NQ'], 1, 0.45, mu=-0.47)
+# the blouse: iron out creases finer than the cloth would hold and keep the tucked layer behind the outer one
+_row = np.full(JP.n, 99.0); _row[JP.low.ravel()] = np.repeat(np.arange(JP.JA + 1), JP.NC); _row = _row[jersey['par']].mean(1)
+_free = (_row > 4.2) & (_row < 17)
+JX = np.where(_free[:, None], pc.smooth(JX, jersey['NQ'], 7, 0.5, fixed=np.where(~_free)[0]), JX)
+_in = 1 - ss(3.2, 4.6, _row); _rad = JX - [0, pg.YC, 0]; _rad[:, 2] = 0; _rad /= np.linalg.norm(_rad, axis=1, keepdims=True)
+JX = JX - _rad * (0.005 * _in)[:, None]
+PX = pc.smooth(pants['X'], pants['NQ'], 3, 0.45, mu=-0.47)
 JN, PN = pc.normals(JX, jersey['NQ']), pc.normals(PX, pants['NQ'])
 BV, BQ, BA = pg.catmull(B['verts'], B['faces'], 1, {k: B[k] for k in ('arm', 'leg', 'head', 'hand')})
 BN = pc.normals(BV, BQ)
@@ -160,7 +166,7 @@ def region(key, v, circ, length):
 
 # ─── jersey ───────────────────────────────────────────────────────────
 W = jersey['W']; NC = JP.NC
-z0 = float(W[JP.low[0], 2].mean()) ; z1 = float(R.NECK[2] + 0.06)
+z0 = float(W[JP.low[0], 2].min()); z1 = float(R.NECK[2] + 0.06)
 vz = (W[:, 2] - z0) / (z1 - z0)
 vs = np.zeros(JP.n); LS = {}
 seg = lambda P: np.linalg.norm(np.diff(P, axis=0), axis=-1)
@@ -244,7 +250,7 @@ ao = soften(occlusion(PX, PN), FQ, 4) * cavity(PX, PN, FQ, 1.5)
 meshes.append(dict(name='pants', material='pants', **weld(PX, PN, FQ, fine_corners(uv0), fine_corners(uv1), np.stack([ao, 0 * ao, 0 * ao], 1))))
 for s in 'LR':
     g = PP.leg[s]
-    meshes.append(pp.hem_facing('pants', PX, PN, FQ, g[-1], g[-2], uv_v=0.0, depth=0.012))
+    meshes.append(pp.hem_facing('pants', PX, PN, FQ, g[-1], g[-2], uv_v=0.0, depth=0.007))
 log('pants', len(PX))
 
 # ─── socks ────────────────────────────────────────────────────────────

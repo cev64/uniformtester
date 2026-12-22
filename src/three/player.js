@@ -239,7 +239,7 @@ export class Player {
       socks: fabric({ micro: ['rib'], pattern: pat.socks, microStrength: 0.8, cavity: 0.5, roughness: 0.9, sheen: 0.35, aniso: A }),
       skin: skinMaterial(skinNormal()),
       // synthetic knit upper: soft sheen rather than a patent-leather shine
-      cleat: partMaterial({ roughness: 0.5, clearcoat: 0.18, clearcoatRoughness: 0.45, sheen: 0.25, sheenRoughness: 0.5, normalMap: knitN([1, 1]), normalScale: new THREE.Vector2(0.35, 0.35) }),
+      cleat: partMaterial({ roughness: 0.5, clearcoat: 0.18, clearcoatRoughness: 0.45, sheen: 0.25, sheenRoughness: 0.5, normalMap: knitN([2.5, 2.5]), normalScale: new THREE.Vector2(0.22, 0.22) }),
       sole: partMaterial({ roughness: 0.38, metalness: 0.15, clearcoat: 0.3, clearcoatRoughness: 0.4 }),
       // molded TPU studs: a little glossier than the plate
       stud: partMaterial({ roughness: 0.3, clearcoat: 0.45, clearcoatRoughness: 0.3 }),
@@ -367,10 +367,12 @@ export class Player {
   // `axis` projects along a fixed world direction instead of the hit face's normal; `order` is the renderOrder.
   // `inside` draws on the inner face of the cloth (seen through the neck opening): the decal is
   // oriented along `axis` but kept on triangles facing the other way, and rendered back-side.
-  decal(meshes, hit, width, height, texture, { up = new THREE.Vector3(0, 1, 0), depth = 0.1, rough = 0.6, minDot = 0.35, finish = null, normal = null, axis = null, order = 2, inside = false } = {}) {
+  decal(meshes, hit, width, height, texture, { up = new THREE.Vector3(0, 1, 0), depth = 0.18, rough = 0.6, minDot = 0.35, finish = null, normal = null, axis = null, order = 2, inside = false } = {}) {
     if (!hit || !texture) return;
     // aimed along the cloth's mean direction under the decal, not one fold's
     const n = axis ? axis.clone().normalize() : patchNormal(meshes, this.group, hit, Math.max(0.02, Math.min(width, height) * 0.5));
+    // upright marks project level: aimed down a sloping chest or back, lines of text would sag into it
+    if (!axis && up.y === 1 && Math.abs(n.y) < 0.6) { n.y *= 0.15; n.normalize(); }
     const X = new THREE.Vector3().crossVectors(up, n).normalize(), Y = new THREE.Vector3().crossVectors(n, X);
     const F = FINISH[finish] || null;
     const common = { map: texture, color: F ? ALBEDO : '#ffffff', transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -4 };
