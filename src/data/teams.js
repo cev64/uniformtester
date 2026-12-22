@@ -819,7 +819,7 @@ export const TEAMS = [
     // Music City: light blue | white | navy band with light blue strings | white | light blue
     const neon = (k = 1) => [[LB, 0.4], [W, 0.65], [NAVY, 0.4], ...rep(LB, 0.28, 0.4, 6, NAVY), [NAVY, 0.4], [W, 0.65], [LB, 0.4]].map(([c, w]) => [c, +(w * k).toFixed(3)]);
     // square woven tag folded over the back collar: "WE" inside, three stars outside
-    const tag = (bg, c) => ({ s: '★ ★ ★', c, bg, font: 'plate', h: 0.0075, w: 0.034, stripH: 0.03, round: 0.05, on: 'collar' });
+    const tag = (bg, c, we = c) => { const t = { c, bg, font: 'plate', h: 0.0075, w: 0.034, stripH: 0.03, round: 0.05 }; return [{ ...t, s: '★ ★ ★', on: 'collar' }, { ...t, s: 'WE', c: we, font: 'slab', stripH: 0.026, at: 'inside' }]; };
     // the names are a little heavier than the face: an edge of the same colour
     const name = (c) => ({ plateFont: 'titansPlate', plateColor: c, plateOutline: [c], plateO: [0.022, 0] });
     // a cluster of three small stars on each side of the torso, near the side seam (all three jerseys, 2026 photos)
@@ -834,7 +834,7 @@ export const TEAMS = [
       jerseys: [
         { id: 'blue', name: 'Titans Blue', tag: 'Home · New 2026', base: LB, ...WIDE, num: [W, RED], numO: [0.024, 0], numStyle: 'twill', tv: 'shoulder', tvAt: [-0.026, 0.028], word: { s: 'TITANS', c: W, font: 'slab', h: 0.024, tracking: 0.16 }, swoosh: NAVY, ...name(W), neckTag: tag(NAVY, LB), chestPatches: triStar(NAVY), sleeve: { stripes: guitar(), from: 2.2 } },
         { id: 'white', name: 'White', tag: 'Road · New 2026', base: W, ...WIDE, num: [LB, RED], numO: [0.024, 0], numStyle: 'twill', tv: 'shoulder', tvAt: [-0.026, 0.028], word: { s: 'TENNESSEE', c: '#2F6DB5', font: 'squareBlock', h: 0.0213, tracking: 0.2 }, swoosh: NAVY, ...name(LB), neckTag: tag(NAVY, LB), chestPatches: triStar(NAVY), sleeve: { stripes: guitar(), from: 2.2 } },
-        { id: 'music', name: 'Music City', tag: 'Rivalries · New', debut: '2026-11-15', base: NAVY, ...WIDE, num: [LB], font: 'titansNeon', numStyle: 'pressed', numShadow: { color: NAVY, edge: '#C9D3DE', edgeW: 0.007, dx: 0.032, dy: 0.016 }, tv: 'shoulder', tvAt: [-0.026, 0.028], word: { s: 'Music City', c: W, script: true, h: 0.047, scaleX: 1.15, style: 'embroidered' }, chestPatches: triStar(LB), ...name(W), neckTag: tag(LB, NAVY),
+        { id: 'music', name: 'Music City', tag: 'Rivalries · New', debut: '2026-11-15', base: NAVY, ...WIDE, num: [LB], font: 'titansNeon', numStyle: 'pressed', numShadow: { color: NAVY, edge: '#C9D3DE', edgeW: 0.007, dx: 0.032, dy: 0.016 }, tv: 'shoulder', tvAt: [-0.026, 0.028], word: { s: 'Music City', c: W, script: true, h: 0.047, scaleX: 1.15, style: 'embroidered' }, chestPatches: triStar(LB), ...name(W), neckTag: tag(LB, NAVY, W),
           sleeve: { stripes: neon(), from: 2.6 } },
       ],
       pants: [
@@ -869,7 +869,9 @@ export const TEAMS = [
     // the coloured collar band stops short of the V
     // memorial circle worn since week 13
     const memorial = { chestPatches: [{ t: 'text', s: 'JC', fill: K, font: 'block', bg: { shape: 'circle', fill: W, stroke: K }, at: [0.118, 0.152], size: 0.047 }] };
-    const TAG = { s: 'BRONCOS COUNTRY', c: W, font: 'condensed', at: 'inside' };
+    // BRONCOS and COUNTRY either side of a small blue label folded over the back, 5280 down its inside
+    const LABEL = { bg: '#1F55C4', w: 0.011 };
+    const TAG = [{ s: 'BRONCOS     COUNTRY', c: W, font: 'condensed', at: 'inside' }, ...[...'5280'].map((d, i) => ({ ...LABEL, s: d, c: W, font: 'plate', h: 0.0042, stripH: 0.0057, round: 0, up: 0.002 - i * 0.0055, at: 'inside' })), { ...LABEL, h: 0.0095, up: 0.0135, on: 'collar' }];
     // shoulder patch out on the round of the shoulder: a cap in one colour (swoosh on it) over a contrasting band, both
     // widest on the outside and running out to a point toward the armpit; one spike of jersey colour cuts into the band
     const peak = (cap, band) => ({ seam: { bands: [[null, 5.4], [cap, 5], [band, 6.6]], taper: [[0, 1], [45, 0.88], [85, 0.66], [104, 0.4], [113, 0]], back: [[0, 1], [50, 0.88], [95, 0.62], [130, 0]], smooth: 3, spike: { at: 10, k: 0.42, lean: -4, grow: 0.4, over: 70 } }, swooshUp: 1.2 });
