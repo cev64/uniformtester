@@ -432,7 +432,7 @@ export class Player {
       d.renderOrder = order;
       d.receiveShadow = true;
       // numbers lie over the deep folds of the shirt; small marks need little, and the text inside the collar none
-      if (!inside) { d.userData.pull = height > 0.1 ? 0.008 : 0.002; d.onBeforeRender = pull; }
+      if (!inside) { d.userData.pull = height > 0.1 ? 0.014 : 0.002; d.onBeforeRender = pull; }
       this.group.add(d);
       this.decals.push(d);
     }
