@@ -114,7 +114,7 @@ def shoulder_pads(R, noarm, body):
     vee = (1 - ss(0.0, 0.055, ax - np.clip((Z - (SHZ + 0.0)) * 0.6, 0, None))) * (Y < -0.03) * ss(SHZ - 0.03, SHZ + 0.03, Z)
     t = t * (1 - 0.62 * np.maximum(n, vee))
     # over the shoulder the pad is a thin shell on the deltoid, ending level with the top of the biceps
-    shell = 0.0085 * ss(0.17, 0.21, ax) * ss(SHZ - 0.075, SHZ - 0.045, Z)
+    shell = 0.006 * ss(0.17, 0.21, ax) * ss(SHZ - 0.075, SHZ - 0.045, Z)
     t = np.maximum(t, shell)
     # the back plate is stiff: it bridges the groove of the spine, so names and numbers lie flat
     flat = back * (1 - ss(0.10, 0.15, ax)) * (1 - ss(SHZ + 0.0, SHZ + 0.06, Z))
@@ -123,15 +123,15 @@ def shoulder_pads(R, noarm, body):
     # epaulet caps: a flattened shell over the deltoid, tilted down and out
     cap = None
     for s in (1, -1):
-        c = np.array([s * (SHX + 0.004), -0.016, SHZ + 0.003])
-        tilt = math.radians(16) * s
+        c = np.array([s * (SHX + 0.002), -0.014, SHZ - 0.002])
+        tilt = math.radians(22) * s
         dx, dy, dz = X - c[0], Y - c[1], Z - c[2]
         lx = dx * math.cos(tilt) - dz * math.sin(tilt)       # along the deck
         lz = dx * math.sin(tilt) + dz * math.cos(tilt)       # up from it
         out = lx * s
-        rx = np.where(out > 0, 0.077, 0.10)
-        ry = np.where(dy < 0, 0.086, 0.082)
-        rz = np.where(lz > 0, 0.062, 0.060)
+        rx = np.where(out > 0, 0.064, 0.10)
+        ry = np.where(dy < 0, 0.077, 0.074)
+        rz = np.where(lz > 0, 0.055, 0.056)
         q = (np.abs(lx / rx) ** 3.0 + np.abs(dy / ry) ** 2.8 + np.abs(lz / rz) ** 3.0) ** (1 / 3.0)
         d = pc.implicit_to_distance(q - 1, h)
         cap = d if cap is None else np.minimum(cap, d)

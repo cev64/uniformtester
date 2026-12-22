@@ -45,6 +45,15 @@ os.makedirs(args.out, exist_ok=True)
 T0 = time.time()
 def log(*a): print('[%5.0fs]' % (time.time() - T0), *a, flush=True)
 
+# each stage is made from the ones before it: rebuilding one rebuilds everything downstream
+ORDER = ['body', 'fields', 'pants', 'jersey']
+_redo = {x for x in args.redo.split(',') if x}
+assert _redo <= set(ORDER), f'--redo takes {ORDER}'
+if _redo:
+    _redo = set(ORDER[min(ORDER.index(x) for x in _redo):])
+args.redo = ','.join(_redo)
+
+
 def stage(name, make):
     f = args.cache and os.path.join(args.cache, name + '.pkl')
     if f and os.path.exists(f) and name not in args.redo.split(','):

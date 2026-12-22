@@ -21,6 +21,7 @@ from mathutils import Vector, Matrix
 SCALE = 0.09356                        # metres per MakeHuman unit (fixed: the helmet is fitted to this head)
 EYE_MID = (0.0, -0.136, 1.8633)        # eye midpoint after the feet are put on the ground (approx. z)
 MUSCLE, WEIGHT, HEIGHT = 0.95, 0.72, 0.72   # MakeHuman macro sliders (0..1)
+SHOULDER_IN = 0.024                    # each arm is set this much closer to the neck (m)
 RACE = {'african': 0.55, 'caucasian': 0.35, 'asian': 0.10}
 
 # Football build on top of the macros: thick neck and traps, deep chest,
@@ -39,13 +40,12 @@ EXTRA = [
     ('stomach/stomach-pregnant-decr.target', 0.4),
     ('stomach/stomach-tone-incr.target', 0.3),
     ('buttocks/buttocks-volume-incr.target', 0.45),
-    ('armslegs/{s}-upperarm-muscle-incr.target', 0.8),
+    ('armslegs/{s}-upperarm-muscle-incr.target', 0.65),
     ('armslegs/{s}-upperarm-scale-horiz-incr.target', 0.25),
     ('armslegs/{s}-upperarm-scale-depth-incr.target', 0.4),
     ('armslegs/{s}-lowerarm-muscle-incr.target', 0.9),
     ('armslegs/{s}-lowerarm-scale-horiz-incr.target', 0.45),
     ('armslegs/{s}-lowerarm-scale-depth-incr.target', 0.25),
-    ('armslegs/{s}-upperarm-shoulder-muscle-incr.target', 0.35),
     ('armslegs/{s}-hand-scale-incr.target', 0.2),
     ('armslegs/{s}-upperleg-muscle-incr.target', 0.45),
     ('armslegs/{s}-upperleg-scale-horiz-incr.target', 0.3),
@@ -211,7 +211,10 @@ def _pose(rig):
     # shoulders set back
     for s, sx in (('L', 1), ('R', -1)):
         turn(f'clavicle.{s}', Z, sx * 4)
-        turn(f'clavicle.{s}', Y, sx * 1.5)
+        turn(f'clavicle.{s}', Y, sx * 3.5)
+        # real receivers measure about 2.1 helmet widths over the pads: the macro body's girdle is too wide for that
+        pb = pbs[f'upperarm01.{s}']; upd()
+        pb.matrix = Matrix.Translation(Vector((-sx * SHOULDER_IN, 0, 0))) @ pb.matrix; upd()
 
     # ── legs: two-bone IK to planted ankles, knees over the toes
     hipz = {s: pbs[f'upperleg01.{s}'].head.copy() for s in 'LR'}
