@@ -11,6 +11,7 @@ import { makeCanvas, rng, stripeTotal, strokeStripes, drawLettering, wedge, spot
 import { paintTorsoConstruction } from './fabric.js';
 import { NUMBER_FONTS, fontCss } from './fonts.js';
 import { signedDistance, grow, cpuCanvas, alphaOf, maskCanvas } from './sdf.js';
+import { seamBands, neckFlecks, braid, fxStrip, hasFx, weave, legPiece, heather, frost } from './graphics.js';
 
 const circAt = (region, v) => {
   const c = region.circumference;
@@ -21,7 +22,8 @@ const circAt = (region, v) => {
 
 // ─── jersey torso ──────────────────────────────────────────────────────
 
-export function paintTorso(jersey, meta) {
+// surf (all jersey painters): the model's Surface (surface.js), for graphics that follow the body
+export function paintTorso(jersey, meta, surf = null) {
   const W = 2048, H = 1024;
   const c = makeCanvas(W, H);
   const ctx = c.getContext('2d');
@@ -29,8 +31,12 @@ export function paintTorso(jersey, meta) {
   const pxPerCmY = H / (R.length * 100);
   ctx.fillStyle = jersey.base;
   ctx.fillRect(0, 0, W, H);
+  const cmX = (circAt(R, 0.6) * 100) / W, cmY = 1 / pxPerCmY;
+  if (jersey.heather) heather(ctx, W, H, jersey.heather, cmX, cmY);
 
   const p = jersey.panels || {};
+  // frontOnly: the bars and the V band stay on the front half (the PIT 1933 back is plain)
+  if (p.frontOnly) { ctx.save(); ctx.beginPath(); ctx.rect(W * 0.25, 0, W * 0.5, H); ctx.clip(); }
   if (p.vstripes) {
     // e.g. the Steelers 1933 throwback: vertical bars across the body
     const [col, wCm, gapCm] = p.vstripes;
@@ -45,7 +51,7 @@ export function paintTorso(jersey, meta) {
     // (Steelers 1933); anything that was painted above it goes back to base
     const [col, wCm, depthCm, halfU = 0.14] = p.vband;
     const y = depthCm * pxPerCmY;
-    for (const cu of [0.5, 0, 1]) {
+    for (const cu of p.frontOnly ? [0.5] : [0.5, 0, 1]) {
       ctx.fillStyle = jersey.base;
       ctx.beginPath();
       ctx.moveTo((cu - halfU) * W, 0); ctx.lineTo(cu * W, y); ctx.lineTo((cu + halfU) * W, 0);
@@ -56,16 +62,25 @@ export function paintTorso(jersey, meta) {
       ctx.stroke();
     }
   }
+  if (p.frontOnly) ctx.restore();
   if (p.yoke) {
     // shoulder yoke: colour everything above a line across the chest and back
-    const [col, fromTopCm, vDepthCm = 0] = [].concat(p.yoke);
+    // [colour, cm from the top, cm the centre front drops below that, 'v' | 'curve']: straight or curved to the centre
+    const [col, fromTopCm, vDepthCm = 0, shape = 'v'] = [].concat(p.yoke);
     const y = fromTopCm * pxPerCmY;
     ctx.fillStyle = col;
     ctx.beginPath();
     ctx.moveTo(0, 0); ctx.lineTo(W, 0); ctx.lineTo(W, y);
-    ctx.lineTo(W * 0.5 + W * 0.12, y);
-    ctx.lineTo(W * 0.5, y + vDepthCm * pxPerCmY);
-    ctx.lineTo(W * 0.5 - W * 0.12, y);
+    if (shape === 'curve') {
+      const d = y + vDepthCm * pxPerCmY;
+      ctx.lineTo(W * 0.74, y);
+      ctx.bezierCurveTo(W * 0.66, y, W * 0.6, d, W * 0.5, d);
+      ctx.bezierCurveTo(W * 0.4, d, W * 0.34, y, W * 0.26, y);
+    } else {
+      ctx.lineTo(W * 0.5 + W * 0.12, y);
+      ctx.lineTo(W * 0.5, y + vDepthCm * pxPerCmY);
+      ctx.lineTo(W * 0.5 - W * 0.12, y);
+    }
     ctx.lineTo(0, y);
     ctx.fill();
   }
@@ -142,6 +157,12 @@ export function paintTorso(jersey, meta) {
     ctx.fillStyle = g;
     ctx.fillRect(0, 0, W, jersey.fade.cm * pxPerCmY);
   }
+  if (jersey.frost) {
+    // frosted yoke, thinning out down the chest
+    const cm = jersey.frost.cm ?? 24;
+    frost(ctx, W, H, jersey.frost, cmX, cmY, (x, y) => 1.15 - (y * cmY) / cm);
+  }
+  if (jersey.flecks && surf) neckFlecks(ctx, W, H, surf.neckField('jersey', W, H), jersey.flecks);
   // seams, cover stitching and the mesh insert under the collar
   paintTorsoConstruction(ctx, meta, W, H, jersey.base, shade, luminance(jersey.base));
   grain(ctx, W, H, 0.03, 3);
@@ -150,7 +171,7 @@ export function paintTorso(jersey, meta) {
 
 // ─── sleeves ───────────────────────────────────────────────────────────
 
-export function paintSleeveTex(jersey, meta) {
+export function paintSleeveTex(jersey, meta, surf = null) {
   const W = 1024, H = 512;
   const c = makeCanvas(W, H);
   const ctx = c.getContext('2d');
@@ -162,7 +183,10 @@ export function paintSleeveTex(jersey, meta) {
   const base = sl.cap || jersey.base;
   ctx.fillStyle = base;
   ctx.fillRect(0, 0, W, H);
+  const cmX = (circAt(R, 0.4) * 100) / W, cmY = 1 / pxPerCmY;
+  if (jersey.heather) heather(ctx, W, H, jersey.heather, cmX, cmY, 8);
   if (jersey.pattern?.t === 'spots') spots(ctx, W, H, jersey.pattern.c, 5);
+  if (jersey.frost) frost(ctx, W, H, jersey.frost, cmX, cmY, (x, y) => 1.1 - (y / H) * 0.75, 4);
   if (jersey.fade) {
     const g = ctx.createLinearGradient(0, 0, 0, H);
     g.addColorStop(0, jersey.fade.c); g.addColorStop(1, jersey.fade.c + '40');
@@ -243,21 +267,28 @@ export function paintSleeveTex(jersey, meta) {
   }
 
   if (sl.knot) {
-    // Norse knotwork band on the outside of the sleeve (Vikings Rivalries)
-    const circ = circAt(R, 0.3) * 100, pxPerCmX = W / circ;
-    const bw = 9 * pxPerCmX, bh = 3.6 * pxPerCmY, x0 = W / 2 - bw / 2, y0 = H - 3 * pxPerCmY - bh;
-    ctx.save();
-    ctx.strokeStyle = sl.knot.c; ctx.lineWidth = 0.3 * pxPerCmY; ctx.lineCap = 'round';
-    ctx.strokeRect(x0, y0, bw, bh);
-    const n = 5, step = bw / n;
-    for (let i = 0; i < n; i++) {
-      const cx = x0 + step * (i + 0.5), cy = y0 + bh / 2, r = Math.min(step, bh) * 0.36;
-      ctx.beginPath();
-      ctx.moveTo(cx - r, cy - r); ctx.bezierCurveTo(cx + r * 1.6, cy - r * 0.2, cx - r * 1.6, cy + r * 0.2, cx + r, cy + r);
-      ctx.moveTo(cx + r, cy - r); ctx.bezierCurveTo(cx - r * 1.6, cy - r * 0.2, cx + r * 1.6, cy + r * 0.2, cx - r, cy + r);
-      ctx.stroke();
-    }
-    ctx.restore();
+    // Norse knotwork band (Vikings Rivalries): { c, rail: [[colour, cm], ...], h: cm between the rails,
+    // from: cm above the hem }. The braid is broken on the outside of the arm, where one rail
+    // sweeps from the top to the bottom over the other
+    const { c: kc, rail = [], h: kh = 4.4, from: kf = 1.5 } = sl.knot;
+    const rw = stripeTotal(rail), total = kh + 2 * rw, circ = circAt(R, (kf + total / 2) / Lcm) * 100, ppc = 30;
+    const strip = makeCanvas(Math.round(circ * ppc), Math.round((total + 0.4) * ppc)), g = strip.getContext('2d');
+    g.scale(ppc, ppc); g.translate(0, 0.2);
+    const y0 = rw / 2, y1 = total - rw / 2, xc = circ / 2, reach = 4.2;
+    const s = (dir) => (q) => {
+      // dir 1: top on the left to bottom on the right
+      const a = dir > 0 ? y0 : y1, b = dir > 0 ? y1 : y0;
+      q.moveTo(-1, a); q.lineTo(xc - reach, a);
+      q.bezierCurveTo(xc - reach * 0.3, a, xc + reach * 0.3, b, xc + reach, b); q.lineTo(circ + 1, b);
+    };
+    const pc = (x0, x1) => braid(g, x0, x1, total / 2, kh * 0.82, { c: kc, gap: base, line: 0.34 });
+    pc(-kh * 2, xc - reach * 0.62); pc(xc + reach * 0.62, circ + kh * 2);
+    strokeStripes(g, s(-1), rail, 1, base);
+    // the crossing rail lies over the other with a hairline of cloth either side of it
+    g.save(); g.beginPath(); g.rect(xc - reach * 0.8, -0.2, reach * 1.6, total + 0.4); g.clip();
+    g.beginPath(); s(1)(g); g.strokeStyle = base; g.lineWidth = rw + 0.5; g.stroke(); g.restore();
+    strokeStripes(g, s(1), rail, 1, base);
+    ctx.drawImage(strip, 0, rowCm(kf + total + 0.2), W, (total + 0.4) * pxPerCmY);
   }
   if (sl.vbars) {
     // vertical bars on the outside of the sleeve rising from the hem (Bears Rivalries)
@@ -274,11 +305,20 @@ export function paintSleeveTex(jersey, meta) {
   const from = sl.from ?? 2.5;
   if (sl.stripes) {
     let y = rowCm(from);
-    for (const [col, w] of sl.stripes) {
-      const h = w * pxPerCmY;
-      if (col) { ctx.fillStyle = col; ctx.fillRect(0, y - h, W, h); }
+    for (const st of sl.stripes) {
+      const [col, w, fx] = st, h = w * pxPerCmY;
+      if (fx) ctx.drawImage(fxStrip(st, circAt(R, from / Lcm) * 100), 0, y - h, W, h);
+      else if (col) { ctx.fillStyle = col; ctx.fillRect(0, y - h, W, h); }
       y -= h;
     }
+  }
+
+  if (jersey.sleeveText?.bg) {
+    // cloth behind the sleeve letters, so they interrupt the stripe they sit in (Bears GSH)
+    const st = jersey.sleeveText, [bgCol, bgW, bgH] = Array.isArray(st.bg) ? st.bg : [st.bg, 8, 4];
+    const w = bgW / ((circAt(R, (st.at ?? 6) / Lcm) * 100) / W);
+    ctx.fillStyle = bgCol === true ? base : bgCol;
+    ctx.fillRect(W / 2 - w / 2, rowCm((st.at ?? 6) + bgH / 2), w, bgH * pxPerCmY);
   }
 
   // Shoulder loop: a ring round the top of the arm that reads as a UCLA stripe
@@ -319,19 +359,7 @@ export function paintSleeveTex(jersey, meta) {
         const h = w * pxPerCmY;
         if (col) { ctx.fillStyle = col; ctx.fillRect(0, y - h, W, h); }
         if (k === wi) {
-          const s = Math.max(3, (lw.cell || 0.3) * pxPerCmY);
-          ctx.save();
-          ctx.beginPath(); ctx.rect(0, y - h, W, h); ctx.clip();
-          ctx.fillStyle = lw.c || '#3A3D42';
-          for (let j = 0; j * s < h + s; j++) {
-            for (let i = 0; i * s < W + s; i++) {
-              const x0 = i * s, y0 = y - h + j * s;
-              // over-two under-two, shifted one cell a row: the tow on top alternates direction
-              if ((i + j) % 4 < 2) ctx.fillRect(x0 + 0.5, y0 + s * 0.22, s - 1, s * 0.34);
-              else ctx.fillRect(x0 + s * 0.22, y0 + 0.5, s * 0.34, s - 1);
-            }
-          }
-          ctx.restore();
+          weave(ctx, 0, y - h, W, h, lw.c || '#3A3D42', Math.max(3, (lw.cell || 0.3) * pxPerCmY));
         }
         y -= h;
       });
@@ -407,6 +435,9 @@ export function paintSleeveTex(jersey, meta) {
     ctx.restore();
   }
 
+  if (jersey.seam && surf) seamBands(ctx, W, H, surf.sleeveField(W, H), jersey.seam);
+  if (jersey.flecks && surf) neckFlecks(ctx, W, H, surf.neckField('sleeve', W, H), jersey.flecks);
+
   // hem binding
   ctx.fillStyle = shade(base, -0.12);
   ctx.fillRect(0, H - 0.8 * pxPerCmY, W, 0.8 * pxPerCmY);
@@ -415,6 +446,11 @@ export function paintSleeveTex(jersey, meta) {
 }
 
 // ─── pants ─────────────────────────────────────────────────────────────
+
+// Chargers bolt, outer edge: [cm from the side seam (+ toward the front), v up the leg]. Teeth on the back edge point up,
+// teeth on the front edge point down, and the tail runs out to a long point above the knee
+const BOLT = [[-1.0, 0.935], [1.3, 0.935], [1.75, 0.66], [2.9, 0.555], [1.35, 0.592], [2.7, 0.35], [0.75, 0.415], [-0.5, 0.05],
+  [-0.95, 0.24], [-1.15, 0.45], [-2.9, 0.565], [-1.0, 0.525], [-3.0, 0.775], [-1.0, 0.735]];
 
 export function paintPantsTex(pants, meta) {
   const W = 1024, H = 1024;
@@ -438,6 +474,11 @@ export function paintPantsTex(pants, meta) {
     }
   };
 
+  // cm round the leg from the side seam (+ = toward the front) and height, to canvas pixels
+  const leg = { Lcm, X: (cm, v) => cx + (cm * W) / (circAt(R, v) * 100), Y: (v) => (1 - v) * H };
+  const cmX = (circAt(R, 0.6) * 100) / W;
+  if (pants.heather) heather(ctx, W, H, pants.heather, cmX, 1 / pxPerCmY, 12);
+
   const pat = pants.pattern?.t;
   if (pat === 'spots') spots(ctx, W, H, pants.pattern.c, 17);
   if (pat === 'tiger') {
@@ -447,28 +488,58 @@ export function paintPantsTex(pants, meta) {
       const y = (0.08 + i * 0.105) * H;
       const pxPerCmX = W / (circAt(R, 1 - y / H) * 100);
       const len = (7 + r() * 4) * pxPerCmX;
-      wedge(ctx, cx - 3 * pxPerCmX, y, len, 2.6 * pxPerCmY, Math.PI + 0.35, 10);
-      wedge(ctx, cx + 3 * pxPerCmX, y + 3 * pxPerCmY, len * 0.9, 2.6 * pxPerCmY, -0.35, -10);
+      // o: outline colour (0.25 cm), drawn under the stripes
+      for (const o of pants.pattern.o ? [true, false] : [false]) {
+        const tiger = (...a) => {
+          wedge(ctx, ...a);
+          if (o) { ctx.strokeStyle = pants.pattern.o; ctx.lineWidth = 0.5 * pxPerCmX; ctx.lineJoin = 'round'; ctx.stroke(); }
+        };
+        ctx.fillStyle = o ? pants.pattern.o : pants.pattern.c;
+        tiger(cx - 3 * pxPerCmX, y, len, 2.6 * pxPerCmY, Math.PI + 0.35, 10);
+        tiger(cx + 3 * pxPerCmX, y + 3 * pxPerCmY, len * 0.9, 2.6 * pxPerCmY, -0.35, -10);
+      }
     }
   } else if (pat === 'bolt') {
-    // Chargers: a lightning bolt on the outside of the thigh, from mid-thigh
-    // down to the knee, outlined, pointing toward the back
-    const { c: fill, o: outline } = pants.pattern;
-    const pxPerCmX = W / (circAt(R, 0.35) * 100);
-    // [cm across (+ = toward the back), v] from the top of the bolt
-    const pts = [[-3.2, 0.6], [2.8, 0.6], [0.4, 0.4], [2.6, 0.41], [-1.2, 0.06], [0.2, 0.3], [-2.2, 0.29]];
-    const path = (g) => pts.forEach(([x, v], i) => { const X = cx + x * pxPerCmX, Y = (1 - v) * H; i ? g.lineTo(X, Y) : g.moveTo(X, Y); });
-    ctx.lineJoin = 'miter';
-    if (outline) {
-      ctx.beginPath(); path(ctx); ctx.closePath();
-      ctx.strokeStyle = outline; ctx.lineWidth = 1.0 * pxPerCmX; ctx.stroke();
+    // Chargers: a long, thin lightning bolt down the outside of the leg, from just under the waist
+    // to above the knee: a slanted blunt top, zigzags, a long point. Outlines grow round it: i (inline, next to
+    // the fill) then o (outer).
+    const { c: fill, i: inline, o: outline, pts = BOLT } = pants.pattern;
+    const wCm = 12, ppc = 22, sw = wCm * ppc, shh = Math.round(Lcm * ppc);
+    const shape = cpuCanvas(sw, shh), g = shape.getContext('2d');
+    g.beginPath();
+    for (const [x, v] of pts) g.lineTo((x + wCm / 2) * ppc, (1 - v) * shh);
+    g.closePath(); g.fill();
+    // the points are the outer edge; each colour inside it is the shape shrunk, so the points stay long and sharp
+    const sd = signedDistance(alphaOf(shape), sw, shh), strip = cpuCanvas(sw, shh), q = strip.getContext('2d');
+    let r = 0;
+    for (const [col, w] of [[outline, 0.42], [inline, 0.36], [fill, 0]]) {
+      if (!col) continue;
+      const m = maskCanvas(grow(sd, -r * ppc), sw, shh), t = m.getContext('2d');
+      t.globalCompositeOperation = 'source-in'; t.fillStyle = col; t.fillRect(0, 0, sw, shh);
+      q.drawImage(m, 0, 0); r += w;
     }
-    ctx.beginPath(); path(ctx); ctx.closePath();
-    ctx.fillStyle = fill; ctx.fill();
+    ctx.imageSmoothingQuality = 'high';
+    for (let y = 0; y < H; y += 2) {
+      const v = 1 - (y + 1) / H, x0 = leg.X(-wCm / 2, v);
+      ctx.drawImage(strip, 0, (y / H) * shh, sw, (2 / H) * shh, x0, y, leg.X(wCm / 2, v) - x0, 2.4);
+    }
   }
   if (pat === 'feather') {
     // a column of feather chevrons down the side seam (Seahawks)
-    const { c: col, w = 2.2, gap = 3 } = pants.pattern;
+    const { c: col, w = 2.2, gap = 3, band } = pants.pattern;
+    if (band) {
+      // a solid band notched by feathers of the pants colour: 0.27 of the band is left as a margin either
+      // side, each notch 2 cm tall with a V cut 60% deep into its top, one every 2.9 cm
+      legPiece(ctx, { stripe: [[band, w]], start: 1, stop: 0 }, leg);
+      ctx.fillStyle = col;
+      for (let yCm = 3.6; yCm < Lcm; yCm += 2.9) {
+        const hw = w * 0.23, P = (x, y) => [leg.X(x, 1 - y / Lcm), y * pxPerCmY];
+        ctx.beginPath();
+        ctx.moveTo(...P(-hw, yCm)); ctx.lineTo(...P(0, yCm + 1.2)); ctx.lineTo(...P(hw, yCm));
+        ctx.lineTo(...P(hw, yCm + 1.1)); ctx.quadraticCurveTo(...P(hw * 0.9, yCm + 1.7), ...P(0, yCm + 2)); ctx.quadraticCurveTo(...P(-hw * 0.9, yCm + 1.7), ...P(-hw, yCm + 1.1));
+        ctx.closePath(); ctx.fill();
+      }
+    } else
     for (let yCm = 3; yCm < Lcm - 1; yCm += gap) {
       const v = 1 - yCm / Lcm, y = yCm * pxPerCmY;
       const pxPerCmX = W / (circAt(R, v) * 100);
@@ -480,7 +551,11 @@ export function paintPantsTex(pants, meta) {
       ctx.closePath(); ctx.fill();
     }
   }
-  if (pat !== 'tiger' && pat !== 'bolt' && pants.stripe) {
+  if (pat !== 'tiger' && pat !== 'bolt' && pants.stripe && (pants.stripeCut || hasFx(pants.stripe))) {
+    // slanted ends or patterned bands: the same stripe as a free-ended piece
+    const [t0, t1] = pants.stripeTaper || [1, 1], a = pants.stripeStart ?? 1, z = pants.stripeStop ?? 0.02;
+    legPiece(ctx, { stripe: pants.stripe, start: a, stop: z, taper: [t1 + (t0 - t1) * a, t1 + (t0 - t1) * z], cut: pants.stripeCut || [0, 0] }, leg);
+  } else if (pat !== 'tiger' && pat !== 'bolt' && pants.stripe) {
     // stripes run from the waistband down to the hem, drawn row by row so the
     // width stays true while the leg narrows toward the knee. stripeTaper
     // [atWaist, atHem] scales the widths for stripes that flare down the leg.
@@ -495,25 +570,23 @@ export function paintPantsTex(pants, meta) {
       stripeRow(k === 1 ? pants.stripe : pants.stripe.map(([c, w]) => [c, w * k]), y, 3, v);
     }
   }
-  if (pants.band) {
-    // a wide accent band down the side seam over the upper leg only, cut off
-    // at an angle (Broncos 2024)
-    const { stripe, stop = 0.6 } = pants.band;
-    for (let y = 0; y < H; y += 3) {
-      const v = 1 - y / H;
-      const pxPerCmX = W / (circAt(R, v) * 100);
-      const edge = stop + (v - stop) * 0;
-      if (v < stop - 0.06) break;
-      // diagonal cut: the front edge ends higher than the back edge
-      const total = stripeTotal(stripe) * pxPerCmX;
-      const cut = Math.max(0, Math.min(1, (v - (stop - 0.06)) / 0.06));
-      let x = cx - total / 2;
-      for (const [col, w] of stripe) {
-        const ww = w * pxPerCmX;
-        if (col) { ctx.fillStyle = col; ctx.fillRect(x, y, ww * (v > stop ? 1 : cut) + 0.5, 3); }
-        x += ww;
-      }
-      void edge;
+  // a second stripe group with its own length and slanted lower end (Broncos), and any other free-ended pieces
+  if (pants.band) legPiece(ctx, { start: 1, stop: 0.6, cut: [0, 1.2], ...pants.band }, leg);
+  for (const q of pants.pieces || []) legPiece(ctx, q, leg);
+  if (pants.flecks) {
+    // columns of slim upright flecks beside the side seam (Seahawks Rivalries): n columns `gap` cm apart
+    // running back from `at` cm, staggered, each fleck `len` cm of every `pitch`, leaning back a little
+    const { c: fc, n = 5, at = -0.6, gap = 0.95, len = 2.3, pitch = 3.1, w: fw = 0.42 } = pants.flecks;
+    const cols = [].concat(fc);
+    for (let k = 0; k < n; k++) for (let y = 3.4 + (((k * 2) % 5) / 5) * pitch, j = 0; y < Lcm - 1.5; y += pitch, j++) {
+      const L = len * (1 - k * 0.09), x = at - k * gap, lean = 0.28;
+      const P = (dx, dy) => [leg.X(x + dx, 1 - (y + dy) / Lcm), (y + dy) * pxPerCmY];
+      const g = ctx.createLinearGradient(...P(0, 0), ...P(0, L));
+      cols.forEach((q, m) => g.addColorStop(cols.length > 1 ? m / (cols.length - 1) : 0, cols[(m + j + k) % cols.length]));
+      ctx.fillStyle = g;
+      ctx.beginPath();
+      ctx.moveTo(...P(-lean, 0)); ctx.quadraticCurveTo(...P(fw, L / 2), ...P(lean, L)); ctx.quadraticCurveTo(...P(-fw, L / 2), ...P(-lean, 0));
+      ctx.fill();
     }
   }
   if (pants.fade) {
@@ -527,11 +600,21 @@ export function paintPantsTex(pants, meta) {
       ctx.fillRect(Math.min(cx, cx + dir * w), 0, w, H);
     }
   }
+  if (pants.frost) {
+    const cm = pants.frost.cm ?? 9;
+    frost(ctx, W, H, pants.frost, cmX, 1 / pxPerCmY, (x, y) => 1.1 - Math.abs(x - cx) / (W / (circAt(R, 1 - y / H) * 100)) / cm, 15);
+  }
   // waistband and knee hem
   ctx.fillStyle = shade(pants.base, -0.16);
   ctx.fillRect(0, 0, W, 3.2 * pxPerCmY);
   ctx.fillStyle = shade(pants.base, -0.1);
   ctx.fillRect(0, H - 1.2 * pxPerCmY, W, 1.2 * pxPerCmY);
+  if (pants.kneeBand) {
+    // a contrast elastic across the back of the knee hem: [colour, cm high, cm wide]
+    const [col, kh = 2.4, kw = 15] = pants.kneeBand;
+    const circ = circAt(R, 0.02) * 100, xb = W * 0.25, hw = ((kw / 2) * W) / circ;
+    ctx.fillStyle = col; ctx.fillRect(xb - hw, H - kh * pxPerCmY, 2 * hw, kh * pxPerCmY);
+  }
   grain(ctx, W, H, 0.025, 13);
   return c;
 }
@@ -578,8 +661,12 @@ export function paintSocksTex(socks, meta) {
 //         cap height (letters stay upright, the baseline bends; < 0 sags)
 //   scaleX: horizontal scale of the letters (condense / extend a font)
 //   skew: shear for italics (x per y)
-//   bg: a rounded patch behind the lettering (neck-tag labels)
-export function letteringLayers(text, colors, font, { o1 = 0.055, o2 = 0.045, tracking = 0.02, px = 256, skew = null, bg = null, bar = null, arch = 0, scaleX = 1 } = {}) {
+//   bg: a rounded patch behind the lettering (neck-tag labels); bgW: its least width (x cap height),
+//       bgR: corner radius (fraction of its height), border: a line round it
+//   shadow: { color, dx, dy } drop shadow, offsets as fractions of the cap height
+//   fillPattern: painter for the letter faces (numeralPattern)
+export function letteringLayers(text, colors, font, { o1 = 0.055, o2 = 0.045, tracking = 0.02, px = 256, skew = null, bg = null, bar = null, arch = 0, scaleX = 1,
+  shadow = null, fillPattern = null, bgW = 0, bgR = 0.18, border = null } = {}) {
   const f = NUMBER_FONTS[font] || NUMBER_FONTS.block;
   const [fill, c1, c2] = colors;
   const w1 = c1 ? o1 * px : 0, w2 = c2 ? o2 * px : 0;
@@ -599,8 +686,10 @@ export function letteringLayers(text, colors, font, { o1 = 0.055, o2 = 0.045, tr
   const totalW = (arch ? adv.reduce((s, x) => s + x, 0) : whole) * sx;
   const rise = Math.abs(arch) * px;
   // a nameplate bar needs room round the letters
-  const pad = Math.ceil(Math.max(w1 + w2 + px * 0.12 + Math.abs(k) * px * 0.5, bar ? px * 0.35 : 0));
-  const W = Math.ceil(totalW + Math.abs(k) * px + pad * 2), H = Math.ceil(px + rise + pad * 2);
+  const sh = shadow ? { dx: shadow.dx * px, dy: shadow.dy * px } : { dx: 0, dy: 0 };
+  const pad = Math.ceil(Math.max(w1 + w2 + Math.max(Math.abs(sh.dx), Math.abs(sh.dy)) + px * 0.12 + Math.abs(k) * px * 0.5, bar ? px * 0.35 : 0));
+  const side = Math.max(0, Math.ceil((bgW * px - totalW - Math.abs(k) * px - pad * 1.2) / 2));
+  const W = Math.ceil(totalW + Math.abs(k) * px + (pad + side) * 2), H = Math.ceil(px + rise + pad * 2);
   const asc = (m.actualBoundingBoxAscent / capH) * px;
   const baseY = pad + (arch > 0 ? rise : 0) + asc;
 
@@ -619,7 +708,7 @@ export function letteringLayers(text, colors, font, { o1 = 0.055, o2 = 0.045, tr
       ctx.fillText(str, 0, 0);
       ctx.restore();
     };
-    const x0 = pad + Math.max(0, k) * px;
+    const x0 = pad + side + Math.max(0, k) * px;
     if (!arch) {
       ctx.textAlign = 'left';
       if ('letterSpacing' in ctx) ctx.letterSpacing = `${track}px`;
@@ -640,17 +729,23 @@ export function letteringLayers(text, colors, font, { o1 = 0.055, o2 = 0.045, tr
   const faceC = cpuCanvas(W, H);
   draw(faceC.getContext('2d'), 0);
   const a0 = alphaOf(faceC);
-  const sd = (w1 || w2) ? signedDistance(a0, W, H) : null;
+  const sd = (w1 || w2 || fillPattern) ? signedDistance(a0, W, H) : null;
   const layers = [];
   if (bg) {
     const c = cpuCanvas(W, H);
     const g = c.getContext('2d');
     g.fillStyle = '#000';
-    const r = H * 0.18;
-    g.beginPath();
-    g.roundRect ? g.roundRect(pad * 0.4, H * 0.1, W - pad * 0.8, H * 0.8, r) : g.rect(pad * 0.4, H * 0.1, W - pad * 0.8, H * 0.8);
-    g.fill();
-    layers.push({ mask: c, color: bg });
+    const r = H * bgR;
+    const box = (q, m) => { q.beginPath(); q.roundRect ? q.roundRect(pad * 0.4 + m, H * 0.1 + m, W - pad * 0.8 - 2 * m, H * 0.8 - 2 * m, r) : q.rect(pad * 0.4 + m, H * 0.1 + m, W - pad * 0.8 - 2 * m, H * 0.8 - 2 * m); };
+    box(g, 0); g.fill();
+    let face = null;
+    if (border) {
+      face = cpuCanvas(W, H);
+      const q = face.getContext('2d');
+      q.fillStyle = border; box(q, 0); q.fill();
+      q.fillStyle = bg; box(q, H * 0.05); q.fill();
+    }
+    layers.push({ mask: c, color: bg, ...(face ? { face } : {}) });
   }
   if (bar) {
     // a separate nameplate strip sewn on behind the letters: thin, square-ish
@@ -668,11 +763,29 @@ export function letteringLayers(text, colors, font, { o1 = 0.055, o2 = 0.045, tr
     layers.push({ mask: c, color: bar, thick: 0.1, halo: 0.12, stitch: 'straight', stitchW: 0.6, thread: shade(bar, luminance(bar) > 0.55 ? -0.07 : 0.1) });
   }
   const offset = (r) => { const o = new Float32Array(W * H); for (let i = 0; i < W * H; i++) o[i] = sd[i] - r; return o; };
-  if (w2) { const a = grow(sd, w1 + w2); layers.push({ alpha: a, sd: offset(w1 + w2), mask: maskCanvas(a, W, H), color: c2 }); }
+  const outer = sd && (w1 || w2) ? grow(sd, w1 + w2) : a0;
+  if (shadow) {
+    const a = new Float32Array(W * H), dx = Math.round(sh.dx), dy = Math.round(sh.dy);
+    for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
+      const x1 = x - dx, y1 = y - dy;
+      if (x1 >= 0 && y1 >= 0 && x1 < W && y1 < H) a[y * W + x] = outer[y1 * W + x1];
+    }
+    layers.push({ alpha: a, mask: maskCanvas(a, W, H), color: shadow.color });
+  }
+  if (w2) layers.push({ alpha: outer, sd: offset(w1 + w2), mask: maskCanvas(outer, W, H), color: c2 });
   if (w1) { const a = grow(sd, w1); layers.push({ alpha: a, sd: offset(w1), mask: maskCanvas(a, W, H), color: c1 }); }
-  layers.push({ alpha: a0, sd: sd || undefined, mask: faceC, color: fill });
+  let face = null;
+  if (fillPattern) {
+    face = cpuCanvas(W, H);
+    const g = face.getContext('2d');
+    g.drawImage(faceC, 0, 0);
+    g.globalCompositeOperation = 'source-in'; g.fillStyle = fill; g.fillRect(0, 0, W, H);
+    g.globalCompositeOperation = 'source-over';
+    fillPattern(g, W, H, px, sd);
+  }
+  layers.push({ alpha: a0, sd: sd || undefined, mask: faceC, color: fill, ...(face ? { face } : {}) });
   // inkW: width of the letters with their outlines, without the padding (nameplate width cap)
-  return { layers, W, H, aspect: W / H, inkHeight: px / H, px, inkW: W - 2 * pad + 2 * (w1 + w2) };
+  return { layers, W, H, aspect: W / H, inkHeight: px / H, px, inkW: W - 2 * (pad + side) + 2 * (w1 + w2) };
 }
 
 // Flattened lettering canvas (kept for callers that just want the picture).
@@ -683,9 +796,12 @@ export function letteringCanvas(text, colors, font, opts = {}) {
   for (const l of L.layers) {
     const t = makeCanvas(L.W, L.H);
     const g = t.getContext('2d');
-    g.drawImage(l.mask, 0, 0);
-    g.globalCompositeOperation = 'source-in';
-    g.fillStyle = l.color; g.fillRect(0, 0, L.W, L.H);
+    if (l.face) g.drawImage(l.face, 0, 0);
+    else {
+      g.drawImage(l.mask, 0, 0);
+      g.globalCompositeOperation = 'source-in';
+      g.fillStyle = l.color; g.fillRect(0, 0, L.W, L.H);
+    }
     ctx.drawImage(t, 0, 0);
   }
   return { canvas: out, aspect: L.aspect, inkHeight: L.inkHeight, layers: L.layers, px: L.px };
@@ -717,6 +833,17 @@ export function swooshCanvas(color, px = 256, { mirror = false } = {}) {
   ctx.scale(s, s);
   ctx.fillStyle = color;
   if (typeof Path2D !== 'undefined') ctx.fill(new Path2D(SWOOSH));
+  return c;
+}
+
+// A logo on a woven label (back-collar tags): { bg, border, pad: cloth round the mark (fraction of its height) }
+export function tagCanvas(img, { bg, border = null, pad = 0.22 }, px = 200) {
+  const m = px * pad, w = px * (img.width / img.height), c = makeCanvas(Math.round(w + 2.4 * m), Math.round(px + 2 * m)), ctx = c.getContext('2d');
+  const box = (d) => { ctx.beginPath(); ctx.roundRect ? ctx.roundRect(d, d, c.width - 2 * d, c.height - 2 * d, px * 0.08) : ctx.rect(d, d, c.width - 2 * d, c.height - 2 * d); ctx.fill(); };
+  if (border) { ctx.fillStyle = border; box(0); }
+  ctx.fillStyle = bg; box(border ? px * 0.05 : 0);
+  ctx.imageSmoothingQuality = 'high';
+  ctx.drawImage(img, (c.width - w) / 2, m, w, px);
   return c;
 }
 
@@ -795,6 +922,21 @@ export function paintCollar(jersey, meta) {
     ctx.fillStyle = col || jersey.base;
     ctx.fillRect(0, yAt(acc + w), W, yAt(acc) - yAt(acc + w) + 0.5);
     acc += w;
+  }
+  if (jersey.collarStop) {
+    // the bands end short of the V (and of the centre back): { v: cm, back: cm, c, cut }, the gap filled with the
+    // jersey colour or c; the cut leans `cut` cm across the band (default 0.8)
+    const { v = 0, back = 0, c: fill = jersey.base, cut = 0.8 } = jersey.collarStop;
+    const per = (meta.collar?.perimeter || 0.7455) * 100, vu = meta.collar?.v_point_u ?? 0.5, px = W / per;
+    ctx.fillStyle = fill;
+    for (const [u, d] of [[vu, v], [vu + 0.5, back], [vu - 0.5, back]]) {
+      if (!d) continue;
+      // bottom of the canvas = neck edge
+      ctx.beginPath();
+      ctx.moveTo(u * W - (d - cut / 2) * px, H); ctx.lineTo(u * W + (d - cut / 2) * px, H);
+      ctx.lineTo(u * W + (d + cut / 2) * px, 0); ctx.lineTo(u * W - (d + cut / 2) * px, 0);
+      ctx.fill();
+    }
   }
   if (jersey.collarStars) {
     // small stars set into the front of the collar either side of the V (Patriots Nor'easter)
