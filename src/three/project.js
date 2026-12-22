@@ -6,7 +6,7 @@ import * as THREE from 'three';
 // works in the player group's local space, whatever the group's transform is.
 
 const cache = new WeakMap();
-const LIFT = 0.00025;
+const LIFT = 0.0006;
 
 // positions, normals, occlusion and triangles of a mesh in the space of `root`
 function meshData(mesh, root) {
@@ -125,7 +125,7 @@ export function projectDecal(mesh, root, centre, X, Y, Z, size, face, minDot = 0
   }
   // vertex: position, normal, colour, local x y
   const pos = [], nor = [], col = [], uv = [], idx = [], remap = new Map();
-  // lifted off the cloth by a quarter of a millimetre, toward the side it is seen from
+  // lifted off the cloth by about the thickness of tackle twill, toward the side it is seen from
   const up = LIFT * (face.dot(Z) < 0 ? -1 : 1);
   const push = (p) => {
     pos.push(p[0] + p[3] * up, p[1] + p[4] * up, p[2] + p[5] * up); nor.push(p[3], p[4], p[5]); col.push(p[6], p[7], p[8]);

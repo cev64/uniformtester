@@ -13,8 +13,8 @@ Vertex data of every mesh:
   uv0    the layout the painters in src/three/garments.js work in (see below)
   uv1    cloth only: the flat sewing pattern, 0..1 = meta.pattern[mesh] metres;
          the weave is drawn in it at true scale and along the grain
-  color  r = ambient occlusion, g / b = part masks (gloves: palm, trim;
-         wristband, socks: unused)
+  color  r = ambient occlusion, g / b = part masks (gloves: palm, trim; jersey, sleeve: g = no weave or
+         stitching drawn here)
 
 uv0 conventions (v up, 0 = hem):
   jersey  u round the body: 0/1 centre back, .25 wearer's right side seam, .5 centre front, .75 left;
@@ -65,7 +65,7 @@ def stage(name, make):
     return r
 
 # ─── body, pads and drapes ────────────────────────────────────────────
-B = stage('body', lambda: player_body.build_body(args.mh))
+B = stage('body', lambda: pg.shape_legs(player_body.build_body(args.mh)))
 R = pg.Rig(B['J'])
 log('body')
 body_f, noarm_f = stage('fields', lambda: pg.make_colliders(B, R))
@@ -96,6 +96,14 @@ def soften(a, Q, it=3, lo=0.42):
     return a
 
 
+def even(a, m=81):
+    """the same for a sock's grid of m columns (the last repeats the first)"""
+    a = np.clip(a, 0.45, 1).reshape(-1, m)[:, :-1]; n = len(a)
+    for _ in range(14):
+        a = 0.3 * a + 0.35 * (np.roll(a, 1, 1) + np.roll(a, -1, 1)); a = 0.4 * a + 0.3 * (a[np.maximum(np.arange(n) - 1, 0)] + a[np.minimum(np.arange(n) + 1, n - 1)])
+    return np.concatenate([a, a[:, :1]], 1).ravel()
+
+
 # ─── occlusion field of the dressed body ──────────────────────────────
 JX = pc.smooth(jersey['X3'], jersey['NQ'], 4, 0.45, mu=-0.47, fixed=np.where(np.bincount(jersey['NQ'].ravel(), minlength=len(jersey['X3'])) < 4)[0])
 # the blouse: iron out creases finer than the cloth would hold and keep the tucked layer behind the outer one
@@ -111,7 +119,25 @@ JX = JX + _dirn * (player_folds.jersey_folds(JX, pg.YC, R.SHZ - 0.112, R.SHZ - 0
 ribs_f = noarm_f.with_data(np.minimum(noarm_f.d, pads_f.d))
 JX = pg.fair_underarm(JP, JX, jersey['NQ'], jersey['par'], R, col, ribs_f, pants_f, waist)
 PX = pc.smooth(pants['X'], pants['NQ'], 3, 0.45, mu=-0.47)
+# the legs end in a thin elastic band that grips below the knee; the cloth gathers a little above it
+for s in 'LR':
+    k, ax, *_ = pg.leg_frame(R, s); up = pg.PANTS_HEM - (PX - k) @ ax
+    i = np.where((PX[:, 0] * pg.SG[s] > 0) & (up < 0.05))[0]; h = up[i]
+    d, g = noarm_f.grad(PX[i]); g = g - (g @ ax)[:, None] * ax; g /= np.linalg.norm(g, axis=1, keepdims=True)
+    want = 0.0036 - 0.0008 * np.exp(-((h - 0.013) / 0.0028) ** 2) + 0.0030 * np.exp(-((h - 0.027) / 0.010) ** 2)
+    PX[i] += g * ((want - d) * (1 - ss(0.022, 0.048, h)))[:, None]
 JN, PN = pc.normals(JX, jersey['NQ']), pc.normals(PX, pants['NQ'])
+# Where the sleeve's hem, its fold and the armhole all run together the cloth is a small knot: shaded evenly, and
+# marked (colour g) to be drawn plain, without the weave and stitching that would be crushed into spikes there.
+plain = np.zeros(len(JX))
+for s in 'LR':
+    g = JP.sleeve[s]; m = g.shape[1]
+    for p, r0, r1 in ((g[-1, pg.GUSSET], .016, .042), (g[-1, m - pg.GUSSET], .012, .034), (g[0, JP.__class__.U], .012, .034), (g[0, m - JP.__class__.U], .012, .034)):
+        plain = np.maximum(plain, 1 - ss(r0, r1, np.linalg.norm(JX - JX[p], axis=1)))
+_ptr, _adj = pc.neighbours(jersey['NQ'], len(JX)); _r = np.repeat(np.arange(len(JX)), np.diff(_ptr)); _n = np.maximum(np.diff(_ptr), 1)[:, None]
+for _ in range(10):
+    _a = np.stack([np.bincount(_r, JN[_adj, k], len(JX)) for k in range(3)], 1) / _n
+    JN = JN + (_a - JN) * (0.8 * plain)[:, None]; JN /= np.maximum(np.linalg.norm(JN, axis=1, keepdims=True), 1e-9)
 # Seen almost edge on, the pants' waist can win over the jersey a few millimetres outside it (white dots in the
 # small of the back), so the part tucked in, which never shows, is drawn in by up to 7 mm.
 turn = lambda X: np.degrees(np.arctan2(X[:, 0], -X[:, 1])) % 360
@@ -219,6 +245,18 @@ print('  highest v on the back panel', round(float(corner_v[JP.panel == 1].max()
 for s, p in (('L', 2), ('R', 3)):
     vv = np.zeros(JP.n); vv[JP.sleeve[s].ravel()] = (LS[s] / SLEN).ravel()
     corner_v[JP.panel == p] = vv[JP.Q[JP.panel == p]]
+# The solver lets the chest slide up to 2.7 cm to one side. The threads of the front and back are renumbered so that u = .5
+# (and 0) runs down the middle; the side panels and the armholes keep theirs.
+def centred(row_ids, u_of, mid):
+    x = W[row_ids, 0]; k = np.argsort(x); return np.interp(0.0, x[k], u_of[k]) - mid
+_h = JP.H / NC; du = np.zeros((2, JP.n)); _k = np.arange(-JP.H, JP.H + 1); _w = lambda k: (1 - np.clip(np.abs(k) / JP.H, 0, 1) ** 2) ** 2
+for side, rows, mid, sgn in ((0, [JP.low[j, NC // 2 + _k] for j in range(JP.JA)] + list(JP.front), 0.5, 1), (1, [JP.low[j, (-_k) % NC] for j in range(JP.JA)] + list(JP.back), 0.0, -1)):
+    off = np.array([centred(r[JP.H - 6:JP.H + 7], mid + sgn * _k[JP.H - 6:JP.H + 7] / NC, mid) for r in rows])
+    off = np.convolve(np.pad(off, 2, 'edge'), [.1, .2, .4, .2, .1], 'valid'); off[-1] = 0
+    for r, o in zip(rows, off): du[side, r] = -o * _w(_k) / _w(o * NC)
+    print('  centre line moved, cm', 'front' if side == 0 else 'back', np.round(off[::12] * 105, 1))
+for side in (0, 1):
+    f = JP.panel == side; JP.U[f] = JP.U[f] + du[side][JP.Q[f]]
 # The underside of the sleeve lies folded against the ribs: stripes that run on round it come out again as a scrap of
 # striped cloth beside the armpit. Between the two folds it is made part of the side panel under the arm, which
 # carries on up into it (u between the armholes, v = height).
@@ -234,6 +272,8 @@ for s, p in (('L', 2), ('R', 3)):
     k = np.clip(k, -pg.JerseyPattern.U, pg.JerseyPattern.U) * np.exp(-d * NC / (pg.JerseyPattern.U * 1.25))
     jersey_U[f] = (0.75 - k / NC) if s == 'L' else (0.25 + k / NC)
     corner_v[f] = vz[JP.Q[f]]
+    g = JP.sleeve[s][:, [c % _m for c in (*range(6, pg.GUSSET + 1), *range(-pg.GUSSET, -5))]]        # the armhole's stitching is torn up on this strip
+    _k = np.zeros(JP.n); _k[g[1:]] = 1; _k[g[0]] = 0.35; plain = np.maximum(plain, _k[jersey['par']].mean(1))
 uv0 = np.stack([jersey_U, corner_v], -1)
 vert_v = np.where(np.isin(np.arange(JP.n), np.unique(JP.Q[torso])), vz, 0)
 low = W[JP.low]; ring = np.linalg.norm(np.roll(low, -1, 1) - low, axis=2).sum(1)
@@ -254,7 +294,16 @@ q1 = np.where(torso[:, None, None], q1, q2 * sc2['sleeve'] / sc1['jersey'])     
 uv1 = np.where(((panel < 2) | (panel > 3))[:, None, None], q1, q2); meta['pattern'].update(sc1); meta['pattern'].update(sc2)
 FQ = jersey['NQ']; fuv, fuv1 = fine_corners(uv0), fine_corners(uv1); fpan = np.repeat(panel, 4)
 ao = soften(occlusion(JX, JN), FQ, 6) * cavity(JX, JN, FQ, 2.3)
-colr = np.stack([ao, 0 * ao, 0 * ao], 1)
+# The same goes for any other spot where the flat pattern is squeezed or drawn out so far that the weave would swirl.
+_e = [(JX[FQ[:, k]] - JX[FQ[:, 0]], (fuv1[:, k] - fuv1[:, 0]) * np.where((fpan == 2) | (fpan == 3), sc2['sleeve'], sc1['jersey'])[:, None]) for k in (1, 3)]
+_G = lambda i: np.stack([np.stack([np.einsum('ij,ij->i', _e[a][i], _e[b][i]) for b in (0, 1)], 1) for a in (0, 1)], 1) + 1e-12 * np.eye(2)
+_ev = np.linalg.eigvals(np.linalg.solve(_G(0), _G(1))).real.clip(1e-6); _st = np.abs(np.log(_ev)).max(1) / 2          # log stretch, the worse way
+_vs = np.bincount(FQ.ravel(), np.repeat(_st, 4), len(JX)) / np.maximum(np.bincount(FQ.ravel(), minlength=len(JX)), 1)
+_vs = soften(np.clip(_vs, 0, 1.2), FQ, 12, 0);
+bad = ss(0.34, 0.55, _vs); print('  pattern stretch p50/90/99', np.round(np.percentile(_vs, [50, 90, 99]), 2), 'drawn plain', round(float((bad > 0.5).mean()), 4), 'of the shirt')
+plain = np.maximum(plain, bad)
+ao = np.where(plain > 0, ao + (soften(ao, FQ, 10) - ao) * plain, ao)
+colr = np.stack([ao, plain, 0 * ao], 1)
 for name, sel in (('jersey', (fpan < 2) | (fpan > 3)), ('sleeve', (fpan == 2) | (fpan == 3))):
     meshes.append(dict(name=name, material=name, **weld(JX, JN, FQ[sel], fuv[sel], fuv1[sel], colr)))
 # the turned-up hem inside each sleeve
@@ -313,11 +362,11 @@ log('pants', len(PX))
 
 # ─── socks ────────────────────────────────────────────────────────────
 sock_pts = {}
-S = pp.socks(R, noarm_f, pg.PANTS_HEM)
+S = pp.socks(R, B, pg.PANTS_HEM)
 region('socks', S['rv'], S['rc'], S['length']); meta['pattern']['socks'] = round(float(S['scale']), 5)
 for s in 'LR':
     m = S[s]; sock_pts[s] = [Vector(p) for p in m['P']]
-    a = occlusion(m['P'], m['N'], 0.1) * m.pop('cav'); m['color'] = np.stack([a, 0 * a, 0 * a], 1)
+    a = even(occlusion(m['P'], m['N'], 0.1)); m['color'] = np.stack([a, 0 * a, 0 * a], 1)
     meshes.append(m)
 
 # ─── cleats ───────────────────────────────────────────────────────────

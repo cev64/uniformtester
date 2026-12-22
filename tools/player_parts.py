@@ -96,42 +96,45 @@ def collar_mesh(C, K=118, ME=9):
 
 
 # ─── socks ────────────────────────────────────────────────────────────
-def socks(R, field, pants_hem, NR=100, M=80):
-    f = field.blur(0.004); out = {}; Ls = []
+def socks(R, B, pants_hem, NR=100, M=80, INTO=6):
+    """Knit socks, skin tight: the leg's own section with the shin's edge and the hollows beside the Achilles tendon
+    drawn a little, two faint creases where the ankle bends, and INTO rows that go on down inside the shoe."""
+    V, Q, A, N = hi_body(B); out = {}; Ls = []
+    leg = A['leg'] > 0.5
+    f = pc.mesh_field(V[leg], N[leg], (-0.36, -0.36, 0.02), (0.36, 0.16, 0.74), 0.004)
     for s, sg in SG.items():
-        ax = R.SHIN[s]; top = R.KNEE[s] + ax * (pants_hem - 0.05)
+        knee, ax, lat, fr, KA = pg.leg_frame(R, s); top = R.KNEE[s] + ax * (pants_hem - 0.05)
         bot_t = (R.ANK[s][2] + 0.027 - top[2]) / ax[2]
-        lat = unit(np.array([sg, 0, 0]) - ax * ax[0] * sg); fr = np.cross(ax, lat); fr = fr if fr[1] < 0 else -fr
         a = (np.arange(M) / M - 0.5) * 2 * np.pi               # u - .5, + = front
         d = np.cos(a)[:, None] * lat + np.sin(a)[:, None] * fr
-        P = np.empty((NR + 1, M, 3))
-        for j in range(NR + 1):
-            c = top + ax * bot_t * (j / NR)
-            P[j] = c + d * np.minimum(pg._ray(f, np.tile(c, (M, 1)), d, 0.0022 if j > NR * 0.12 else 0.0006, 0.12), 0.1)[:, None]
-        Q = grid(P, closed=True); V = P.reshape(-1, 3)
-        Q = outward(V, Q, np.repeat(top + ax * bot_t * (np.arange(NR + 1) / NR)[:, None], M, 0))
-        so = np.repeat(np.where(np.arange(NR + 1) > NR * 0.12, 0.0022, 0.0006), M)
-        W = pc.shrinkwrap(V, Q, f, so, iters=30, fixed=np.r_[0:M, NR * M:(NR + 1) * M])
-        # slack above the shoe bunches into folds, the rest is pulled up tight
-        idx, rest, k, kind = pc.cloth_constraints(Q, W, bend=0.05)
-        z = (W[idx[:, 0], 2] + W[idx[:, 1], 2]) / 2 - R.ANK[s][2]
-        dv = W[idx[:, 0]] - W[idx[:, 1]]; dv /= np.linalg.norm(dv, axis=1, keepdims=True)
-        al = (dv @ ax) ** 2
-        rest = rest * (1 + al * 0.14 * np.exp(-((z - 0.068) / 0.026) ** 2) + (1 - al) * 0.03 * np.exp(-((z - 0.065) / 0.03) ** 2))
-        pins = np.r_[0:M, NR * M:(NR + 1) * M]
-        X = pc.drape(W, idx, rest, k, kind, f, so, pins=pins, steps=120, iters=20, dt=1 / 120, gravity=0.8, friction=0.35, damp=0.05, squash=0.9, seed=3)
-        X = pc.smooth(X, Q, 2, 0.45, mu=-0.47, fixed=pins)
-        N = pc.normals(X, Q)
-        ptr, adj = pc.neighbours(Q, len(X)); row = np.repeat(np.arange(len(X)), np.diff(ptr))
-        dd = X[adj] - X[row]; cv = np.bincount(row, np.einsum('ij,ij->i', dd, N[row]) / np.linalg.norm(dd, axis=1), len(X)) / np.diff(ptr)
+        jj = np.arange(NR + INTO + 1) / NR; h = jj * bot_t; t = (h + pants_hem - 0.05) / KA
+        g = lambda y: np.interp(t, pg.LEG_T, y) / 1e3
+        cen = top + h[:, None] * ax + ((g(pg.LEG_OUT) - g(pg.LEG_IN)) / 2)[:, None] * lat + ((g(pg.LEG_SHIN) - g(pg.LEG_CALF)) / 2)[:, None] * fr
+        r = np.stack([pg._ray(f, np.tile(c, (M, 1)), d, 0.0, 0.12) for c in cen])
+        r = np.where(t[:, None] > 0.93, np.minimum(r, r[np.argmin(np.abs(t - 0.93))] + (t[:, None] - 0.93) * KA * 0.45), r)      # the instep is the shoe's
+        for ax_, n_ in ((1, 3), (0, 8)):                         # even out the facets of the field
+            p = np.pad(r, [(n_ * 2, n_ * 2), (0, 0)] if ax_ == 0 else [(0, 0), (n_ * 2, n_ * 2)], 'edge' if ax_ == 0 else 'wrap')
+            w = np.exp(-np.linspace(-2, 2, 4 * n_ + 1) ** 2); w /= w.sum()
+            r = np.apply_along_axis(lambda x: np.convolve(x, w, 'valid'), ax_, p)
+        T = t[:, None]; win = lambda a0, a1, b0, b1: ss(a0, a1, T) * (1 - ss(b0, b1, T))
+        ang = lambda c, w: np.exp(-(((a - c + np.pi) % (2 * np.pi) - np.pi) / w) ** 2)[None]
+        F, K = np.pi / 2 - 0.12, -np.pi / 2                      # the shin's edge sits a little to the inside
+        r = r + 0.0018 * win(0.10, 0.22, 0.66, 0.86) * (ang(F, 0.20) - 0.7 * ang(F - 0.62, 0.34) - 0.5 * ang(F + 0.62, 0.34))
+        r = r + win(0.62, 0.78, 0.97, 1.05) * (0.0012 * ang(K, 0.30) - 0.0030 * (ang(K - 0.85, 0.34) + ang(K + 0.85, 0.34)))
+        r = r - 0.0016 * win(0.10, 0.24, 0.40, 0.56) * ang(K + 0.08, 0.16)        # between the two heads of the calf
+        for c, k, w in ((0.885, 0.0011, 0.9), (0.915, 0.0008, 0.7)):
+            r = r + k * ang(np.pi / 2, w) * (np.exp(-((T - c) / 0.007) ** 2) - np.exp(-((T - c - 0.013) / 0.008) ** 2))
+        r = r + 0.0022 - 0.0030 * (1 - ss(0.100, 0.135, jj))[:, None] - (0.0034 * ss(0.978, 0.996, jj) + 0.0040 * ss(0.995, 1 + INTO / NR, jj))[:, None]
+        P = cen[:, None] + d[None] * r[:, :, None]
+        X = P.reshape(-1, 3); Q = outward(X, grid(P, closed=True), np.repeat(cen, M, 0)); N = pc.normals(X, Q)
         # open the tube at the inside of the leg (u = 0 / 1)
-        g = lambda A: np.concatenate([A.reshape(NR + 1, M, -1), A.reshape(NR + 1, M, -1)[:, :1]], 1)
-        X2, N2 = g(X), g(N); L = np.linalg.norm(top + ax * bot_t - top)
-        u = np.tile(np.arange(M + 1) / M, (NR + 1, 1)); v = np.tile(1 - np.arange(NR + 1)[:, None] / NR, (1, M + 1))
-        circ = np.linalg.norm(np.diff(X2, axis=1), axis=2).sum(1)
+        g = lambda A: np.concatenate([A.reshape(len(jj), M, -1), A.reshape(len(jj), M, -1)[:, :1]], 1)
+        X2, N2 = g(X), g(N); L = np.linalg.norm(ax * bot_t)
+        u = np.tile(np.arange(M + 1) / M, (len(jj), 1)); v = np.tile(np.maximum(1 - jj, 0)[:, None], (1, M + 1))
+        circ = np.linalg.norm(np.diff(X2, axis=1), axis=2).sum(1)[:NR + 1]
         Q2 = grid(X2, flip=not np.allclose(Q[0], grid(P, closed=True)[0]))
         out[s] = dict(name='socks', material='socks', P=X2.reshape(-1, 3), N=N2.reshape(-1, 3), uv=np.stack([u, v], -1).reshape(-1, 2),
-                      uv1=np.stack([u * 0.36, v * L], -1).reshape(-1, 2) / 0.6, T=quad_t(Q2), cav=np.clip(1 - 1.6 * np.clip(g(cv), 0, 1), 0.4, 1).ravel())
+                      uv1=np.stack([u * 0.36, (1 - jj)[:, None] * L + 0 * u], -1).reshape(-1, 2) / 0.6, T=quad_t(Q2))
         Ls.append((L, circ))
     out.update(rv=1 - np.arange(NR + 1) / NR, rc=Ls[0][1], length=Ls[0][0], scale=0.6)
     return out

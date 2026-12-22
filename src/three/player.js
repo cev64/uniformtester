@@ -3,7 +3,7 @@ import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
 import { paintFabricNormal, paintLogo, shade, luminance } from './paint.js';
 import { paintTorso, paintSleeveTex, paintPantsTex, paintSocksTex, paintCollar, letteringLayers, eyeCanvas, swooshCanvas, jockTagCanvas, tagCanvas } from './garments.js';
-import { fabricMaterial, setFabric, torsoDetail, torsoZones, sleeveDetail, sleeveZones, pantsDetail, collarDetail, partShader } from './fabric.js';
+import { fabricMaterial, setFabric, torsoDetail, torsoZones, sleeveDetail, sleeveZones, pantsDetail, collarDetail, partShader, softShade } from './fabric.js';
 import { castRay, patchNormal, projectDecal } from './project.js';
 import { partMaterial, skinMaterial, gloveMaterial, terryNormal, eyeblackAlpha } from './body.js';
 import { buildApplique, imageApplique } from './applique.js';
@@ -241,6 +241,8 @@ export class Player {
     const A = this.aniso;
     const pat = meta.pattern;
     const knitN = (r) => repeatNormal(getFabricNormal(), r);
+    // the shadow the other leg casts is shown as softly on the shoes as on the socks
+    const SHOE = { key: 'shoe', hook: (sh) => { sh.fragmentShader = sh.fragmentShader.replace('#include <lights_fragment_begin>', softShade('0.3')); } };
     this.mats = {
       // Vapor body knit, perforated side panels, smooth stretch sleeves. The folds are in the mesh;
       // the maps add only construction: seams, hems, panels
@@ -251,18 +253,18 @@ export class Player {
       sleeve: fabric({ micro: ['stretch'], pattern: pat.sleeve, macro: sleeveDetail(meta, A), zone: sleeveZones(meta, A),
         microStrength: 0.7, smooth: 0.3, smoothGloss: 0, roughness: 0.78, sheen: 0.45, aniso: A }),
       // game pants: satin stretch twill (finish set per pants in setUniform)
-      pants: fabric({ micro: ['pantsTwill'], pattern: pat.pants, macro: pantsDetail(meta, A, []), ...PANTS_FINISH.cloth, aniso: A }),
-      socks: fabric({ micro: ['rib'], pattern: pat.socks, microStrength: 0.8, cavity: 0.5, roughness: 0.9, sheen: 0.35, aniso: A }),
+      pants: fabric({ micro: ['pantsTwill'], pattern: pat.pants, shade: [0.35, 1], macro: pantsDetail(meta, A, []), ...PANTS_FINISH.cloth, aniso: A }),
+      socks: fabric({ micro: ['rib'], pattern: pat.socks, shade: [0.3, 0.3], microStrength: 1.4, cavity: 0.9, roughness: 0.9, sheen: 0.35, aniso: A }),
       skin: skinMaterial(skinNormal()),
       // synthetic knit upper: soft sheen rather than a patent-leather shine
-      cleat: partMaterial({ roughness: 0.5, clearcoat: 0.18, clearcoatRoughness: 0.45, sheen: 0.25, sheenRoughness: 0.5, normalMap: knitN([2.5, 2.5]), normalScale: new THREE.Vector2(0.22, 0.22) }),
-      sole: partMaterial({ roughness: 0.38, metalness: 0.15, clearcoat: 0.3, clearcoatRoughness: 0.4 }),
+      cleat: partMaterial({ roughness: 0.5, clearcoat: 0.18, clearcoatRoughness: 0.45, sheen: 0.25, sheenRoughness: 0.5, normalMap: knitN([2.5, 2.5]), normalScale: new THREE.Vector2(0.22, 0.22) }, SHOE),
+      sole: partMaterial({ roughness: 0.38, metalness: 0.15, clearcoat: 0.3, clearcoatRoughness: 0.4 }, SHOE),
       // molded TPU studs: a little glossier than the plate
       stud: partMaterial({ roughness: 0.3, clearcoat: 0.45, clearcoatRoughness: 0.3 }),
       // round laces and pull loops: matte braided cord
-      lace: partMaterial({ roughness: 0.88, sheen: 0.5, sheenRoughness: 0.6 }),
+      lace: partMaterial({ roughness: 0.88, sheen: 0.5, sheenRoughness: 0.6 }, SHOE),
       // knit sock collar of the cleat (sheen colour set per uniform from the cleat colour)
-      cleatknit: partMaterial({ roughness: 0.9, sheen: 0.5, sheenRoughness: 0.55, normalMap: knitN([2, 1]), normalScale: new THREE.Vector2(0.8, 0.8) }),
+      cleatknit: partMaterial({ roughness: 0.9, sheen: 0.5, sheenRoughness: 0.55, normalMap: knitN([2, 1]), normalScale: new THREE.Vector2(0.8, 0.8) }, SHOE),
       glove: gloveMaterial(knitN([1, 1])),
       eye: new THREE.MeshPhysicalMaterial({ roughness: 0.08, clearcoat: 1, map: tex(eyeCanvas(), this.aniso) }),
       wristband: partMaterial({ color: '#f2f2f0', roughness: 0.95, sheen: 0.8, sheenRoughness: 0.7, sheenColor: new THREE.Color(0.6, 0.6, 0.6), normalMap: repeatNormal(terryNormal(), [3, 1.6]), normalScale: new THREE.Vector2(1, 1) }),
@@ -402,7 +404,7 @@ export class Player {
     const F = FINISH[finish] || null;
     // no slope-scaled offset: it has no limit where the cloth turns edge-on, and pulled the back number
     // through the sleeve in front of it as a line of specks. projectDecal lifts the decal off the cloth instead
-    const common = { map: texture, color: F ? ALBEDO : '#ffffff', transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: 0, polygonOffsetUnits: -4 };
+    const common = { map: texture, color: F ? ALBEDO : '#ffffff', transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: 0, polygonOffsetUnits: -120 };
     const mat = F
       ? fabricMaterial({ ...F, ...common, macro: normal, macroScale: 1, cm: [width * 100, height * 100], side: inside ? THREE.BackSide : THREE.FrontSide, aniso: this.aniso })
       : new THREE.MeshPhysicalMaterial({ ...common, roughness: rough, sheen: 0.2, side: inside ? THREE.BackSide : THREE.FrontSide });

@@ -364,19 +364,19 @@ def build_cleat(side, foot_pts, ank, sock_pts, ground_z):
         zt = (z_top_back + z_top_front) / 2 + (z_top_front - z_top_back) / 2 * fwd
         rp = rimp[j]
         rr = (Vector((rp.x, rp.y)) - cxy).length
-        R = rs[j] + 0.0028
+        R = rs[j] + 0.0012                               # it hugs the ankle
         cen = Vector((SC.x, SC.y, 0))
         def at(r, z):
             return cen + d * r + up * z
         rows.append([
             at(rr - 0.004, rp.z - 0.012),
             at(rr - 0.0018, rp.z - 0.0005),
-            at(rr * 0.6 + R * 0.4 + 0.0015, rp.z + (zt - rp.z) * 0.4),
-            at(R + 0.0006, rp.z + (zt - rp.z) * 0.82),
+            at(rr * 0.42 + R * 0.58 + 0.0008, rp.z + (zt - rp.z) * 0.4),
+            at(R + 0.0005, rp.z + (zt - rp.z) * 0.8),
             at(R + 0.0004, zt - 0.003),
             at(R - 0.0006, zt + 0.0012),
-            at(R - 0.0022, zt - 0.0005),
-            at(R - 0.0028, zt - 0.014),
+            at(R - 0.0016, zt - 0.0005),
+            at(R - 0.0026, zt - 0.014),
         ])
     NRW = len(rows[0])
     cv = [p for r in rows for p in r]
@@ -386,38 +386,21 @@ def build_cleat(side, foot_pts, ank, sock_pts, ground_z):
         for r in range(NRW - 1):
             cf.append((j * NRW + r, j2 * NRW + r, j2 * NRW + r + 1, j * NRW + r + 1))
     knit = _new_obj('Knit' + side, cv, cf, ['cleatknit'])
-    # pull loops at the back of the collar and on the tongue
-    loops = []
-    for want in (-1, 1):
-        j = max(range(M), key=lambda j: want * (math.cos(2 * math.pi * j / M) * ax.x + math.sin(2 * math.pi * j / M) * ax.y))
-        top, low = rows[j][5], rows[j][2]
-        out_d = Vector((math.cos(2 * math.pi * j / M), math.sin(2 * math.pi * j / M), 0))
-        side_d = up.cross(out_d).normalized()
-        hgt = 0.012 if want < 0 else 0.010
-        path = []
-        for q in range(15):
-            t = q / 14
-            a = math.pi * t
-            # up one leg, round the top, down the other, lying against the knit
-            if t < 0.3:
-                f = t / 0.3
-                pnt = low.lerp(top, f) + side_d * 0.0055 + up * (hgt * 0.6 * f)
-            elif t > 0.7:
-                f = (1 - t) / 0.3
-                pnt = low.lerp(top, f) - side_d * 0.0055 + up * (hgt * 0.6 * f)
-            else:
-                f = (t - 0.3) / 0.4
-                pnt = top + up * (hgt * 0.6 + hgt * 0.4 * math.sin(math.pi * f)) + side_d * 0.0055 * math.cos(math.pi * f)
-            pnt += out_d * (0.0012 + 0.004 * smooth01(0.0, 1.0, (pnt.z - top.z) / hgt)) * (1 if want < 0 else 1)
-            path.append(pnt)
-        loops.append((path, out_d))
+    # the pull tab at the heel: a loop of flat webbing sewn to the collar
+    j = max(range(M), key=lambda j: -(math.cos(2 * math.pi * j / M) * ax.x + math.sin(2 * math.pi * j / M) * ax.y))
+    tab_d = Vector((math.cos(2 * math.pi * j / M), math.sin(2 * math.pi * j / M), 0)); top = rows[j][5]
+    on = lambda h: top + up * h if h >= 0 else top.lerp(rows[j][2], min(1, -h / (top.z - rows[j][2].z)))
+    tab = [on(h) + tab_d * o for h, o in ((-0.013, 0.0004), (-0.012, 0.0010), (-0.006, 0.0012), (0.0, 0.0012), (0.005, 0.0012), (0.0085, 0.0017), (0.0100, 0.0028),
+                                           (0.0090, 0.0040), (0.005, 0.0044), (0.0, 0.0038), (-0.006, 0.0027), (-0.012, 0.0020), (-0.013, 0.0008))]
     _crease(knit, [(j * NRW + 5, ((j + 1) % M) * NRW + 5) for j in range(M)], 0.3)
     _apply_subsurf(knit, 2)
     uvk = knit.data.uv_layers.new(name='UVMap')
     for poly in knit.data.polygons:
+        mid = math.atan2(poly.center.y - SC.y, poly.center.x - SC.x)
         for li in poly.loop_indices:
             p = knit.data.vertices[knit.data.loops[li].vertex_index].co
             a = math.atan2(p.y - SC.y, p.x - SC.x)
+            a -= 2 * math.pi * round((a - mid) / (2 * math.pi))           # no face runs back across the wrap
             uvk.data[li].uv = (a / (2 * math.pi) * 0.3 * 40, p.z * 40)
 
     # ── laces: seven eyelet pairs criss-crossing over the panel, tied at the throat
@@ -473,8 +456,7 @@ def build_cleat(side, foot_pts, ank, sock_pts, ground_z):
         tube(loop, 0.0019, 0.0014)
         tail = [knot + lat * (sgn * 0.004 * t) + ax * (0.03 * t) + up * (0.002 - 0.004 * t * t) for t in [q / 6 for q in range(7)]]
         tube(tail, 0.0019, 0.0014)
-    for path, od in loops:
-        tube(path, 0.0007, 0.0017, 6, ref=od)
+    tube(tab, 0.0050, 0.0006, 8, ref=tab_d)
     lace_ob = _new_obj('Laces' + side, lv, lf, ['lace'])
     for poly in lace_ob.data.polygons:
         poly.use_smooth = True

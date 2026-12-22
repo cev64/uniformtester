@@ -329,6 +329,16 @@ ${GLSL_BLACK}	// black cloth shows its folds by what little it reflects, so that
 	material.specularF90 *= mix( 0.40, 1.0, dyeK );
 `;
 
+// One leg throws the edge of its shadow straight down the shin of the other, which reads as a crease. `shade`
+// lets a garment take less of the shadows cast on it.
+export const softShade = (k) => THREE.ShaderChunk.lights_fragment_begin.replace(/(\w+LightShadow)\.shadowIntensity/g, `$1.shadowIntensity * ${k}`);
+const SHADED = `#ifdef USE_NORMALMAP
+	float fshade = mix( uShade.x, uShade.y, smoothstep( 0.0, 0.6, vNormalMapUv.y ) );
+#else
+	float fshade = 1.0;
+#endif
+` + softShade('fshade');
+
 const FRAG_MAPS = /* glsl */`
 #ifdef USE_NORMALMAP_TANGENTSPACE
 	vec3 mapN = texture2D( normalMap, vNormalMapUv ).xyz * 2.0 - 1.0;
@@ -343,11 +353,18 @@ const FRAG_MAPS = /* glsl */`
 	vec4 fmB = texture2D( uMicroB, fcm / uTile.y );
 	vec4 fm = mix( fmA, fmB, fzone.r );
 	vec3 fmN = fm.xyz * 2.0 - 1.0;
+#ifdef CLOTH_PATTERN
+	float fdraw = 1.0 - vPart.g;                    // plain cloth where a knot of it would crush the pattern
+	mapN.xy *= fdraw; fmN.xy *= fdraw;
+#endif
 	fmN.xy *= uMicro * ( 1.0 - uSmooth * fzone.b );
 	// whiteout blend of macro and micro detail
 	vec3 fN = normalize( vec3( mapN.xy + fmN.xy, mapN.z * fmN.z ) );
 	normal = normalize( tbn * fN );
 	float fcav = mix( 1.0, fm.a, uCavity ) * mix( 1.0, fzone.g, uAO );
+#ifdef CLOTH_PATTERN
+	fcav = mix( 1.0, fcav, fdraw );
+#endif
 	diffuseColor.rgb *= fcav;
 	roughnessFactor = clamp( roughnessFactor + fzone.r * uPerfRough - fzone.b * uSmoothGloss + ( 1.0 - fm.a ) * uCavity * 0.15, 0.04, 1.0 );
 #endif
@@ -360,12 +377,14 @@ const FRAG_MAPS = /* glsl */`
  *   pattern: metres       draw the weave in the flat sewing pattern (uv1, a square this size) instead
  *   macro: texture        UV-space normal map (or null for flat)
  *   zone: texture         UV-space zone map (or null)
+ *   shade: [at the hem, at v = .6 and up]  how much of the shadows cast on it are shown
  *   microStrength, cavity, ao, smooth, smoothGloss, perfRough
  * plus any MeshPhysicalMaterial parameters.
  */
 export function fabricMaterial({
   micro = ['knit', 'perf'], cm = [100, 70], macro = null, zone = null, macroScale = 1,
   microStrength = 0.6, cavity = 0.5, ao = 1, smooth = 0.6, smoothGloss = 0.08, perfRough = 0.06, aniso = 8, pattern = 0,
+  shade = [1, 1],
   ...params
 } = {}) {
   const mat = new THREE.MeshPhysicalMaterial({
@@ -380,6 +399,7 @@ export function fabricMaterial({
     uCm: { value: pattern ? new THREE.Vector2(pattern * 100, pattern * 100) : new THREE.Vector2(...cm) }, uTile: { value: new THREE.Vector2(A.userData.cm, B.userData.cm) },
     uMicro: { value: microStrength }, uCavity: { value: cavity }, uAO: { value: ao },
     uSmooth: { value: smooth }, uSmoothGloss: { value: smoothGloss }, uPerfRough: { value: perfRough },
+    uShade: { value: new THREE.Vector2(...shade) },
   };
   mat.userData.fabric = U;
   mat.onBeforeCompile = (shader) => {
@@ -390,10 +410,11 @@ export function fabricMaterial({
       .replace('#include <normalmap_pars_fragment>', `#include <normalmap_pars_fragment>
 uniform sampler2D uMicroA; uniform sampler2D uMicroB; uniform sampler2D uZone;
 uniform vec2 uCm; uniform vec2 uTile;
-uniform float uMicro; uniform float uCavity; uniform float uAO; uniform float uSmooth; uniform float uSmoothGloss; uniform float uPerfRough;`)
+uniform float uMicro; uniform float uCavity; uniform float uAO; uniform float uSmooth; uniform float uSmoothGloss; uniform float uPerfRough; uniform vec2 uShade;`)
+      .replace('#include <lights_fragment_begin>', SHADED)
       .replace('#include <normal_fragment_maps>', FRAG_MAPS);
   };
-  mat.customProgramCacheKey = () => (pattern ? 'fabric5p' : 'fabric5');
+  mat.customProgramCacheKey = () => (pattern ? 'fabric6p' : 'fabric6');
   return mat;
 }
 
@@ -528,8 +549,8 @@ export function torsoLayout(meta, W, H) {
     seams.push([[P(fu, armpit - 0.004), P(fu, 1)], 1], [[P(bu, armpit - 0.004), P(bu, 1)], 1]);
     // side panel seams: out of the armhole, round toward the side at the waist
     const side = 0.5 + s * 0.25;
-    const f = line([P(fu, armpit + 0.03), P(fu + s * 0.006, armpit - 0.08), P(side - s * du(7.2, 0.3), 0.36), P(side - s * du(6.4, 0.05), 0)]);
-    const b = line([P(bu, armpit + 0.03), P(bu + (s < 0 ? 0.006 : -0.006), armpit - 0.08), P(side + s * du(7.2, 0.3), 0.36), P(side + s * du(6.4, 0.05), 0)]);
+    const f = line([P(fu, armpit - 0.004), P(fu + s * 0.006, armpit - 0.08), P(side - s * du(7.2, 0.3), 0.36), P(side - s * du(6.4, 0.05), 0)]);
+    const b = line([P(bu, armpit - 0.004), P(bu + (s < 0 ? 0.006 : -0.006), armpit - 0.08), P(side + s * du(7.2, 0.3), 0.36), P(side + s * du(6.4, 0.05), 0)]);
     seams.push([f, 2], [b, 2]);
     sides.push([f, b]);
   }

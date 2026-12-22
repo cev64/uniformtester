@@ -595,6 +595,43 @@ def _mask(n, *off):
 
 
 # ─── pants ────────────────────────────────────────────────────────────
+# The lower leg from knee (t = 0) to ankle joint (1), mm: distance of the inner and outer edge and of the shin and
+# the back of the calf from the knee-ankle line. A big lean calf: fullest a third of the way down, the outer head
+# higher than the inner, a straight shin, and a steady taper into the Achilles tendon.
+LEG_T = [0.00, 0.08, 0.15, 0.22, 0.28, 0.34, 0.40, 0.46, 0.52, 0.58, 0.64, 0.70, 0.76, 0.82, 0.87, 0.92, 1.00]
+LEG_IN = [60, 53, 52, 55, 58, 61, 61.5, 59, 54, 48, 42.5, 37.5, 33.5, 31, 30, 31, 33]
+LEG_OUT = [62, 71, 80, 85, 87, 86, 82.5, 77, 71, 65.5, 60.5, 56, 53, 51, 50.5, 50, 45]
+LEG_SHIN = [59, 57, 55, 53, 51, 49, 47, 45, 43, 41, 39, 37, 35.5, 35, 36, 40, 60]
+LEG_CALF = [81, 95, 106, 114, 118, 119, 116, 109, 99, 88.5, 79, 71, 65, 60.5, 58, 57, 58]
+
+
+def leg_frame(R, s):
+    ax = R.SHIN[s]; lat = unit(np.array([SG[s], 0, 0]) - ax * ax[0] * SG[s]); fr = np.cross(ax, lat)
+    return R.KNEE[s], ax, lat, fr if fr[1] < 0 else -fr, float(np.linalg.norm(R.ANK[s] - R.KNEE[s]))
+
+
+def shape_legs(B):
+    """the base mesh has a heavy calf that ends in a pipe: its sections between knee and ankle are fitted to LEG_*"""
+    R = Rig(B['J']); V = B['verts'].copy(); T = np.linspace(-0.04, 1.04, 109)
+    for _ in range(3):
+        F, _q, A = catmull(V, B['faces'], 2, {'leg': B['leg']})
+        for s, sg in SG.items():
+            k, ax, lat, fr, L = leg_frame(R, s); own = lambda X, a: (a > 0.5) & (X[:, 0] * sg > 0)
+            q = F[own(F, A['leg'])] - k; t = q @ ax / L; x, y = q @ lat, q @ fr
+            ext = np.array([[-x[m].min(), x[m].max(), y[m].max(), -y[m].min()] for m in (np.abs(t - c) < 0.02 for c in T)])
+            ext = np.stack([np.convolve(np.pad(e, 4, 'edge'), np.hanning(11)[1:-1] / np.hanning(11).sum(), 'valid') for e in ext.T], 1)
+            now = [np.interp(T, T, e) for e in ext.T]
+            i = np.where(own(V, B['leg']))[0]; q = V[i] - k; t = q @ ax / L; m = (t > 0) & (t < 1); i, q, t = i[m], q[m], t[m]
+            a = (ss(0, 0.10, t) * (1 - ss(0.90, 1.0, t)))[:, None]; d = 0
+            for w, (e0, l0), (e1, l1) in ((lat, (now[0], LEG_IN), (now[1], LEG_OUT)), (fr, (now[3], LEG_CALF), (now[2], LEG_SHIN))):
+                u = q @ w; g = lambda y, X: np.interp(t, X, y)
+                lo, hi, lo2, hi2 = -g(e0, T), g(e1, T), -g(l0, LEG_T) / 1e3, g(l1, LEG_T) / 1e3
+                d = d + ((lo2 + (u - lo) * (hi2 - lo2) / (hi - lo)) - u)[:, None] * w
+            V[i] += a * d
+    B['verts'] = V
+    return B
+
+
 PANTS_HEM = 0.045                # below the knee joint, along the shin
 
 
