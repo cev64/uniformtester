@@ -39,17 +39,11 @@ export const NUMBER_FONTS = {
   clarendon: { family: '"Bree Serif", "Clarendon", Georgia, serif', weight: 700 },
   // rounded condensed (Bears, Rams, Dolphins plates)
   roundBlock: { family: '"Barlow Condensed", "Arial Narrow", Impact, sans-serif', weight: 800, scaleX: 1.04 },
-  // AFC East + AFC North fonts
-  // Dolphins nameplate: wide, slanted geometric sans (matches the MIAMI collar wordmark)
-  dolphinsPlate: { family: '"Jost", "Futura", "Century Gothic", sans-serif', weight: 700, skew: -0.2, scaleX: 1.12 },
-
   // AFC South + AFC West fonts
   // blackletter H (Texans H-Town and Rivalries helmets): Pirata One's textura H (flagged left
   // stem, angled feet) is the closest Google font to the club's H; UnifrakturCook's fraktur H read as a 6
   blackletter: { family: '"Pirata One", "Old English Text MT", Georgia, serif', weight: 400 },
 
-  // Titans 2026 nameplate: narrow bracketed slab (2026 game photos)
-  titansPlate: { family: '"Graduate", "Rockwell", Georgia, serif', weight: 400, scaleX: 0.74 },
   // Jaguars Prowler throwback (1998-2008 flared set) and Rivalries (high-contrast serif set) numbers
   jagsClassic: { family: '"Abril Fatface", "Bodoni 72", Didot, Georgia, serif', weight: 400, scaleX: 0.78 },
   jagsRiv: { family: '"Abril Fatface", "Bodoni 72", Didot, Georgia, serif', weight: 400, scaleX: 0.88 },
@@ -61,41 +55,18 @@ export const NUMBER_FONTS = {
   // Lions DETROIT wordmark: wide, heavy, slanted, squared block (2025-26 game photos)
   lionsWord: { family: '"Russo One", "Arial Black", Impact, sans-serif', weight: 400, skew: -0.16, scaleX: 0.86 },
 
-  // NFC South + NFC West fonts
-  // Falcons 2026 nameplate: tall, narrow, squared-off block (club type specimen)
-  falconsPlate: { family: '"Big Shoulders Display", "Arial Narrow", Impact, sans-serif', weight: 800, scaleX: 0.96 },
-  // Saints 2026 nameplate: heavy condensed gothic with oval O and straight stems
-  saintsPlate: { family: '"Oswald", "Arial Narrow", Impact, sans-serif', weight: 700, scaleX: 0.92 },
-  // Cardinals nameplate: tall block with chamfered corners, a little wider than the Falcons'
-  cardinalsPlate: { family: '"Big Shoulders Display", "Arial Narrow", Impact, sans-serif', weight: 800, scaleX: 1.12 },
-  // 49ers nameplate: condensed bold slab serif (ALLEN, WAITMAN, WILLIAMS, Dec 2026)
-  ninersPlate: { family: '"Alfa Slab One", "Rockwell", Georgia, serif', weight: 400, scaleX: 0.72 },
-  // Seahawks nameplate: tall squared block (LOCK, DARNOLD, LUCAS)
-  seahawksPlate: { family: '"Big Shoulders Display", "Arial Narrow", Impact, sans-serif', weight: 800, scaleX: 1.06 },
-
 };
 
-// Letters that go with each numeral style (nameplates, TV-number fallbacks)
+// Letters that go with each numeral style: a drawn set (letters.js) or a web font above
 const LETTERS = {
-  block: 'plate', blockRound: 'plate', square: 'squareSans', chamfer: 'squareSans', titans: 'angular', chiefs: 'plate', cowboys: 'plate', vikings: 'squareBlock', rams: 'roundBlock', chargers: 'italic', angular: 'angular',
-  round: 'roundBlock', bengals: 'roundSans', bears: 'roundBlock', futura: 'futuraCond', steelers: 'futuraCond', eagles: 'squareSans', ravens: 'plate', italic: 'italic',
-  // AFC East + AFC North team styles
-  octagon: 'plate', jets: 'squareBlock', gotham: 'roundBlock',
-  dolphins: 'dolphinsPlate',
-  patriots: 'plate', browns: 'squareSans',
-
-  // AFC South + AFC West team styles
-  colts: 'plate', jaguars: 'squareSans', broncos: 'angular', raiders: 'plate', titansNeon: 'angular', texans: 'squareBlock', texansRiv: 'squareBlock',
-
-  // NFC East + NFC North team styles
-  giants: 'plate', commanders: 'plate', packers: 'plate', lions: 'plate',
-
-  // NFC South + NFC West team styles
-  falcons: 'falconsPlate',
-  saints: 'saintsPlate',
-  bucs: 'plate',
-  panthers: 'plate', cardinals: 'cardinalsPlate', niners: 'ninersPlate', seahawks: 'seahawksPlate',
-
+  block: 'blockPlate', blockRound: 'blockPlate', octagon: 'blockPlate', square: 'squareSans', chamfer: 'blockPlate', round: 'roundBlock', italic: 'italic', futura: 'futuraCond',
+  dolphins: 'dolphinsPlate', patriots: 'patriotsPlate', jets: 'jetsPlate', gotham: 'jetsBlockPlate', ravens: 'ravensPlate', bengals: 'bengalsPlate', browns: 'brownsPlate', steelers: 'steelersPlate',
+  texans: 'texansPlate', texansRiv: 'texansPlate', colts: 'coltsPlate', jaguars: 'jaguarsPlate', titans: 'titansPlate', titansNeon: 'titansPlate',
+  broncos: 'broncosPlate', chiefs: 'blockPlate', raiders: 'raidersPlate', chargers: 'chargersPlate',
+  cowboys: 'cowboysPlate', giants: 'giantsPlate', eagles: 'eaglesPlate', commanders: 'commandersPlate',
+  bears: 'bearsPlate', lions: 'lionsPlate', packers: 'packersPlate', vikings: 'vikingsPlate',
+  falcons: 'falconsPlate', panthers: 'panthersPlate', saints: 'saintsPlate', bucs: 'bucsPlate',
+  cardinals: 'cardinalsPlate', rams: 'ramsPlate', niners: 'ninersPlate', seahawks: 'seahawksPlate',
 };
 export function letterFont(style) {
   return LETTERS[style] || (NUMBER_FONTS[style] ? style : 'plate');

@@ -113,7 +113,7 @@
 //   numBackH: back number height in metres, default 0.25 (10 in).
 //   plateAt: nameplate top below the back neck seam in metres (default 0.08 x the number's outer height,
 //             or below an outside neckTag). The number follows the plate.
-//   plateMaxW: widest the name may be, in metres (default 0.235, about half the shoulder width);
+//   plateMaxW: widest the name may be, in metres (default 0.295, a little more than a two-digit number);
 //             longer names are condensed with plateScaleX, as on real jerseys.
 //   numBackMaxW: widest the back number may be with its outlines, in metres (default 1.05 x its
 //              outer height); wider numbers are condensed so they stay inside the back panel.
@@ -133,6 +133,7 @@
 //              edges, matte); 'pressed' = heat-applied film (flat, thin edge,
 //              slightly glossy, knit shows through). Also 'embroidered' |
 //              'print'. Default 'twill', or 'pressed' when numPattern is set.
+//   The plate* keys below are set from src/data/nameplates.js for every jersey; values written here are dropped.
 //   plateFont: font key (src/three/fonts.js) for the nameplate; default
 //              follows the numeral style (letterFont). `plate` is an alias.
 //   plateArch: vertical arch of the nameplate as a fraction of the letter
@@ -218,6 +219,7 @@
 //   star (colour) with starAt: [front, down, radius] (mark units; default centred, 0.08).
 // Helmet stripe entries may take a third value, [colour, cm, grout]: the stripe is tiled with
 //   grout lines of that colour across it every 1.25 cm (Texans Rivalries street tiles).
+import { applyNameplates } from './nameplates.js';
 
 const W = '#FFFFFF';
 const K = '#0E0F11';
@@ -1883,6 +1885,8 @@ export const TEAMS = [
     };
   })(),
 ];
+
+applyNameplates(TEAMS); // names on the backs: src/data/nameplates.js
 
 export const TEAM_BY_ID = Object.fromEntries(TEAMS.map((t) => [t.id, t]));
 

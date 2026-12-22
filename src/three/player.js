@@ -12,6 +12,7 @@ import { loadLogo, logoKey } from './logos.js';
 import { Surface } from './surface.js';
 import { numeralLayers, numeralStyle, numeralPattern } from './numerals.js';
 import { letterFont } from './fonts.js';
+import { letterStyle, plateLayers } from './letters.js';
 import { asset, loadGLB, loadJSON } from '../assets.js';
 
 // The player: a sculpted athlete (tools/build_player.py → public/models/player.glb)
@@ -443,14 +444,17 @@ export class Player {
     const built = cached(key, () => {
       // ~2.6 px per mm keeps zig-zag stitches resolvable at close range
       const px = Math.round(Math.min(600, Math.max(160, heightM * 1000 * 2.6)));
+      const lf = numeralStyle(font) ? letterFont(font) : font;
+      // drawn letter sets condense themselves to maxW and keep their stems; digits in a name fall to a web font
       const L = (isNum && numeralLayers(text, colors, font, { ...opts, px }))
-        || letteringLayers(text, colors, numeralStyle(font) ? letterFont(font) : font, { ...opts, px });
+        || (letterStyle(lf) && !/\d/.test(text) && plateLayers(text, colors, lf, { ...opts, maxW: (opts.maxW || 0) / heightM, px }))
+        || letteringLayers(text, colors, lf, { ...opts, px });
       const res = buildApplique(L.layers, { style, pxPerMm: L.px / (heightM * 1000) });
       return { ...res, aspect: L.aspect, inkHeight: L.inkHeight, inkAspect: L.inkW ? L.inkW / L.px : null };
     });
     // maxW: cap on the letters' width in metres; wider text is condensed (scaleX), as real nameplates are
     const wide = opts.maxW && built.inkAspect ? built.inkAspect * heightM : 0;
-    if (wide > opts.maxW) {
+    if (wide > opts.maxW * 1.01) {
       return this.lettering(meshes, hit, text, heightM, colors, font, { ...opts, maxW: 0, scaleX: (opts.scaleX || 1) * (opts.maxW / wide) * 0.985 });
     }
     const { map, normal } = this.appliqueTextures(built);
@@ -797,7 +801,7 @@ export class Player {
     // the ratios are to the outer edges: add the outline widths (fractions of the letter height)
     const numOut = numH * ((backColors[1] ? numOpts.o1 : 0) + (backColors[2] ? numOpts.o2 : 0));
     const Hout = numH + 2 * numOut;
-    const [plO1, plO2] = [jersey.plateO?.[0] ?? 0.07, jersey.plateO?.[1] ?? 0.05];
+    const [plO1, plO2] = [jersey.plateO?.[0] ?? 0.045, jersey.plateO?.[1] ?? 0.045];
     const plOut = plateH * ((jersey.plateOutline?.[0] ? plO1 : 0) + (jersey.plateOutline?.[1] ? plO2 : 0));
     const tagH = tag?.img ? (tag.w || 0.05) * 0.6 : (tag?.stripH || tag?.h || 0.016);
     const plateTop = seam - plOut - (jersey.plateAt ?? (tagOut ? Math.max(0.08 * Hout, tagH + 0.022) : 0.08 * Hout));
@@ -807,8 +811,9 @@ export class Player {
     if (plateName) {
       this.lettering(torso, back((plateTop + plateBot) / 2), plateName.toUpperCase(), plateH,
         [jersey.plateColor || backColors[0], ...(jersey.plateOutline || [])], plate,
-        { tracking: jersey.plateTracking ?? 0.05, arch, scaleX: jersey.plateScaleX || 1, maxW: jersey.plateMaxW ?? 0.235, o1: plO1, o2: plO2, style: jersey.plateStyle || numStyle,
-          bar: jersey.plateBar ? jersey.base : null });
+        { tracking: jersey.plateTracking ?? (letterStyle(plate) ? 0 : 0.05), arch, scaleX: jersey.plateScaleX || 1, maxW: jersey.plateMaxW ?? 0.295,
+          fillPattern: numeralPattern(jersey.platePattern), patternKey: jersey.platePattern ? JSON.stringify(jersey.platePattern) : null, o1: plO1, o2: plO2, style: jersey.plateStyle || numStyle,
+          bar: jersey.plateBar === false || !letterStyle(plate) ? null : jersey.base });
     }
     const numTop = plateBot - plOut - 0.09 * Hout - numOut;
     // Width cap: real two-digit backs are about as wide as they are tall (MAHOMES 15: 0.94 H, WILLIAMS 18:

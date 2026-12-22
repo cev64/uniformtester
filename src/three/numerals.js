@@ -10,9 +10,13 @@
 //
 // Outlines are made the way twill layers are: the digit mask grown by the
 // outline width (so corners follow the digit), stacked under the fill.
+//
+// A style may instead (or for some digits only) give the real outlines of its
+// figures, see `glyphs` below. tools/digits.mjs lays a style over a photo.
 
 import { makeCanvas } from './paint.js';
 import { signedDistance, grow, cpuCanvas, alphaOf, maskCanvas } from './sdf.js';
+import { trace, growMitred, pathBox } from './outline.js';
 
 // ─── styles ────────────────────────────────────────────────────────────
 // W: digit width, th / tv: horizontal / vertical stroke, m: waist height,
@@ -24,6 +28,12 @@ import { signedDistance, grow, cpuCanvas, alphaOf, maskCanvas } from './sdf.js';
 // stacked bowls, pinched at the waist); topIn: the upper bowl of 3 and 8 is this much narrower on each
 // side (needs waist); termCut: the 3's terminals are cut on a slant instead of square (0..1, how far
 // the cut rises from the outer edge toward the counter).
+// glyphs: { 0: 'M... Z M... Z', ... 9: '...' }: the digit's own outline as SVG path data, 1 unit = digit height, origin at
+// its bottom left, y UP, holes by even-odd fill. It wins over the parametric digit; missing digits fall back to that.
+// adv: { 1: 0.4 }: advance widths of glyphs (default: the path's own width, moved to start at x = 0); kern: { 74: -0.03 }:
+// extra space between two digits, for both kinds. Glyphs aren't slanted unless slant is set.
+// lead: { 0: 'M...', ... }: outlines used instead for the first digit of a two-digit number (Vikings).
+// join: 'round' rounds the corners of the outlines (default: cut sharp, following the figure).
 const BASE = {
   W: 0.6, th: 0.165, tv: 0.19, m: 0.53, hook: 0.2, ro: 0.1, ri: 0.04, rt: 0.02, cut: 'round',
   slant: 0, one: { flag: 0.16, base: true }, four: 'closed', seven: 'diag', notch: 0.35, gap: 0.08, twoWaist: 0.44,
@@ -198,7 +208,12 @@ const poly = (pts) => (g) => { pts.forEach(([x, y], i) => (i ? g.lineTo(x, y) : 
 // Each digit is a list of [+/-, shape] operations applied in order, plus its
 // advance width.
 
-function digit(d, S) {
+function digit(d, S, first = false) {
+  const path = (first && S.lead?.[d]) || S.glyphs?.[d];
+  if (path) {
+    const box = pathBox(path), adv = S.adv?.[d];
+    return { path, dx: adv == null ? -box[0] : 0, width: adv ?? box[2] - box[0] };
+  }
   const { W, th, tv, m, ro, ri, rt, cut: k } = S;
   // terminals never close more than half of the counter they sit on
   const cu = 1 - th - m - th / 2, cl = m - th / 2 - th;
@@ -240,7 +255,7 @@ function digit(d, S) {
       const xc = Math.max(flag + tv / 2, bw / 2);
       width = Math.max(xc + tv / 2, xc + bw / 2);
       add(R(xc - tv / 2, 0, tv, 1, [0, rt, base ? 0 : rt, base ? 0 : rt]));
-      if (flag) add(poly([[xc - tv / 2 + 0.01, 1], [xc - tv / 2 - flag, 1 - flag * 0.85], [xc - tv / 2 - flag, 1 - flag * 0.85 - th * 0.8], [xc - tv / 2 + 0.01, 1 - th * 1.25]]));
+      if (flag) add(poly([[xc - tv / 2 + 0.02, 1], [xc - tv / 2, 1], [xc - tv / 2 - flag, 1 - flag * 0.85], [xc - tv / 2 - flag, 1 - flag * 0.85 - th * 0.8], [xc - tv / 2 + 0.02, 1 - th * 1.25]]));
       if (base) add(R(xc - bw / 2, 0, bw, th * 0.85, [rt, rt, rt, rt]));
       break;
     }
@@ -294,7 +309,7 @@ function digit(d, S) {
       sub(R(tv, th, W - 2 * tv, m - th / 2 - th, ri));
       break;
     case '7':
-      add(R(0, 1 - th, W, th, [rt, rt, 0, rt]));
+      add(R(0, 1 - th, W, th, [rt, rt, 0, S.seven === 'foot' ? 0 : rt]));
       if (S.seven === 'stem') add(poly([[W - tv, 1 - th], [W, 1 - th], [W * 0.62 + tv, 0], [W * 0.62, 0]]));
       else if (S.seven === 'foot') {
         const a = W * 0.42;
@@ -326,7 +341,10 @@ function drawDigitMask(ctx, D, S, x0, baseY, px) {
   ctx.scale(px, -px);
   if (S.slant) ctx.transform(1, 0, S.slant, 1, 0, 0);
   if (D.rotate) { ctx.translate(D.width, 1); ctx.scale(-1, -1); }
-  for (const [op, shape] of D.ops) {
+  if (D.path) {
+    ctx.translate(D.dx, 0);
+    ctx.fill(new Path2D(D.path), 'evenodd');
+  } else for (const [op, shape] of D.ops) {
     ctx.globalCompositeOperation = op === '+' ? 'source-over' : 'destination-out';
     ctx.beginPath();
     shape(ctx);
@@ -477,13 +495,16 @@ export function numeralPattern(p) {
 // final canvas; the face may carry a printed pattern.
 export function numeralLayers(text, colors, styleKey, { o1 = 0.05, o2 = 0.045, shadow = null, fillPattern = null, px = 300 } = {}) {
   const S = numeralStyle(styleKey) || numeralStyle('block');
-  const digits = [...String(text)].map((ch) => digit(ch, S)).filter(Boolean);
+  const chars = [...String(text)].filter((ch) => /\d/.test(ch));
+  const digits = chars.map((ch, i) => digit(ch, S, i === 0 && chars.length > 1));
+  // space after each digit
+  const gaps = chars.map((ch, i) => (i < chars.length - 1 ? S.gap + (S.kern?.[ch + chars[i + 1]] || 0) : 0));
   if (!digits.length) return null;
   const [fill, c1, c2] = colors;
   const w1 = c1 ? o1 * px : 0, w2 = c2 ? o2 * px : 0;
   const sh = shadow ? { dx: shadow.dx * px, dy: shadow.dy * px } : { dx: 0, dy: 0 };
   const pad = Math.ceil(w1 + w2 + Math.abs(sh.dx) + Math.abs(sh.dy) + px * 0.06);
-  const adv = digits.reduce((a, D) => a + D.width, 0) + S.gap * (digits.length - 1);
+  const adv = digits.reduce((a, D) => a + D.width, 0) + gaps.reduce((a, g) => a + g, 0);
   const slantPad = Math.abs(S.slant) * px;
   const W = Math.ceil(adv * px + slantPad + pad * 2), H = Math.ceil(px + pad * 2);
 
@@ -494,23 +515,22 @@ export function numeralLayers(text, colors, styleKey, { o1 = 0.05, o2 = 0.045, s
   const one = cpuCanvas(W, H);
   const octx = one.getContext('2d');
   octx.fillStyle = '#000';
-  for (const D of digits) {
+  digits.forEach((D, i) => {
     // each digit on its own layer so one digit's erasers can't bite a neighbour
     octx.clearRect(0, 0, W, H);
     drawDigitMask(octx, D, S, x, pad + px, px);
     mctx.drawImage(one, 0, 0);
-    x += (D.width + S.gap) * px;
-  }
+    x += (D.width + gaps[i]) * px;
+  });
 
-  // outlines are the digit grown by the outline widths (round corners, like
-  // twill cut around the layer above it)
-  // rebuild the face from its distance field: shapes drawn in pieces leave
-  // hairline seams in the alpha where they meet
-  const sd = signedDistance(alphaOf(mask), W, H);
-  const a0 = grow(sd, 0);
+  // outlines are the digit grown by the outline widths, corners cut sharp as on the layer above
+  // retrace the face: shapes drawn in pieces leave hairline seams in the alpha where they meet
+  const loops = trace(alphaOf(mask), W, H), round = S.join === 'round';
+  const a0 = growMitred(loops, W, H), sd = signedDistance(a0, W, H);
   mask = maskCanvas(a0, W, H);
   const layers = [];
-  const aOuter = sd ? grow(sd, w1 + w2) : a0;
+  const grown = (r) => (round ? grow(sd, r) : growMitred(loops, W, H, r));
+  const aOuter = w1 + w2 ? grown(w1 + w2) : a0;
   if (shadow) {
     const dx = Math.round(sh.dx), dy = Math.round(sh.dy);
     const shift = (from) => {
@@ -525,14 +545,12 @@ export function numeralLayers(text, colors, styleKey, { o1 = 0.05, o2 = 0.045, s
     if (shadow.edge) {
       // a hairline round the shadow (Titans Music City): the edge colour under a slightly smaller copy
       layers.push({ alpha: a, mask: maskCanvas(a, W, H), color: shadow.edge });
-      const inner = shift(grow(sd, w1 + w2 - (shadow.edgeW ?? 0.012) * px));
+      const inner = shift(grow(signedDistance(aOuter, W, H), -(shadow.edgeW ?? 0.012) * px));
       layers.push({ alpha: inner, mask: maskCanvas(inner, W, H), color: shadow.color });
     } else layers.push({ alpha: a, mask: maskCanvas(a, W, H), color: shadow.color });
   }
-  // grown layers' distance fields are the face's, offset (exact for a dilation)
-  const offset = (r) => { const o = new Float32Array(W * H); for (let i = 0; i < W * H; i++) o[i] = sd[i] - r; return o; };
-  if (w2) layers.push({ alpha: aOuter, sd: offset(w1 + w2), mask: maskCanvas(aOuter, W, H), color: c2 });
-  if (w1) { const a = grow(sd, w1); layers.push({ alpha: a, sd: offset(w1), mask: maskCanvas(a, W, H), color: c1 }); }
+  if (w2) layers.push({ alpha: aOuter, sd: signedDistance(aOuter, W, H), mask: maskCanvas(aOuter, W, H), color: c2 });
+  if (w1) { const a = grown(w1); layers.push({ alpha: a, sd: signedDistance(a, W, H), mask: maskCanvas(a, W, H), color: c1 }); }
   const face = tint(mask, fill);
   if (S.inline) {
     // neon-tube numerals: a line of even width w along the middle of each stroke, one path a tube
@@ -540,14 +558,12 @@ export function numeralLayers(text, colors, styleKey, { o1 = 0.05, o2 = 0.045, s
     g.globalCompositeOperation = 'source-atop';
     g.strokeStyle = S.inline.c; g.lineCap = g.lineJoin = 'round';
     x = pad + (S.slant < 0 ? slantPad : 0);
-    [...String(text)].forEach((ch) => {
-      const D = digit(ch, S);
-      if (!D) return;
+    chars.forEach((ch, i) => {
       g.save();
       g.translate(x, pad + px); g.scale(px, -px); g.lineWidth = S.inline.w;
       for (const d of S.inline.paths[ch] || []) g.stroke(new Path2D(d));
       g.restore();
-      x += (D.width + S.gap) * px;
+      x += (digits[i].width + gaps[i]) * px;
     });
   }
   if (fillPattern) fillPattern(face.getContext('2d'), W, H, px, sd);
