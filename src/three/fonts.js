@@ -67,9 +67,10 @@ const LETTERS = {
   bears: 'bearsPlate', lions: 'lionsPlate', packers: 'packersPlate', vikings: 'vikingsPlate',
   falcons: 'falconsPlate', panthers: 'panthersPlate', saints: 'saintsPlate', bucs: 'bucsPlate',
   cardinals: 'cardinalsPlate', rams: 'ramsPlate', niners: 'ninersPlate', seahawks: 'seahawksPlate',
+  bills: 'billsPlate', jetsClassic: 'jetsBlockPlate', dolphinsTb: 'blockPlate', patPatriot: 'blockPlate', steelersRush: 'blockPlate',
 };
 export function letterFont(style) {
-  return LETTERS[style] || (NUMBER_FONTS[style] ? style : 'plate');
+  return LETTERS[style] || (NUMBER_FONTS[style] ? style : 'blockPlate');
 }
 
 export function fontCss(key, px) {

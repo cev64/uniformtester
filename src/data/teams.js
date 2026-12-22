@@ -242,7 +242,7 @@ export const TEAMS = [
     const RC = '#0531A0', REDC = '#CE0F28';
     return {
       id: 'BUF', city: 'Buffalo', name: 'Bills', conf: 'AFC', div: 'East',
-      colors: [R, RED, W], font: 'octagon',
+      colors: [R, RED, W], font: 'bills',
       helmets: [
         { id: 'white', nameplate: { bg: W, img: 'BUF', rear: { bg: W, fg: '#00338D', text: 'BILLS', img: 'BUF_word@#00338D' } }, name: 'White', tag: 'Primary', shell: W, finish: 'gloss', mask: W, stripe: sym([R, 0.8], [RED, 2.8]), stripeWidth: [[0.12, 1.25], [0.72, 0.7]], logo },
         { id: 'red', nameplate: { bg: W, fg: R, text: ' ', rear: { bg: W, fg: R, text: 'BILLS', img: `BUF_word@${R}` } }, name: 'Red', tag: 'Alternate', shell: RED, finish: 'gloss', mask: W, stripe: sym([W, 1.0], [null, 1.0], [R, 1.4]), logo: { ...logo, img: 'BUF@/#FFFFFF:0.02' } },
@@ -311,9 +311,9 @@ export const TEAMS = [
           // MIAMI in orange over an offset aqua layer
           word: { img: 'MIA_word_city@#FC4C02/#19A3AC:0.011:0.012', h: 0.0163, style: 'embroidered' },
           collar: [[OR, 1.4]], neckTag: { s: 'GO FINS!', c: W, bg: OR, at: 'inside' }, sleeve: { fin: { c: AQUA, top: '#0B7A88', stripe: OR } }, swoosh: OR },
-        { id: 'tbaqua', name: '1966 Aqua', tag: 'Throwback', numStyle: 'twill', base: AQUA, num: [W, OR], numO: [0.026, 0], tvO: [0.045, 0], font: 'octagon', tv: 'shoulder', swoosh: OR,
+        { id: 'tbaqua', name: '1966 Aqua', tag: 'Throwback', numStyle: 'twill', base: AQUA, num: [W, OR], numO: [0.026, 0], tvO: [0.045, 0], font: 'dolphinsTb', tv: 'shoulder', swoosh: OR,
           sleeve: { stripes: sym([W, 1.6], [OR, 1.6], [W, 2.2]), from: 1.4 } },
-        { id: 'tbwhite', name: '1966 White', tag: 'Throwback', numStyle: 'twill', base: W, num: [AQUA, OR], numO: [0.026, 0], tvO: [0.045, 0], font: 'octagon', tv: 'shoulder', swoosh: OR,
+        { id: 'tbwhite', name: '1966 White', tag: 'Throwback', numStyle: 'twill', base: W, num: [AQUA, OR], numO: [0.026, 0], tvO: [0.045, 0], font: 'dolphinsTb', tv: 'shoulder', swoosh: OR,
           sleeve: { stripes: sym([AQUA, 1.6], [W, 0.3], [OR, 1.55], [W, 0.3], [AQUA, 2.9]), from: 0.9 } },
       ],
       pants: [
@@ -359,7 +359,7 @@ export const TEAMS = [
         { id: 'noreaster', name: "Nor'easter", tag: 'Rivalries', numStyle: 'twill', base: STORM, num: [W, NAVY], numO: [0.03, 0], numShadow: { color: NAVY, dx: 0.022, dy: 0.022 },
           numPattern: { t: 'perf', c: '#7C8798', step: 0.04, r: 0.27, margin: 0.03, fade: -1 }, collar: [[STORM, 2.6]], chestPatches: [[-0.062, 0.075], [0.062, 0.075], [-0.1, 0.02], [0.1, 0.02]].map((at) => ({ t: 'star', fill: REDC, at, size: 0.02 })), neckTag: { s: 'We Are All Patriots', c: W, bg: REDC, font: 'script', at: 'inside' }, swoosh: REDC,
           sleeveText: { L: 'NE', R: 'NE', c: [W, NAVY], font: 'slab' }, sweep: { ...SWEEP, bands: [[SIL, 3.4], [NAVY, 2.2], [SIL, 3.4]] } },
-        { id: 'red', name: 'Pat Patriot Red', tag: 'Throwback', numStyle: 'twill', base: REDC, swooshUp: 0.75, num: [W, BLUE], numO: [0.022, 0], tvO: [0.04, 0], font: 'block', tv: 'sleeve',
+        { id: 'red', name: 'Pat Patriot Red', tag: 'Throwback', numStyle: 'twill', base: REDC, swooshUp: 0.75, num: [W, BLUE], numO: [0.022, 0], tvO: [0.04, 0], font: 'patPatriot', tv: 'sleeve',
           sweep: { ...SWEEP, bands: [[W, 2.3], [BLUE, 3], [W, 2.3]] } },
       ],
       pants: [
@@ -409,7 +409,7 @@ export const TEAMS = [
           sleeve: { stripes: [[G, 3.4], [null, 2.4], [G, 3.4]], from: 1.4 } },
         { id: 'black', name: 'Stealth Black', tag: 'Alternate', numStyle: 'twill', base: K2, num: [W, G], numO: [0.016, 0], plateFont: 'squareBlock', tv: 'shoulder', collar: [[G, 2.6]], panels: { neck: [G, 1.8, 5.2] },
           sleeve: { stripes: [[G, 3.4], [null, 2.4], [G, 3.4]], from: 1.4 } },
-        { id: 'classic', name: 'Classic', tag: 'Throwback', numStyle: 'twill', base: W, num: [CGC], plateFont: 'squareBlock', tv: 'sleeve', tvNum: [W], swoosh: W, sleeve: { cap: CGC },
+        { id: 'classic', name: 'Classic', tag: 'Throwback', numStyle: 'twill', base: W, num: [CGC], font: 'jetsClassic', plateFont: 'squareBlock', tv: 'sleeve', tvNum: [W], swoosh: W, sleeve: { cap: CGC },
           sweep: { ...SWEEP, bands: [[CGC, 3], [W, 3], [CGC, 3]], cut: 0 } },
         { id: 'gotham', name: 'Gotham City FC', tag: 'Rivalries', numStyle: 'twill', base: GOTHAM, num: ['#DAD9D4', '#9A9C96'], numO: [0.035, 0], font: 'gotham', plateFont: 'roundBlock', tv: 'sleeve', chestLogo: 'NYJ_plane', neckTag: { s: 'Gotham City Football', c: '#B4B6A8', font: 'blackletter', at: 'inside' }, swoosh: W,
           sleeve: { cap: GCAP, pattern: { t: 'diamondplate', c: '#4A5243' } }, sweep: { ...SWEEP, bands: sym([GCAP, 3], [GR, 3]), cut: 0 } },
@@ -608,9 +608,9 @@ export const TEAMS = [
           plateBar: true, plateColor: GC },
         { id: 'white', name: 'White', tag: 'Road', base: W, num: [BK], numStyle: 'twill', tv: 'shoulder', chestLogo: 'PIT', chestLogoSize: 0.078, sleeve: { stripes: sleeve(W), from: 0 },
           plateColor: GC, plateOutline: [BK], plateO: [0.04, 0] },
-        { id: 'rush', name: 'Color Rush', tag: 'Color Rush', base: BK, num: [GC], numStyle: 'twill', font: 'chiefs', tv: 'shoulder', chestLogo: 'PIT', chestLogoSize: 0.078, swoosh: GC,
+        { id: 'rush', name: 'Color Rush', tag: 'Color Rush', base: BK, num: [GC], numStyle: 'twill', font: 'steelersRush', tv: 'shoulder', chestLogo: 'PIT', chestLogoSize: 0.078, swoosh: GC,
           sleeve: { stripes: sleeve(GC), from: 0 }, plateBar: true },
-        { id: 'y1933', name: '1933', tag: 'Throwback', base: GC, num: [W, BK], numBack: [BK], plateColor: BK, swoosh: BK, numO: [0.06, 0], numStyle: 'twill', font: 'block', collar: [[GC, 2.6]], chestLogo: 'PIT_crest', chestLogoAt: [0.118, 0.142],
+        { id: 'y1933', name: '1933', tag: 'Throwback', base: GC, num: [W, BK], numBack: [BK], plateColor: BK, swoosh: BK, numO: [0.06, 0], numStyle: 'twill', font: 'steelersRush', collar: [[GC, 2.6]], chestLogo: 'PIT_crest', chestLogoAt: [0.118, 0.142],
           panels: { vbars: { c: BK, v: [5, 1.12, 5.4], bars: [[0.9, 5.9], [8, 12.8], [15, 19.5, 21.5]], end: 34, block: [8.5, 18.5, 2, 6] } } },
       ],
       pants: [
