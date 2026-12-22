@@ -135,6 +135,19 @@ function zigzag(ctx, line, amp, pitch) {
   ctx.stroke();
 }
 
+// Stitches (drawn by `draw`) coloured by the artwork next to them: the art, spread `r` px outward, seen through them.
+function artThread(face, r, draw) {
+  const c = cpuCanvas(face.width, face.height), g = c.getContext('2d');
+  g.strokeStyle = '#fff';
+  draw(g);
+  const wide = cpuCanvas(face.width, face.height), wg = wide.getContext('2d');
+  for (let k = 0; k < 12; k++) wg.drawImage(face, r * Math.cos(k * Math.PI / 6), r * Math.sin(k * Math.PI / 6));
+  wg.drawImage(face, 0, 0);
+  g.globalCompositeOperation = 'source-in';
+  g.drawImage(wide, 0, 0);
+  return c;
+}
+
 // ─── builder ──────────────────────────────────────────────────────────
 
 /**
@@ -185,8 +198,15 @@ export function buildApplique(layers, { style = 'twill', pxPerMm = 2, halo = tru
       ctx.lineJoin = 'miter'; ctx.lineCap = 'butt';
       ctx.strokeStyle = 'rgba(0,0,0,0.12)'; ctx.lineWidth = lw * 1.7;
       for (const ln of lines) zigzag(ctx, ln, amp, pitch);
-      ctx.strokeStyle = l.thread || l.color || '#fff'; ctx.lineWidth = lw;
-      for (const ln of lines) zigzag(ctx, ln, amp, pitch);
+      ctx.lineWidth = lw;
+      if (l.face && !l.thread) {
+        // artwork: the thread matches the colour of the art it holds down
+        const t = artThread(l.face, amp + lw, (g) => { g.lineWidth = lw; g.lineJoin = 'miter'; for (const ln of lines) zigzag(g, ln, amp, pitch); });
+        ctx.drawImage(t, 0, 0);
+      } else {
+        ctx.strokeStyle = l.thread || l.color || '#fff';
+        for (const ln of lines) zigzag(ctx, ln, amp, pitch);
+      }
       ctx.globalAlpha = 0.18; ctx.strokeStyle = '#fff'; ctx.lineWidth = lw * 0.45;
       for (const ln of lines) zigzag(ctx, ln, amp, pitch);
       ctx.restore();

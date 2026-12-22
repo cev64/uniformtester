@@ -621,6 +621,8 @@ export class Player {
     // tackle twill unless the set is heat-pressed (the default for printed/patterned numbers)
     const numStyle = jersey.numStyle || (jersey.numPattern ? 'pressed' : 'twill');
     const patchStyle = numStyle === 'pressed' ? 'pressed' : 'twill';
+    // small artwork on the chest is satin embroidery: zigzag stitches would be as coarse as its letters
+    const markStyle = numStyle === 'pressed' ? 'pressed' : 'embroidered';
     const front = (y, x = 0) => this.raycast(torso, new THREE.Vector3(x, y, 0.6), new THREE.Vector3(0, 0, -1));
     const back = (y, x = 0) => this.raycast(torso, new THREE.Vector3(x, y, -0.6), new THREE.Vector3(0, 0, 1));
 
@@ -648,7 +650,7 @@ export class Player {
         if (t?.image) {
           const a = t.image.width / t.image.height;
           const hM = w.h || (w.w ? w.w / a : 0.045);
-          this.image(torso, at, hM * a, t, { style: w.style || patchStyle });
+          this.image(torso, at, hM * a, t, { style: w.style || markStyle });
         }
       } else {
         this.lettering(torso, at, w.s, w.h || 0.034, [w.c, w.o].filter(Boolean), w.script ? 'script' : (w.font || font),
@@ -664,7 +666,7 @@ export class Player {
     const frontOut = 0.2 * ((colors[1] ? numOpts.o1 : 0) + (colors[2] ? numOpts.o2 : 0));
     this.lettering(torso, front(numY), num, 0.2, colors, font,
       { ...numOpts, maxW: jersey.numMaxW ?? 1.05 * (0.2 + 2 * frontOut) });
-    if (jersey.centerLogo) this.image(torso, front(neckY - 0.17), 0.06, logos[logoKey(jersey.centerLogo)], { style: patchStyle });
+    if (jersey.centerLogo) this.image(torso, front(neckY - 0.17), 0.06, logos[logoKey(jersey.centerLogo)], { style: markStyle });
     if (jersey.numMarks) {
       // small arrowhead triangles stacked either side of the front number (Broncos)
       const { c, n = 3 } = jersey.numMarks;
