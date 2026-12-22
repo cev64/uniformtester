@@ -11,7 +11,7 @@ import { makeCanvas, rng, stripeTotal, strokeStripes, drawLettering, wedge, spot
 import { paintTorsoConstruction } from './fabric.js';
 import { NUMBER_FONTS, fontCss } from './fonts.js';
 import { signedDistance, grow, cpuCanvas, alphaOf, maskCanvas } from './sdf.js';
-import { seamBands, shoulderClaws, wingBand, collarPanel, neckFlecks, braid, fxStrip, hasFx, weave, legPiece, heather, frost, speckle } from './graphics.js';
+import { seamBands, shoulderClaws, wingBand, collarPanel, shoulderShapes, neckFlecks, braid, fxStrip, hasFx, weave, legPiece, heather, frost, speckle, paintTexels } from './graphics.js';
 
 const circAt = (region, v) => {
   const c = region.circumference;
@@ -65,15 +65,15 @@ export function paintTorso(jersey, meta, surf = null) {
   if (p.frontOnly) ctx.restore();
   if (p.yoke) {
     // shoulder yoke: colour everything above a line across the chest and back
-    // [colour, cm from the top, cm the centre front drops below that, 'v' | 'curve']: straight or curved to the centre
-    const [col, fromTopCm, vDepthCm = 0, shape = 'v'] = [].concat(p.yoke);
-    const y = fromTopCm * pxPerCmY;
+    // [colour, cm from the top, cm the centre front drops below that, 'v' | 'curve', cm from the top on the back]:
+    // straight or curved to the centre
+    const [col, fromTopCm, vDepthCm = 0, shape = 'v', backCm = fromTopCm] = [].concat(p.yoke);
+    const y = fromTopCm * pxPerCmY, yb = backCm * pxPerCmY;
     ctx.fillStyle = col;
     ctx.beginPath();
-    ctx.moveTo(0, 0); ctx.lineTo(W, 0); ctx.lineTo(W, y);
+    ctx.moveTo(0, 0); ctx.lineTo(W, 0); ctx.lineTo(W, yb); ctx.lineTo(W * 0.76, yb); ctx.lineTo(W * 0.74, y);
     if (shape === 'curve') {
       const d = y + vDepthCm * pxPerCmY;
-      ctx.lineTo(W * 0.74, y);
       ctx.bezierCurveTo(W * 0.66, y, W * 0.6, d, W * 0.5, d);
       ctx.bezierCurveTo(W * 0.4, d, W * 0.34, y, W * 0.26, y);
     } else {
@@ -81,7 +81,7 @@ export function paintTorso(jersey, meta, surf = null) {
       ctx.lineTo(W * 0.5, y + vDepthCm * pxPerCmY);
       ctx.lineTo(W * 0.5 - W * 0.12, y);
     }
-    ctx.lineTo(0, y);
+    ctx.lineTo(W * 0.26, y); ctx.lineTo(W * 0.24, yb); ctx.lineTo(0, yb);
     ctx.fill();
   }
   if (p.raglan) {
@@ -169,6 +169,13 @@ export function paintTorso(jersey, meta, surf = null) {
   if (jersey.collarPanel && surf) {
     collarPanel(ctx, W, H, surf.positions('jersey', W, H), surf.neckField('jersey', W, H),
       { c: [].concat(jersey.collar || []).at(-1)?.[0] || jersey.base, ...jersey.collarPanel });
+  }
+  if (p.shapes && surf) shoulderShapes(ctx, W, H, surf.positions('jersey', W, H), surf.frame(), p, (q) => surf.matchLeft(q));
+  if (jersey.collarInsert && surf) {
+    // the triangular mesh insert under the V in its own colour, the shield sewn on it (Eagles, Packers Rivalries):
+    // colour | [colour, cm its point is below the V]
+    const [col, down = 4.7] = [].concat(jersey.collarInsert);
+    shoulderShapes(ctx, W, H, surf.positions('jersey', W, H), surf.frame(), { back: 99, shapes: [[col, [[-1, -down], [0, -down], [4.9, 2.3], [4.6, 6.6], [-1, 6.6]]]] });
   }
   // seams, cover stitching and the mesh insert under the collar
   paintTorsoConstruction(ctx, meta, W, H, jersey.base, shade, luminance(jersey.base));
@@ -279,7 +286,7 @@ export function paintSleeveTex(jersey, meta, surf = null) {
       q.moveTo(-1, a); q.lineTo(xc - reach, a);
       q.bezierCurveTo(xc - reach * 0.3, a, xc + reach * 0.3, b, xc + reach, b); q.lineTo(circ + 1, b);
     };
-    const pc = (x0, x1) => braid(g, x0, x1, total / 2, kh * 0.82, { c: kc, gap: base, line: 0.34 });
+    const pc = (x0, x1) => braid(g, x0, x1, total / 2, kh * 0.86, { c: kc, gap: base, line: 0.46, pitch: kh * 1.75 });
     pc(-kh * 2, xc - reach * 0.62); pc(xc + reach * 0.62, circ + kh * 2);
     strokeStripes(g, s(-1), rail, 1, base);
     // the crossing rail lies over the other with a hairline of cloth either side of it
@@ -296,6 +303,23 @@ export function paintSleeveTex(jersey, meta, surf = null) {
     for (const [col, w] of vb) {
       if (col) { ctx.fillStyle = col; ctx.fillRect(x, H - len * pxPerCmY, w * pxPerCmX, len * pxPerCmY); }
       x += w * pxPerCmX;
+    }
+  }
+
+  if (sl.wedge) {
+    // a band that swells behind the arm into a horn-shaped wedge, rising to a point at the back of the
+    // armhole seam (Vikings): [colour, cm above the hem, band height, cm it rises above the band]
+    const [col, wf, wh, rise = 5] = sl.wedge;
+    ctx.fillStyle = col; ctx.fillRect(0, rowCm(wf + wh), W, wh * pxPerCmY);
+    if (surf) {
+      const pos = surf.positions('sleeve', W, H), f = surf.frame(), yb = surf.sleevePoint((wf + wh) / 100)?.y ?? f.yh + (wf + wh) / 100;
+      const xs = f.arm[0] - 0.005, rgb = [1, 3, 5].map((k) => parseInt(col.slice(k, k + 2), 16)), low = rowCm(wf + wh / 2);
+      paintTexels(ctx, W, H, (i) => {
+        if (i / W > low || !(pos[i * 3 + 2] < f.zo)) return null;
+        const t = Math.min(1, Math.max(0, (f.xo - pos[i * 3]) / (f.xo - xs)));
+        const d = yb + (rise / 100) * Math.pow(t, 1.7) - pos[i * 3 + 1];      // metres below the curve
+        return d > -0.0005 ? [...rgb, Math.min(1, d / 0.001 + 0.5)] : null;
+      });
     }
   }
 
@@ -436,10 +460,11 @@ export function paintSleeveTex(jersey, meta, surf = null) {
   const claws = sl.pattern?.t === 'tiger' && surf;
   if (claws) shoulderClaws(ctx, W, H, surf.sleeveField(W, H), sl.pattern);
   if (jersey.panels?.wing && surf) wingBand(ctx, W, H, surf.positions('sleeve', W, H), surf.frame(), jersey.panels.wing);
+  if (jersey.panels?.shapes && surf) shoulderShapes(ctx, W, H, surf.positions('sleeve', W, H), surf.frame(), jersey.panels);
   if (jersey.seam && surf) seamBands(ctx, W, H, surf.sleeveField(W, H), jersey.seam);
   if (jersey.flecks && surf) neckFlecks(ctx, W, H, surf.neckField('sleeve', W, H), jersey.flecks);
 
-  // hem binding: a shade darker than what it is sewn from, so a cuff band runs right to the edge
+  // hem binding: a shade darker than whatever is there, so stripes that start at the hem reach the edge
   ctx.fillStyle = 'rgba(0,0,0,0.12)';
   ctx.fillRect(0, H - 0.8 * pxPerCmY, W, 0.8 * pxPerCmY);
   grain(ctx, W, H, 0.03, 9);
@@ -931,6 +956,11 @@ export function paintCollar(jersey, meta) {
     ctx.fillStyle = col || jersey.base;
     ctx.fillRect(0, yAt(acc + w), W, yAt(acc) - yAt(acc + w) + 0.5);
     acc += w;
+  }
+  // a collar insert is sewn straight to the band, so no jersey colour shows between them
+  if (jersey.collarInsert) {
+    ctx.fillStyle = bands[bands.length - 1][0] || jersey.base;
+    ctx.fillRect(0, 0, W, yAt(acc) + 0.5);
   }
   if (jersey.collarStop) {
     // the bands end short of the V (and of the centre back): { v: cm, back: cm, c, cut }, the gap filled with the
