@@ -69,20 +69,23 @@ function simplify(p, tol) {
   return p.filter((_, i) => keep[i]);
 }
 
-// Antialiasing clips a sharp corner into a sliver of an edge a pixel or two long: put the corner back
+// Antialiasing clips a sharp corner into a sliver or two of edge, a couple of pixels in all: put the corner back
 function sharpen(p) {
-  const out = p.slice();
-  for (let i = 0, guard = out.length * 2; i < out.length && out.length > 3 && guard--; i++) {
-    const n = out.length, A = out[(i + n - 1) % n], B = out[i], C = out[(i + 1) % n], D = out[(i + 2) % n];
-    if (Math.hypot(C[0] - B[0], C[1] - B[1]) > 2.2) continue;
-    const u = [B[0] - A[0], B[1] - A[1]], v = [D[0] - C[0], D[1] - C[1]], lu = Math.hypot(...u), lv = Math.hypot(...v);
-    const cr = (u[0] * v[1] - u[1] * v[0]);
-    if (lu < 3 || lv < 3 || Math.abs(cr) < 0.35 * lu * lv) continue;
-    const t = ((C[0] - B[0]) * v[1] - (C[1] - B[1]) * v[0]) / cr;
-    if (t < 0 || t * lu > 3) continue;
-    out[i] = [B[0] + u[0] * t, B[1] + u[1] * t];
-    out.splice((i + 1) % n, 1);
-    i--;
+  const n = p.length, len = p.map((a, i) => Math.hypot(p[(i + 1) % n][0] - a[0], p[(i + 1) % n][1] - a[1]));
+  const s = len.findIndex((l) => l > 3);   // start on a long edge, so that no run of slivers wraps round
+  if (s < 0) return p;
+  const out = [];
+  for (let k = 1; k <= n; k++) {
+    const i = (s + k) % n;
+    let run = 0, m = 0;
+    while (m < 5 && len[(i + m) % n] <= 3) { run += len[(i + m) % n]; m++; }
+    const A = p[(i + n - 1) % n], B = p[i], C = p[(i + m) % n], E = p[(i + m + 1) % n];
+    const u = [B[0] - A[0], B[1] - A[1]], v = [E[0] - C[0], E[1] - C[1]], lu = Math.hypot(...u), lv = Math.hypot(...v), cr = u[0] * v[1] - u[1] * v[0];
+    if (m && run <= 3.2 && k + m <= n && lu > 3 && lv > 3 && Math.abs(cr) > 0.3 * lu * lv) {
+      const t = ((C[0] - B[0]) * v[1] - (C[1] - B[1]) * v[0]) / cr, x = B[0] + u[0] * t, y = B[1] + u[1] * t;
+      if (Math.hypot(x - (B[0] + C[0]) / 2, y - (B[1] + C[1]) / 2) < 3) { out.push([x, y]); k += m; continue; }
+    }
+    out.push(B);
   }
   return out;
 }

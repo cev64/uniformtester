@@ -255,7 +255,7 @@ function digit(d, S, first = false) {
       const xc = Math.max(flag + tv / 2, bw / 2);
       width = Math.max(xc + tv / 2, xc + bw / 2);
       add(R(xc - tv / 2, 0, tv, 1, [0, rt, base ? 0 : rt, base ? 0 : rt]));
-      if (flag) add(poly([[xc - tv / 2 + 0.01, 1], [xc - tv / 2 - flag, 1 - flag * 0.85], [xc - tv / 2 - flag, 1 - flag * 0.85 - th * 0.8], [xc - tv / 2 + 0.01, 1 - th * 1.25]]));
+      if (flag) add(poly([[xc - tv / 2 + 0.02, 1], [xc - tv / 2, 1], [xc - tv / 2 - flag, 1 - flag * 0.85], [xc - tv / 2 - flag, 1 - flag * 0.85 - th * 0.8], [xc - tv / 2 + 0.02, 1 - th * 1.25]]));
       if (base) add(R(xc - bw / 2, 0, bw, th * 0.85, [rt, rt, rt, rt]));
       break;
     }
@@ -309,7 +309,7 @@ function digit(d, S, first = false) {
       sub(R(tv, th, W - 2 * tv, m - th / 2 - th, ri));
       break;
     case '7':
-      add(R(0, 1 - th, W, th, [rt, rt, 0, rt]));
+      add(R(0, 1 - th, W, th, [rt, rt, 0, S.seven === 'foot' ? 0 : rt]));
       if (S.seven === 'stem') add(poly([[W - tv, 1 - th], [W, 1 - th], [W * 0.62 + tv, 0], [W * 0.62, 0]]));
       else if (S.seven === 'foot') {
         const a = W * 0.42;

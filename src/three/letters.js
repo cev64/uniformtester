@@ -285,7 +285,7 @@ function letter(ch, S, narrow = 1) {
     case '-': w = W * 0.62; box(0, yl, w, yu); break;
     case '.': case ',': w = sv; box(0, 0, sv, Math.max(sh, sv * 0.95)); break;
     case "'": w = sv * 0.95; P([0, 1], [w, 1], [w * 0.8, 0.7], [w * 0.2, 0.7]); break;
-    case ' ': w = S.space ?? 0.2 * narrow + 0.02; break;
+    case ' ': w = S.space ?? 0.3 * narrow + 0.02; break;
     default: return null;
   }
   return { ops, width: w };
