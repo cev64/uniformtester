@@ -301,11 +301,14 @@ export function partShader(shader, pattern = false) {
 }
 
 // A team black such as #101820 is black cloth: on a screen patch its blue is a hint, over a whole jersey
-// under cool light it reads navy. Real navies are several times bluer and stay as they are.
+// under cool light it reads navy. Navies (HOU #031825, CHI #0B162A) are as dark but clearly more
+// coloured, so brightness and colour strength together decide: linear max-min is <= 0.010 for the
+// team blacks and >= 0.015 for the navies, times 0.82 for the cloth albedo.
 export const GLSL_BLACK = /* glsl */`	{
 		float bk = max( diffuseColor.r, max( diffuseColor.g, diffuseColor.b ) );
 		vec3 bl = vec3( 0.8 * dot( diffuseColor.rgb, vec3( 0.2126, 0.7152, 0.0722 ) ) );
-		diffuseColor.rgb = mix( diffuseColor.rgb, bl, 0.8 * ( 1.0 - smoothstep( 0.013, 0.024, bk ) ) );
+		float bc = bk - min( diffuseColor.r, min( diffuseColor.g, diffuseColor.b ) );
+		diffuseColor.rgb = mix( diffuseColor.rgb, bl, 0.8 * ( 1.0 - smoothstep( 0.013, 0.024, bk ) ) * ( 1.0 - smoothstep( 0.0085, 0.0112, bc ) ) );
 	}
 `;
 

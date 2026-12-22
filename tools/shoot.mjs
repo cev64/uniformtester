@@ -110,7 +110,13 @@ try {
   await page.goto(url + '?debug', { waitUntil: 'load', timeout: 180000 });
   // stop the live loop right away: under software GL it starves the page while models load
   await page.waitForFunction(() => window.__stage0, null, { timeout: 120000, polling: 100 });
-  await page.evaluate(() => { window.__stage0.running = false; });
+  await page.evaluate(() => {
+    const st = window.__stage0;
+    st.running = false;
+    // the hidden page keeps reporting the space its panels take: a late report would shift the framing
+    st.setInsets({ top: 0, right: 0, bottom: 0, left: 0 });
+    st.setInsets = () => {};
+  });
   // show only the stage, whatever the page layout is: the canvas container moves to <body> and fills the window
   await page.waitForSelector('#stage-0', { state: 'attached' });
   await page.evaluate(() => {
@@ -138,7 +144,6 @@ try {
         const st = window.__stage0;
         st.setAutoRotate(false);
         st.running = false;   // render on demand: software GL is slow
-        st.setInsets?.({ top: 0, right: 0, bottom: 0, left: 0 });
         st.resize();
         let s;
         if (sel) { const [h, j, p, so] = sel.split(','); s = { h, j, p, s: so }; } else {
@@ -155,6 +160,8 @@ try {
         if (!view) { console.warn('unknown view', v); continue; }
         await page.evaluate((view) => {
           const THREE_V = window.__stage0.controls.target.constructor;
+          window.__stage0.resize();
+          window.__stage0.layout();
           window.__stage0.tween = null;
           window.__stage0.setView({ ...view, target: new THREE_V(...view.target) }, true);
           window.__stage0.frame();
