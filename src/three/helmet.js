@@ -1,33 +1,60 @@
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
-import { DecalGeometry } from 'three/addons/geometries/DecalGeometry.js';
+import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
-import { paintHelmet, paintLogo } from './paint.js';
+import { paintLogo, makeCanvas, stripeTotal, rng } from './paint.js';
 import { numeralCanvas, numeralStyle } from './numerals.js';
 import { asset, loadGLB } from '../assets.js';
 import { loadLogo } from './logos.js';
 
 // Riddell SpeedFlex (tools/build_helmet.py → public/models/helmet.glb).
-// The shell is painted per team (base colour + stripe) under a clear coat; the
-// Flex-panel hinge step comes from a baked bump map; logos, numbers and the NFL
-// shield are vinyl decals that sit under the same clear coat.
+// The shell is painted per team (base colour, stripes, patterns) under a clear
+// coat. Logos, numbers and the NFL shield are vinyl decals: they are wrapped
+// onto the shell by distance along the surface, stop at the edges of vents and
+// panel gaps, and take the shell's own normals, so reflections run through them.
 //
-// Helmet data used here (src/data/teams.js):
-//   shell, finish ('gloss' | 'matte' | 'metallic' | 'chrome'), stripe, pattern,
-//   mask (facemask colour, null = no mask), maskStyle ('2BD' | '2EG' | '3BD'),
-//   chinstrap (strap colour; default white, like the stock SpeedFlex strap),
-//   logo ({ img | t, size, at }; size and at also apply to drawn marks),
-//   numbers, numAt, nameplate: { bg, fg, text } (bumper colours and lettering,
-//   default black plate with a white Riddell wordmark), cup (chin cup colour),
-//   nameplate.rear: { bg, fg, text } (rear bumper: colour and lettering in place of
-//   the moulded SPEEDFLEX), rearLogo: { img | t, size, up } (a mark at the back
-//   centre of the shell above the rear bumper and the NFL shield).
+// Helmet data used here (src/data/teams.js). Positions `u` run around the shell
+// along the centre line: 0.13 rear bumper, 0.25 back, 0.5 crown, 0.72 brow.
+//   shell       paint colour
+//   finish      'gloss' | 'matte' | 'satin' | 'metallic' | 'chrome'
+//               satin: metallic paint under a soft clear, between metallic and matte
+//   stripe      [[colour | null, cm, grout?], ...] left to right, true width from
+//               bumper to bumper; a third entry tiles the stripe with grout lines
+//   stripeSpan  [from, to] in u
+//   stripeWidth [[u, k], ...] scales the coloured bands along the shell, each about its own
+//               middle (tapers, prongs that end in a point: k = 0)
+//   stripeGap   [[u, k], ...] the same for the null bands: outer stripes that bow outward,
+//               flare or meet
+//   pattern     { t: 'triangles' | 'halftone' | 'leather' | 'tiger' | 'feathers', c }
+//               halftone along: true = rows of dots front to back over the crown, biggest on
+//               the centre line; feathers: tonal print on the crown, front / back = its width
+//               in cm at the brow and at the crown
+//   mask        facemask colour, null = no mask
+//   maskStyle   '2BD' (skill players, default) | '2EG' (eye guards) | '3BD' (lineman cage)
+//   maskFinish  'gloss' (powder coat, default) | 'metallic'
+//   chinstrap   strap colour (default white, like the stock SpeedFlex strap)
+//   cup         chin cup colour (default white)
+//   logo        { img | t, size, at, side, faces, spear }: size = width in metres;
+//               at = [up, back] offsets of the aim from the ear; also for drawn marks;
+//               spear = colour of a spear laid through the mark; turn = degrees, front up.
+//               Marks listed in SPOTS below use the size, place and turn measured on the
+//               real helmet instead of the data's; free: true switches that off
+//   numbers, numAt    player number, in this colour: on each side at numAt (like logo.at),
+//               or without numAt on the front and back, split by the stripe (PIT, NYG)
+//   nameplate   { bg, fg, text } front bumper (default black, white Riddell wordmark)
+//   nameplate.rear    the same for the rear bumper, in place of the moulded SPEEDFLEX.
+//               text ' ' leaves a bumper blank. Either also takes, in place of text,
+//               img (a logo key) or stars: { n, c, points } (a row of stars)
+//   rearLogo    { img | t, size, up }: a mark centred on the back of the shell
+//   rearNumber  { c, outline, font, h, up }: the player's number centred on the back of
+//               the shell; c = colour, outline = colour or list, h = height in metres
+//               (default 0.04), font defaults to the player's; off unless set.
+//               For both, up tilts the aim (0 = eye level, negative = lower).
 
 const URL = 'public/models/helmet.glb';
 const DETAIL_URL = asset('public/models/helmet_detail.png');
 
 const loader = new GLTFLoader().setMeshoptDecoder(MeshoptDecoder);
-// SF-2BD-SW (skill players, the default), SF-2EG-SW (eye guards), SF-3BD (lineman cage)
 const MASK_STYLES = ['2BD', '2EG', '3BD'];
 let modelPromise = null;
 
@@ -40,106 +67,424 @@ function canvasTexture(c, { srgb = true, flipY = false } = {}) {
   return t;
 }
 
-// The Riddell wordmark: heavy upright geometric sans with a dotless i.
-function wordmark(ctx, x, y, h, fill, text = 'Rıddell') {
+// A mark from public/logos; recolouring and outlines are handled by logos.js
+const loadMark = (m) => (m?.img ? loadLogo(m.recolor || m.outline ? { img: m.img, recolor: m.recolor, outline: m.outline } : m.img) : null);
+
+// ─── bumpers ───────────────────────────────────────────────────────────
+
+const HEAVY = '"Helvetica Neue", "Arial Black", Arial, "Liberation Sans", sans-serif';
+
+// Heavy upright lettering with capitals `h` px tall, narrowed to fit maxW
+function lettering(ctx, text, x, y, h, fill, maxW, spacing) {
   ctx.save();
   ctx.fillStyle = fill;
-  ctx.font = `900 ${h}px "Helvetica Neue", "Arial Black", Arial, sans-serif`;
+  const px = h / 0.72;
+  ctx.font = `900 ${px}px ${HEAVY}`;
+  if ('letterSpacing' in ctx) ctx.letterSpacing = `${px * spacing}px`;
   ctx.textAlign = 'center';
-  ctx.textBaseline = 'middle';
-  ctx.translate(x, y);
-  ctx.scale(1.02, 1);
-  if ('letterSpacing' in ctx) ctx.letterSpacing = `${-h * 0.02}px`;
+  ctx.textBaseline = 'alphabetic';
+  const k = Math.min(1, maxW / Math.max(1, ctx.measureText(text).width));
+  const ky = Math.max(k, 0.25 + 0.75 * k);             // long names get narrower before they get small
+  ctx.translate(x + (px * spacing * k) / 2, y + (h * ky) / 2);
+  ctx.scale(k, ky);
   ctx.fillText(text, 0, 0);
   ctx.restore();
 }
 
-// Nameplate bumper: UV u runs across the plate, v from its bottom to its top.
-function nameplateTexture(bg = '#141517', fg = '#f4f4f4', text) {
-  const c = document.createElement('canvas');
-  c.width = 512; c.height = 224;
-  const ctx = c.getContext('2d');
-  ctx.fillStyle = bg;
-  ctx.fillRect(0, 0, c.width, c.height);
-  // faint moulded sheen toward the top edge
-  const g = ctx.createLinearGradient(0, 0, 0, c.height);
-  g.addColorStop(0, 'rgba(255,255,255,0.06)'); g.addColorStop(0.5, 'rgba(255,255,255,0)');
-  ctx.fillStyle = g; ctx.fillRect(0, 0, c.width, c.height);
-  // the wordmark sits in the upper part of the plate: the top bar crosses its lower third
-  wordmark(ctx, 256, 86, 92, fg, text || 'Rıddell');
-  return canvasTexture(c);
-}
-
-// Brow pad inside the front of the shell: black vinyl, only its lower ~1 cm
-// shows under the shell edge, with a stitched seam along the bottom.
-function browTexture() {
-  const c = document.createElement('canvas');
-  c.width = 1024; c.height = 128;
-  const ctx = c.getContext('2d');
-  ctx.fillStyle = '#1c1d20';
-  ctx.fillRect(0, 0, c.width, c.height);
-  ctx.strokeStyle = '#3a3c40'; ctx.lineWidth = 2; ctx.setLineDash([6, 5]);
-  ctx.beginPath(); ctx.moveTo(0, 116); ctx.lineTo(c.width, 116); ctx.stroke();
-  return canvasTexture(c);
-}
-
-// Rear bumper: black rubber with the SPEEDFLEX name moulded in, a shade
-// lighter. UV u runs around the back from the player's right side, so seen from
-// behind it is mirrored.
-// rear: { bg, fg, text } paints the bumper and sets team lettering in place of the
-// moulded name (Texans Rivalries "TEXANS").
-function backplateTexture(rear = null) {
-  const c = document.createElement('canvas');
-  c.width = 1024; c.height = 78;
-  const ctx = c.getContext('2d');
-  ctx.fillStyle = rear?.bg || '#141517';
-  ctx.fillRect(0, 0, c.width, c.height);
-  ctx.save();
-  ctx.translate(512, 42); ctx.scale(-1, 1);
-  ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
-  if (rear?.text) {
-    ctx.fillStyle = rear.fg || '#f4f4f4';
-    ctx.font = '900 50px "Helvetica Neue", "Arial Black", Arial, sans-serif';
-    if ('letterSpacing' in ctx) ctx.letterSpacing = '8px';
-    ctx.fillText(rear.text, 0, 0);
-  } else {
-    ctx.fillStyle = '#26282b';
-    ctx.font = '800 40px "Helvetica Neue", Arial, sans-serif';
-    if ('letterSpacing' in ctx) ctx.letterSpacing = '6px';
-    ctx.fillText('SPEEDFLEX', 0, 0);
-  }
-  ctx.restore();
-  return canvasTexture(c);
-}
-
-// Metallic paint: fine flake as roughness / metalness noise in the shell UVs
-// (~0.4 mm per texel), under a smooth clear coat.
-let flakeMaps = null;
-function flake() {
-  if (flakeMaps) return flakeMaps;
-  const W = 1024, H = 512;
-  const mk = (lo, hi, seed) => {
-    const c = document.createElement('canvas'); c.width = W; c.height = H;
-    const ctx = c.getContext('2d');
-    const img = ctx.createImageData(W, H);
-    let s = seed;
-    for (let i = 0; i < W * H; i++) {
-      s = (s * 1664525 + 1013904223) >>> 0;
-      const r = s / 4294967296;
-      const v = Math.round(255 * (lo + (hi - lo) * (r * r)));
-      img.data[i * 4] = img.data[i * 4 + 1] = img.data[i * 4 + 2] = v; img.data[i * 4 + 3] = 255;
+function starRow(ctx, { n = 4, c = '#ffffff', points = 5 }, x, y, h, maxW) {
+  const step = Math.min(h * 1.5, maxW / n), R = Math.min(h / 2, step * 0.45);
+  ctx.fillStyle = c;
+  for (let i = 0; i < n; i++) {
+    const cx = x + (i - (n - 1) / 2) * step;
+    ctx.beginPath();
+    for (let k = 0; k < points * 2; k++) {
+      const a = -Math.PI / 2 + (k * Math.PI) / points, r = k % 2 ? R * (points > 5 ? 0.5 : 0.4) : R;
+      ctx.lineTo(cx + Math.cos(a) * r, y + Math.sin(a) * r);
     }
-    ctx.putImageData(img, 0, 0);
-    const t = canvasTexture(c, { srgb: false, flipY: false });
-    t.wrapS = t.wrapT = THREE.RepeatWrapping;
-    t.repeat.set(2, 2);
-    return t;
-  };
-  flakeMaps = { rough: mk(0.55, 1.0, 7), metal: mk(0.6, 1.0, 11) };
-  return flakeMaps;
+    ctx.closePath(); ctx.fill();
+  }
 }
 
-// Vinyl decal: a hair of darker edge where the film meets the paint.
+// one bumper face; `box` = where lettering goes: [x, y, cap height, max width, letter spacing]
+function bumperTexture(W, H, spec, img, box, stock) {
+  const c = makeCanvas(W, H);
+  const ctx = c.getContext('2d');
+  ctx.fillStyle = spec.bg || '#141517';
+  ctx.fillRect(0, 0, W, H);
+  const [x, y, h, maxW, spacing] = box;
+  if (img?.image) {
+    const k = Math.min((h * 1.45) / img.image.height, maxW / img.image.width);
+    const w = img.image.width * k, hh = img.image.height * k;
+    ctx.imageSmoothingQuality = 'high';
+    ctx.drawImage(img.image, x - w / 2, y - hh / 2, w, hh);
+  } else if (spec.stars) starRow(ctx, spec.stars, x, y, h * 1.15, maxW);
+  else if (spec.text) lettering(ctx, spec.text, x, y, h, spec.fg || '#f4f4f4', maxW, spacing);
+  else stock(ctx);
+  return canvasTexture(c);
+}
+// Front: 95 x 39 mm, u across, v down. The top bar of the facemask crosses its lower third.
+const frontTexture = (np, img) => bumperTexture(1024, 420, np, img, [512, 158, 122, 740, 0],
+  (ctx) => lettering(ctx, 'Rıddell', 512, 158, 128, np.fg || '#f4f4f4', 600, -0.02));
+// Rear: 312 x 38 mm, u from left to right as seen from behind
+const rearTexture = (r, img) => bumperTexture(2048, 250, r || {}, img, [1024, 112, 96, 1000, 0.04],
+  (ctx) => { if (!r) lettering(ctx, 'SPEEDFLEX', 1024, 112, 72, '#2a2c30', 1000, 0.08); });
+
+// Small flag for the back of the shell, opposite the NFL shield
+let flagCanvas = null;
+function usFlag() {
+  if (flagCanvas) return flagCanvas;
+  const c = (flagCanvas = makeCanvas(380, 200));
+  const ctx = c.getContext('2d');
+  for (let i = 0; i < 13; i++) {
+    ctx.fillStyle = i % 2 ? '#ffffff' : '#b22234';
+    ctx.fillRect(0, (i * 200) / 13, 380, 200 / 13 + 1);
+  }
+  ctx.fillStyle = '#2b2d5e';
+  ctx.fillRect(0, 0, 152, (200 * 7) / 13);
+  ctx.fillStyle = '#ffffff';
+  for (let r = 0; r < 9; r++) {
+    for (let k = 0; k < (r % 2 ? 5 : 6); k++) {
+      ctx.beginPath();
+      ctx.arc(12.7 + 25.3 * k + (r % 2 ? 12.7 : 0), 10.8 + r * 10.8, 3.6, 0, Math.PI * 2);
+      ctx.fill();
+    }
+  }
+  return c;
+}
+
+// ─── shell paint ───────────────────────────────────────────────────────
+// The shell's UVs are an equidistant chart around an axis through the crown:
+// distance from the middle of the canvas is the angle from that axis. Positions
+// on the shell are given as `a`, the angle around the ears (0 = crown axis,
+// + toward the brow), and `d`, the angle out to either side (+ = player's left).
+
+const RAD = Math.PI / 180;
+
+class ShellPainter {
+  constructor(meta, size) {
+    this.S = size;
+    this.tilt = meta.tilt;
+    this.k = size / 2 / meta.thmax;                  // px per degree
+    const cl = meta.centerline_r;
+    this.radius = (a) => {                           // metres, along the centre line
+      if (a <= cl[0][0]) return cl[0][1];
+      for (let i = 1; i < cl.length; i++) {
+        if (a <= cl[i][0]) {
+          const [a0, r0] = cl[i - 1], [a1, r1] = cl[i];
+          return r0 + ((r1 - r0) * (a - a0)) / (a1 - a0);
+        }
+      }
+      return cl[cl.length - 1][1];
+    };
+  }
+
+  span(u) { return (u - 0.5) * 360 + this.tilt; }
+
+  // canvas position of (a, d), degrees
+  at(a, d) {
+    const ca = Math.cos(a * RAD), sa = Math.sin(a * RAD), cd = Math.cos(d * RAD), sd = Math.sin(d * RAD);
+    const x = sd, y = cd * sa;
+    const r = (Math.acos(Math.min(1, Math.max(-1, cd * ca))) / RAD) * this.k;
+    const n = Math.hypot(x, y) || 1;
+    return [this.S / 2 + (r * x) / n, this.S / 2 - (r * y) / n];
+  }
+
+  // sideways angle of a point x cm off the centre line
+  side(a, cm) { return Math.asin(Math.min(1, Math.max(-1, cm / 100 / this.radius(a)))) / RAD; }
+
+  poly(ctx, pts) {
+    ctx.beginPath();
+    pts.forEach(([a, d], i) => { const [x, y] = this.at(a, d); i ? ctx.lineTo(x, y) : ctx.moveTo(x, y); });
+    ctx.closePath();
+  }
+
+  // band from a0 to a1 between two edges, each cm off the centre line as a function of a
+  band(ctx, a0, a1, x0, x1) {
+    const n = Math.max(2, Math.ceil(Math.abs(a1 - a0) / 1.5));
+    const L = [], R = [];
+    for (let i = 0; i <= n; i++) {
+      const a = a0 + ((a1 - a0) * i) / n;
+      L.push([a, this.side(a, x0(a))]); R.push([a, this.side(a, x1(a))]);
+    }
+    this.poly(ctx, [...L, ...R.reverse()]);
+    ctx.fill();
+  }
+
+  // round dot of radius cm
+  dot(ctx, a, d, cm) {
+    const r = cm / 100 / 0.14 / RAD;
+    const pts = [];
+    for (let i = 0; i < 14; i++) {
+      const t = (i / 14) * Math.PI * 2;
+      pts.push([a + (r * Math.cos(t)) / Math.max(0.2, Math.cos(d * RAD)), d + r * Math.sin(t)]);
+    }
+    this.poly(ctx, pts);
+    ctx.fill();
+  }
+
+  line(ctx, a0, a1, d) {
+    ctx.beginPath();
+    for (let a = a0; a <= a1; a += 2) { const [x, y] = this.at(a, d); a === a0 ? ctx.moveTo(x, y) : ctx.lineTo(x, y); }
+    ctx.stroke();
+  }
+
+  // [[u, k], ...] → smooth function of a (constant beyond the ends)
+  profile(keys) {
+    if (!keys?.length) return () => 1;
+    const K = keys.map(([u, k]) => [this.span(u), k]).sort((p, q) => p[0] - q[0]);
+    return (a) => {
+      if (a <= K[0][0]) return K[0][1];
+      for (let i = 1; i < K.length; i++) {
+        if (a <= K[i][0]) {
+          const t = (a - K[i - 1][0]) / (K[i][0] - K[i - 1][0]);
+          return K[i - 1][1] + (K[i][1] - K[i - 1][1]) * (0.5 - 0.5 * Math.cos(Math.PI * t));
+        }
+      }
+      return K[K.length - 1][1];
+    };
+  }
+}
+
+// Where the clubs lay their marks: width in metres, [up, back] of the aim and the turn in
+// degrees (front end up), measured on product photos of the real helmets. These win over
+// size and at in the team data, for every colour of the mark; logo.free: true keeps the
+// data's own values. The last entry says which way the artwork points.
+const SPOTS = {
+  ARI: [0.176, 0.52, 0.60, 28, 'right'], ATL: [0.192, 0.53, 0.25, -6, 'right'], BAL: [0.219, 0.72, -0.11, 7, 'right'],
+  BAL_dark: [0.219, 0.72, -0.11, 7, 'right'],
+  BUF: [0.203, 0.56, 0.17, 20, 'right'], CAR: [0.229, 0.52, 0.70, 18, 'right'], CHI: [0.115, 0.78, -0.06, 10],
+  DAL: [0.156, 0.93, 0.12, 11], DEN: [0.224, 0.63, 0.45, 27, 'right'], DET: [0.188, 0.47, 0.30, 16, 'right'],
+  GB: [0.144, 0.63, 0.18, 8], HOU: [0.185, 0.37, 0.34, 12, 'right'], IND: [0.104, 0.62, 0.09, 16],
+  JAX: [0.170, 0.58, 0.40, 23, 'right'], KC: [0.154, 0.62, 0.14, 4], LAC: [0.250, 0.85, 0.0, 8, 'right'],
+  LV: [0.105, 0.18, 0.08, 6], MIA: [0.152, 0.54, 0.21, 32, 'left'], NE: [0.234, 0.59, 0.63, 29, 'right'],
+  NO: [0.113, 0.50, 0.24, 12], NYG: [0.100, 0.48, 0.24, 10], NYJ_word: [0.232, 1.0, 0.22, 14],
+  PIT: [0.110, 0.38, 0.29, 8], SEA: [0.199, 0.40, 0.63, 27, 'right'], SF: [0.148, 0.60, 0.06, 6],
+  TB: [0.150, 0.51, 0.30, 12, 'right'], WAS: [0.156, 0.67, 0.06, 9],
+};
+
+// Tiger stripes, one side, traced on the shell: the front edge from the centre line
+// down to the point, then the back edge up again. Points are degrees from the crown
+// [sideways, forward]; the other side mirrors them.
+const TIGER = [
+  [[[0, 78], [19, 74.8], [36.5, 71.8], [47, 69.1], [57, 67.2], [66, 66.3], [75.5, 64]], [[68, 62.6], [61.5, 62], [53.7, 62.4], [44.2, 63.2], [35.2, 64], [22, 65.2], [0, 66]]],
+  [[[0, 56], [10.5, 53.8], [24.7, 49.8], [32.7, 47.5], [42.2, 46], [51.3, 45.6], [59.3, 46.2], [68.7, 47.8], [80, 51.4]], [[74.6, 42.8], [65.4, 39.4], [56.6, 38.2], [47.5, 38], [38.4, 39], [27.6, 41.8], [14.5, 46.2], [0, 48]]],
+  [[[0, 34], [9, 33.3], [18.7, 31.4], [30.8, 27.3], [40.4, 24.5], [51.1, 22.7], [61.9, 21.8], [73.2, 21.4], [83, 22.4]], [[78.5, 17], [70.3, 13.6], [62, 12.1], [50.8, 12], [41.2, 13.4], [32.2, 16], [20.1, 19.4], [9, 20.8], [0, 21]]],
+  [[[0, 2.5], [13.6, 0], [24, -3.8], [39.3, -7.4], [52.2, -10.8], [63.8, -14.4], [76, -18.4], [87, -22.2], [99.5, -25], [110.4, -23], [121, -14]], [[111.6, -31.6], [99.5, -43], [86.2, -47.5], [77, -42], [69, -34.8], [59.7, -27.6], [49.8, -21.2], [38.1, -15.6], [24.5, -11], [13, -7], [0, -5]]],
+  [[[0, -25], [14, -26.4], [25.9, -33], [38, -44], [52, -57], [66, -66], [80, -70.5], [94, -67.5]], [[84, -77.5], [68, -80], [50, -73], [36, -61], [23, -47], [11, -39], [0, -37]]],
+  [[[0, -58], [14, -61], [27, -71], [40, -84], [55, -95]], [[38, -98], [24, -88], [11, -77], [0, -74]]],
+];
+
+const PATTERNS = {
+  // Broncos: a line of small arrowheads down the back of the crown
+  triangles(P, g) {
+    for (let u = 0.17; u < 0.5; u += 0.022) {
+      const a = P.span(u), w = P.side(a, 1.12);
+      P.poly(g, [[a + 6.1, 0], [a - 3.7, w], [a - 3.7, -w]]);
+      g.fill();
+    }
+  },
+  // dots that grow toward the back of the shell, or (along) toward the centre line
+  halftone(P, g, { along }) {
+    const step = 4.4, [u0, u1] = along ? [0.1, 0.76] : [0.1, 0.5], out = along ? 46 : 84;
+    const n = Math.round(out / (step * 0.866));
+    for (let row = -n; row <= n; row++) {
+      const d = row * step * 0.866, sa = step / Math.max(0.25, Math.cos(d * RAD));
+      for (let a = P.span(u0) + (Math.abs(row) % 2) * sa * 0.5; a < P.span(u1); a += sa) {
+        const k = along ? 1 - Math.abs(d) / out : 1 - (a - P.span(0.12)) / (P.span(0.5) - P.span(0.12));
+        const r = 0.46 * Math.min(1, Math.max(0, k)) ** 0.8;
+        if (r > 0.03) P.dot(g, a, d, r);
+      }
+    }
+  },
+  tiger(P, g) {
+    for (const [front, back] of TIGER) {
+      for (const s of [1, -1]) {
+        const at = ([x, y]) => new THREE.Vector2(P.S / 2 + s * x * P.k, P.S / 2 - y * P.k);
+        const edge = (pts) => new THREE.SplineCurve(pts.map(at)).getPoints(pts.length * 6);
+        const tip = front[front.length - 1];
+        g.beginPath();
+        [...edge(front), ...edge([tip, ...back])].forEach((p, i) => (i ? g.lineTo(p.x, p.y) : g.moveTo(p.x, p.y)));
+        g.lineTo(P.S / 2 - s, at(back[back.length - 1]).y); g.lineTo(P.S / 2 - s, at(front[0]).y);   // no seam
+        g.closePath();
+        g.fill();
+      }
+    }
+  },
+  // Seahawks: a tone-on-tone band of paired feathers that narrows over the crown
+  feathers(P, g, { front = 9, back = 5 }) {
+    const a1 = P.span(0.8), a0 = P.span(0.32), da = 3.3, step = 1.12;
+    const half = (a) => (back + ((front - back) * (a - a0)) / (a1 - a0)) / 2;
+    g.globalAlpha = 0.34;
+    P.band(g, a0, a1, (a) => -half(a), half);
+    g.globalAlpha = 0.8;
+    for (let a = a1, row = 0; a > a0; a -= da, row++) {
+      const n = Math.ceil(half(a) / step);
+      for (let i = -n; i <= n; i++) {
+        const x = (i + (row % 2) / 2) * step;
+        if (Math.abs(x) > half(a) - 0.5) continue;
+        for (const s of [1, -1]) {                         // two leaves, tips up and out
+          P.poly(g, [[a - 1.5, 0.05], [a - 0.5, 0.42], [a + 1.6, 0.5], [a + 0.7, 0.1]].map(([q, c]) => [q, P.side(a, x + s * c)]));
+          g.fill();
+        }
+      }
+    }
+    g.globalAlpha = 1;
+  },
+};
+
+function paintStripe(P, g, helmet, mono) {
+  const { stripe } = helmet;
+  const [s0, s1] = helmet.stripeSpan || [0.1, 0.73];
+  const a0 = P.span(s0), a1 = P.span(s1);
+  const fw = P.profile(helmet.stripeWidth), fg = P.profile(helmet.stripeGap);
+  // Band edges, cm. Every band keeps its place (its middle moves only with the
+  // gaps inside it) while its own width is scaled.
+  const half = stripeTotal(stripe) / 2;
+  let x = -half;
+  const L = stripe.map(([col, w]) => { const b = { col, x0: x, x1: x + w }; x += w; return b; });
+  // how far gaps between the centre line and `at` push it outward
+  const push = (at, k) => {
+    let s = 0;
+    for (const b of L) {
+      if (b.col) continue;
+      const lo = Math.max(b.x0, Math.min(0, at)), hi = Math.min(b.x1, Math.max(0, at));
+      if (hi > lo) s += (hi - lo) * (k - 1);
+    }
+    return Math.sign(at) * s;
+  };
+  stripe.forEach(([col, , grout], i) => {
+    if (!col) return;
+    const { x0, x1 } = L[i], m = (x0 + x1) / 2;
+    const pos = helmet.stripeGap ? (a) => m + push(m, fg(a)) : () => m;
+    // solid sets scale as one, about the centre line; bands with gaps about their own middle
+    const solid = helmet.stripeWidth && !stripe.some((b) => !b[0]);
+    const e0 = solid ? (a) => x0 * fw(a) : (a) => pos(a) - ((x1 - x0) / 2) * fw(a);
+    const e1 = solid ? (a) => x1 * fw(a) : (a) => pos(a) + ((x1 - x0) / 2) * fw(a);
+    g.fillStyle = mono || col;
+    P.band(g, a0, a1, e0, e1);
+    if (grout && !mono) {
+      // grout lines across the stripe every 1.25 cm
+      g.fillStyle = grout;
+      for (let a = a0; a < a1;) {
+        const da = 0.0125 / P.radius(a) / RAD;
+        P.band(g, a, a + da * 0.16, e0, e1);
+        a += da;
+      }
+    }
+  });
+}
+
+function paintLeather(P, ctx) {
+  // 1920s leather: mottled hide, panel seams front to back with stitching
+  const cm = P.k / 14 / RAD, r = rng(4);
+  for (let i = 0; i < 9000; i++) {
+    ctx.globalAlpha = 0.03 + r() * 0.06;
+    ctx.fillStyle = r() > 0.5 ? '#2b1a0c' : '#a87f55';
+    ctx.beginPath();
+    ctx.ellipse(r() * P.S, r() * P.S, 4 + r() * 22, 2 + r() * 8, r() * Math.PI, 0, Math.PI * 2);
+    ctx.fill();
+  }
+  ctx.globalAlpha = 1;
+  const a0 = P.span(0.1), a1 = P.span(0.76);
+  for (const d of [-54, -31, -11, 11, 31, 54]) {
+    ctx.setLineDash([]);
+    ctx.strokeStyle = 'rgba(40,22,10,0.85)'; ctx.lineWidth = 0.3 * cm;
+    P.line(ctx, a0, a1, d);
+    ctx.strokeStyle = 'rgba(232,204,164,0.6)'; ctx.lineWidth = 0.11 * cm;
+    ctx.setLineDash([0.45 * cm, 0.3 * cm]);
+    P.line(ctx, a0, a1, d - 2.2); P.line(ctx, a0, a1, d + 2.2);
+  }
+  ctx.setLineDash([]);
+}
+
+// Returns { map, mr }: colour canvas and, for metallic paints, a canvas that
+// keeps stripes out of the metal (roughness in G, metalness in B).
+function paintShell(helmet, meta, metallic) {
+  const { stripe, pattern } = helmet;
+  const draw = PATTERNS[pattern?.t];
+  if (!stripe && !draw && pattern?.t !== 'leather') return {};
+  const P = new ShellPainter(meta, 2048);
+  const layer = (base, mono) => {
+    const c = makeCanvas(P.S, P.S), g = c.getContext('2d');
+    g.fillStyle = base;
+    g.fillRect(0, 0, P.S, P.S);
+    if (pattern?.t === 'leather' && !mono) paintLeather(P, g);
+    if (draw && !(mono && pattern.t === 'feathers')) { g.fillStyle = mono || pattern.c; draw(P, g, pattern); }
+    if (stripe) paintStripe(P, g, helmet, mono);
+    return c;
+  };
+  return { map: layer(helmet.shell, null), mr: metallic ? layer('rgb(255,255,255)', 'rgb(255,190,0)') : null };
+}
+
+// ─── paint finishes ────────────────────────────────────────────────────
+// gloss: urethane clear over solid colour; matte: flat clear; satin / metallic:
+// flake base coat under a soft / glossy clear; chrome: metallised film.
+const FINISH = {
+  gloss: { roughness: 0.34, metalness: 0, clearcoat: 1, clearcoatRoughness: 0.03, flake: 0, peel: 1 },
+  matte: { roughness: 0.62, metalness: 0, clearcoat: 0, clearcoatRoughness: 0, flake: 0, peel: 0 },
+  satin: { roughness: 0.5, metalness: 0.62, clearcoat: 0.35, clearcoatRoughness: 0.42, flake: 0.05, peel: 0 },
+  metallic: { roughness: 0.36, metalness: 0.68, clearcoat: 1, clearcoatRoughness: 0.03, flake: 0.13, peel: 1 },
+  chrome: { roughness: 0.09, metalness: 1, clearcoat: 1, clearcoatRoughness: 0.02, flake: 0, peel: 0.6 },
+};
+
+// Flake sparkle and orange peel, computed on the shell itself (metres), so they
+// need no UVs and fade out before they would alias.
+// Along a silhouette the interpolated normal tips past the edge and the clear coat
+// turns into a mirror for a pixel here and there. Hold it just short of that.
+const GRAZE = `
+{
+  vec3 v = normalize(vViewPosition);
+  normal = normalize(normal + v * max(0., .16 - dot(normal, v)));
+  #ifdef USE_CLEARCOAT
+  clearcoatNormal = normalize(clearcoatNormal + v * max(0., .16 - dot(clearcoatNormal, v)));
+  #endif
+}`;
+function calmEdges(mat) {
+  mat.onBeforeCompile = (sh) => {
+    sh.fragmentShader = sh.fragmentShader.replace('#include <clearcoat_normal_fragment_begin>', `#include <clearcoat_normal_fragment_begin>${GRAZE}`);
+  };
+  mat.customProgramCacheKey = () => 'helmet-edges';
+}
+
+function paintShader(mat, uniforms) {
+  mat.onBeforeCompile = (sh) => {
+    Object.assign(sh.uniforms, uniforms);
+    sh.vertexShader = sh.vertexShader
+      .replace('#include <common>', '#include <common>\nvarying vec3 vShell;')
+      .replace('#include <begin_vertex>', '#include <begin_vertex>\nvShell = position;');
+    sh.fragmentShader = sh.fragmentShader
+      .replace('#include <common>', `#include <common>
+varying vec3 vShell;
+uniform float uFlake, uPeel;
+vec3 hHash(vec3 p) {
+  p = fract(p * vec3(.1031, .1030, .0973)); p += dot(p, p.yxz + 33.33);
+  return fract((p.xxy + p.yxx) * p.zyx);
+}
+vec3 hNoise(vec3 p) {
+  vec3 i = floor(p), f = fract(p); f = f * f * (3. - 2. * f);
+  return mix(mix(mix(hHash(i), hHash(i + vec3(1,0,0)), f.x), mix(hHash(i + vec3(0,1,0)), hHash(i + vec3(1,1,0)), f.x), f.y),
+             mix(mix(hHash(i + vec3(0,0,1)), hHash(i + vec3(1,0,1)), f.x), mix(hHash(i + vec3(0,1,1)), hHash(i + vec3(1,1,1)), f.x), f.y), f.z) - .5;
+}`)
+      .replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>
+float hPx = length(fwidth(vShell));
+if (uFlake > 0.) {
+  float k = 1. - smoothstep(.00030, .0011, hPx);
+  if (k > 0.) normal = normalize(normal + (hHash(floor(vShell / .00055) + 71.) - .5) * uFlake * 2. * k * metalnessFactor);
+}`)
+      .replace('#include <clearcoat_normal_fragment_begin>', `#include <clearcoat_normal_fragment_begin>
+#ifdef USE_CLEARCOAT
+if (uPeel > 0.) {
+  float k = 1. - smoothstep(.0006, .0018, hPx);
+  if (k > 0.) clearcoatNormal = normalize(clearcoatNormal + hNoise(vShell / .0024) * .0035 * uPeel * k);
+}
+#endif${GRAZE}`);
+  };
+  mat.customProgramCacheKey = () => 'helmet-paint';
+}
+
+// ─── vinyl ─────────────────────────────────────────────────────────────
+
+// A hair of darker edge where the film meets the paint.
 const vinylCache = new WeakMap();
 function vinyl(tex) {
   const img = tex?.image;
@@ -148,11 +493,10 @@ function vinyl(tex) {
   const s = Math.min(1, 1024 / Math.max(img.width, img.height));
   const w = Math.max(2, Math.round(img.width * s)), h = Math.max(2, Math.round(img.height * s));
   const pad = 4;
-  const c = document.createElement('canvas');
-  c.width = w + pad * 2; c.height = h + pad * 2;
+  const c = makeCanvas(w + pad * 2, h + pad * 2);
   const ctx = c.getContext('2d');
-  ctx.shadowColor = 'rgba(0,0,0,0.45)';
-  ctx.shadowBlur = Math.max(1, w / 400);
+  ctx.shadowColor = 'rgba(0,0,0,0.4)';
+  ctx.shadowBlur = Math.max(1, w / 450);
   ctx.drawImage(img, pad, pad, w, h);
   ctx.shadowColor = 'transparent';
   ctx.drawImage(img, pad, pad, w, h);
@@ -163,68 +507,125 @@ function vinyl(tex) {
   return t;
 }
 
+// nothing outside the film (mip levels would smear its edge otherwise)
+function filmShader(mat) {
+  mat.onBeforeCompile = (sh) => {
+    sh.fragmentShader = sh.fragmentShader.replace('#include <map_fragment>',
+      'if (vMapUv.x < 0. || vMapUv.x > 1. || vMapUv.y < 0. || vMapUv.y > 1.) discard;\n#include <map_fragment>');
+  };
+  mat.customProgramCacheKey = () => 'helmet-film';
+}
+
+// ─── model ─────────────────────────────────────────────────────────────
+
+// Which material each part of the file is drawn with. Parts that share one become a
+// single mesh; the soft and dark parts are told apart by a colour per vertex.
+const DRAWN = {
+  liner: ['soft', '#0d0e10'], pad: ['soft', '#1a1b1e'], cuppad: ['soft', '#2a2b2e'],
+  jawpad: ['soft', '#dfe0df'], clippad: ['soft', '#55585c'], button: ['metal'], screw: ['metal'],
+};
+
+// The file's geometry (quantised, with a transform per mesh) as plain floats in
+// metres, merged into one mesh per material. Facemasks and the rear port stay on
+// their own, they are switched on and off.
+function assemble(root) {
+  root.updateMatrixWorld(true);
+  const v = new THREE.Vector3(), sets = new Map();
+  let shell = null;
+  root.traverse((o) => {
+    if (!o.isMesh) return;
+    const [name, key] = o.name.split('__');
+    const [mat, tint] = DRAWN[key] || [key];
+    const g = o.geometry, { position: src, normal: nor, uv } = g.attributes, n = src.count;
+    const P = new Float32Array(n * 3), N = new Float32Array(n * 3), U = new Float32Array(n * 2);
+    const nm = new THREE.Matrix3().getNormalMatrix(o.matrixWorld);
+    for (let i = 0; i < n; i++) {
+      v.fromBufferAttribute(src, i).applyMatrix4(o.matrixWorld).toArray(P, i * 3);
+      v.fromBufferAttribute(nor, i).applyMatrix3(nm).normalize().toArray(N, i * 3);
+      if (uv) { U[i * 2] = uv.getX(i); U[i * 2 + 1] = uv.getY(i); }
+    }
+    const f = new THREE.BufferGeometry();
+    f.setAttribute('position', new THREE.BufferAttribute(P, 3));
+    f.setAttribute('normal', new THREE.BufferAttribute(N, 3));
+    f.setAttribute('uv', new THREE.BufferAttribute(U, 2));
+    if (tint) {
+      const c = new THREE.Color(tint), C = new Float32Array(n * 3);
+      for (let i = 0; i < n; i++) c.toArray(C, i * 3);
+      f.setAttribute('color', new THREE.BufferAttribute(C, 3));
+    }
+    f.setIndex(g.index.clone());
+    if (name === 'Shell') shell = f;
+    const own = /^M\w+_/.test(name) || name === 'PortBack' ? name : mat;
+    if (!sets.has(own)) sets.set(own, { mat, list: [] });
+    sets.get(own).list.push(f);
+  });
+  const parts = [];
+  for (const [name, { mat, list }] of sets) {
+    const geometry = list.length > 1 ? mergeGeometries(list) : list[0];
+    geometry.computeBoundingSphere(); geometry.computeBoundingBox();
+    parts.push({ name, mat, geometry });
+  }
+  return { parts, shell };
+}
+
+const clearPlastic = { transparent: true, depthWrite: false };
+
 export class Helmet {
   constructor() {
     this.group = new THREE.Group();
     this.decals = [];
     this.textures = [];
+    this.paint = { uFlake: { value: 0 }, uPeel: { value: 0 } };
+    const std = (o) => new THREE.MeshStandardMaterial(o), phys = (o) => new THREE.MeshPhysicalMaterial(o);
     this.mats = {
-      shell: new THREE.MeshPhysicalMaterial({ clearcoat: 1, clearcoatRoughness: 0.04, roughness: 0.22 }),
-      liner: new THREE.MeshStandardMaterial({ color: '#141517', roughness: 0.92, side: THREE.DoubleSide }),
-      trim: new THREE.MeshPhysicalMaterial({ color: '#101113', roughness: 0.55, clearcoat: 0.2, clearcoatRoughness: 0.5 }),
-      // powder-coated steel: satin with a soft sheen
-      mask: new THREE.MeshPhysicalMaterial({ roughness: 0.38, metalness: 0.0, clearcoat: 0.55, clearcoatRoughness: 0.28 }),
-      // SpeedFlex quick-release clips: clear polycarbonate, chrome release buttons
-      clip: new THREE.MeshPhysicalMaterial({
-        color: '#e4ecf0', roughness: 0.08, metalness: 0, transmission: 0.6, thickness: 0.006, ior: 1.58,
-        clearcoat: 1, transparent: true, opacity: 0.78, depthWrite: false,
-      }),
-      button: new THREE.MeshStandardMaterial({ color: '#d9dcdf', roughness: 0.16, metalness: 1 }),
-      clipscrew: new THREE.MeshStandardMaterial({ color: '#a7abb0', roughness: 0.3, metalness: 1 }),
-      screw: new THREE.MeshStandardMaterial({ color: '#9a9ea3', roughness: 0.3, metalness: 1 }),
-      buckle: new THREE.MeshPhysicalMaterial({ color: '#141416', roughness: 0.42, clearcoat: 0.3, clearcoatRoughness: 0.4 }),
-      ratchet: new THREE.MeshPhysicalMaterial({ color: '#c9ced3', roughness: 0.25, transparent: true, opacity: 0.75, depthWrite: false }),
-      bumper: new THREE.MeshPhysicalMaterial({ color: '#ffffff', roughness: 0.32, clearcoat: 0.5, clearcoatRoughness: 0.3 }),
-      backplate: new THREE.MeshPhysicalMaterial({ color: '#141517', roughness: 0.55, clearcoat: 0.15 }),
-      cup: new THREE.MeshPhysicalMaterial({ color: '#f2f2f2', roughness: 0.3, clearcoat: 0.5, clearcoatRoughness: 0.2 }),
-      strap: new THREE.MeshStandardMaterial({ color: '#e9eaec', roughness: 0.7 }),
-      pad: new THREE.MeshStandardMaterial({ color: '#1b1c1f', roughness: 0.9, side: THREE.DoubleSide }),
-      cuppad: new THREE.MeshStandardMaterial({ color: '#d9dadc', roughness: 0.85, side: THREE.DoubleSide }),
-      browpad: new THREE.MeshStandardMaterial({ color: '#ffffff', roughness: 0.6 }),
+      shell: phys({ clearcoat: 1, clearcoatRoughness: 0.03, roughness: 0.34 }),
+      // liner, pads and the washers under the clips
+      soft: std({ vertexColors: true, roughness: 0.8, side: THREE.DoubleSide }),
+      // powder-coated steel: even colour under a soft gloss
+      mask: phys({ roughness: 0.42, metalness: 0, clearcoat: 0.8, clearcoatRoughness: 0.16 }),
+      // quick-release clips: clear polycarbonate over a grey washer, nickel snap
+      clip: phys({ color: '#a7adb3', roughness: 0.1, clearcoat: 1, clearcoatRoughness: 0.06, opacity: 0.7, ...clearPlastic }),
+      metal: std({ color: '#c8ccd0', roughness: 0.24, metalness: 1 }),
+      hardware: phys({ color: '#121315', roughness: 0.48, clearcoat: 0.35, clearcoatRoughness: 0.35 }),
+      ratchet: phys({ color: '#c3cace', roughness: 0.22, clearcoat: 0.6, clearcoatRoughness: 0.15, opacity: 0.8, ...clearPlastic }),
+      bumper: phys({ roughness: 0.42, clearcoat: 0.35, clearcoatRoughness: 0.3 }),
+      backplate: phys({ roughness: 0.42, clearcoat: 0.35, clearcoatRoughness: 0.3 }),
+      cup: phys({ color: '#f2f2f2', roughness: 0.42, clearcoat: 0.4, clearcoatRoughness: 0.3 }),
+      strap: std({ color: '#f0f0ee', roughness: 0.82 }),
     };
+    paintShader(this.mats.shell, this.paint);
+    for (const k of ['mask', 'hardware', 'bumper', 'backplate', 'cup']) calmEdges(this.mats[k]);
     modelPromise ||= Promise.all([
-      loadGLB(loader, URL),
+      loadGLB(loader, URL).then((gltf) => ({ ...assemble(gltf.scene), meta: gltf.scene.userData.helmet })),
       new THREE.TextureLoader().loadAsync(DETAIL_URL).catch(() => null),
     ]);
-    this.ready = modelPromise.then(([gltf, detail]) => {
-      const root = gltf.scene.clone(true);
-      this.parts = {};
-      root.traverse((o) => {
-        if (!o.isMesh) return;
-        const key = o.material.name.split('.')[0];
-        if (this.mats[key]) o.material = this.mats[key];
-        // clear plastic and thin hardware: no shadow acne from the shell
-        o.castShadow = !['clip', 'ratchet', 'liner', 'pad', 'browpad'].includes(key);
+    this.ready = modelPromise.then(([{ parts, shell, meta }, weave]) => {
+      this.meta = meta;
+      this.shell = shell;                                // the outer surface alone, for decals
+      this.masks = [];
+      for (const { name, mat, geometry } of parts) {
+        const o = new THREE.Mesh(geometry, this.mats[mat]);
+        o.name = name;
+        // the big outer shapes are enough for the shadows
+        o.castShadow = ['shell', 'mask', 'cup', 'strap'].includes(mat);
         o.receiveShadow = true;
-        if (key === 'clip' || key === 'ratchet') o.renderOrder = 3;
-        // facemask meshes are named after their style (M2BD_, M2EG_, M3BD_)
-        let n = o; let style = null;
-        while (n && !style) { style = /^M(2BD|2EG|3BD)_/.exec(n.name || '')?.[1]; n = n.parent; }
-        if (style) o.userData.maskStyle = style;
-        (this.parts[key] ||= []).push(o);
-      });
-      this.mats.browpad.map = browTexture();
-      this.mats.backplate.map = backplateTexture();
-      this.mats.backplate.color.set('#ffffff');
-      if (detail) {
-        detail.flipY = false;
-        detail.wrapS = THREE.RepeatWrapping;
-        this.mats.shell.bumpMap = detail;
-        this.mats.shell.bumpScale = 1.6;
+        if (o.material.transparent) o.renderOrder = 3;
+        if (mat === 'mask') this.masks.push(o);
+        if (name === 'clip') this.clips = o;
+        if (name === 'PortBack') this.portBack = o;
+        this.group.add(o);
       }
-      this.group.add(root);
+      if (weave) {
+        // woven nylon webbing; strap UVs: u across the strap, v metres along it
+        weave.flipY = false;
+        weave.wrapS = weave.wrapT = THREE.RepeatWrapping;
+        weave.repeat.set(1, 1 / 0.0165);
+        weave.anisotropy = 8;
+        this.mats.strap.normalMap = weave;
+        this.mats.strap.normalScale.set(0.9, 0.9);
+      }
       this.loaded = true;
-      if (this.pending) this.set(...this.pending);
+      if (this.pending) return this.set(...this.pending);
     });
   }
 
@@ -235,170 +636,254 @@ export class Helmet {
     this.textures = [];
   }
 
+  canvasDecalTexture(c) {
+    const t = canvasTexture(c, { flipY: true });
+    this.textures.push(t);
+    return t;
+  }
+
   async set(helmet, player) {
     this.pending = [helmet, player];
     if (!this.loaded) return;
     const token = (this.token = Symbol('helmet'));
     const logo = helmet.logo || { t: 'none' };
-    const rl = helmet.rearLogo || null;
-    const [img, shield, rimg] = await Promise.all([logo.img ? loadLogo(logo.img) : null, loadLogo('NFL_shield'), rl?.img ? loadLogo(rl.img) : null]);
+    const np = helmet.nameplate || {};
+    const [img, shield, rimg, front, back] = await Promise.all([
+      loadMark(logo), loadLogo('NFL_shield'), loadMark(helmet.rearLogo), loadMark(np), loadMark(np.rear),
+    ]);
     if (token !== this.token) return;
     this.clear();
 
     const m = this.mats.shell;
-    const { canvas } = paintHelmet(helmet);
-    const map = canvasTexture(canvas, { flipY: false });
-    map.wrapS = THREE.RepeatWrapping;
-    this.textures.push(map);
-    m.map = map;
-    const fin = helmet.finish;
-    // gloss: urethane clear coat over pigmented shell; matte: flat clear, no
-    // coat; metallic: flake under the coat; chrome: vacuum-metallised film
-    m.roughness = fin === 'matte' ? 0.62 : fin === 'metallic' ? 0.34 : fin === 'chrome' ? 0.06 : 0.3;
-    m.metalness = fin === 'metallic' ? 0.75 : fin === 'chrome' ? 1 : 0;
-    m.clearcoat = fin === 'matte' ? 0 : 1;
-    m.clearcoatRoughness = fin === 'metallic' ? 0.06 : 0.035;
-    m.sheen = fin === 'matte' ? 0.25 : 0;
-    m.sheenRoughness = 0.6;
-    const fl = fin === 'metallic' ? flake() : null;
-    m.roughnessMap = fl ? fl.rough : null;
-    m.metalnessMap = fl ? fl.metal : null;
+    const fin = FINISH[helmet.finish] ? helmet.finish : 'gloss';
+    const F = FINISH[fin];
+    Object.assign(m, { roughness: F.roughness, metalness: F.metalness, clearcoat: F.clearcoat, clearcoatRoughness: F.clearcoatRoughness });
+    this.paint.uFlake.value = F.flake;
+    this.paint.uPeel.value = F.peel;
+    const { map, mr } = paintShell(helmet, this.meta, F.metalness > 0);
+    const tex = (c, srgb) => { if (!c) return null; const t = canvasTexture(c, { srgb }); this.textures.push(t); return t; };
+    m.map = tex(map, true);
+    m.metalnessMap = m.roughnessMap = tex(mr, false);
+    m.color.set(map ? '#ffffff' : helmet.shell);
     m.needsUpdate = true;
 
     const hasMask = Boolean(helmet.mask);
     const style = MASK_STYLES.includes(helmet.maskStyle) ? helmet.maskStyle : '2BD';
-    for (const k of ['clip', 'button', 'clipscrew']) for (const o of this.parts[k] || []) o.visible = hasMask;
-    for (const o of this.parts.mask || []) o.visible = hasMask && o.userData.maskStyle === style;
-    if (hasMask) this.mats.mask.color.set(helmet.mask);
+    this.clips.visible = hasMask;
+    for (const o of this.masks) o.visible = hasMask && o.name.startsWith(`M${style}_`);
+    const steel = this.mats.mask;
+    if (hasMask) steel.color.set(helmet.mask);
+    const metal = helmet.maskFinish === 'metallic';
+    steel.metalness = metal ? 0.72 : 0;
+    steel.roughness = metal ? 0.34 : 0.42;
+    steel.clearcoatRoughness = metal ? 0.06 : 0.16;
+
     this.mats.cup.color.set(helmet.cup || '#f2f2f2');
-    this.mats.strap.color.set(helmet.chinstrap || '#e9eaec');
-    const np = helmet.nameplate || {};
-    this.mats.bumper.map?.dispose();
-    this.mats.bumper.map = nameplateTexture(np.bg, np.fg, np.text);
-    this.mats.bumper.needsUpdate = true;
-    if (np.rear || this.mats.backplate.userData.team) {
-      this.mats.backplate.map?.dispose();
-      this.mats.backplate.map = backplateTexture(np.rear);
-      this.mats.backplate.userData.team = Boolean(np.rear);
-      this.mats.backplate.needsUpdate = true;
+    this.mats.strap.color.set(helmet.chinstrap || '#f0f0ee');
+    for (const [mat, t] of [[this.mats.bumper, frontTexture(np, front)], [this.mats.backplate, rearTexture(np.rear, back)]]) {
+      if (mat.map) mat.map.dispose(); else mat.needsUpdate = true;
+      mat.map = t;
     }
 
-    this.group.updateMatrixWorld(true);
-    const shell = this.parts.shell || [];
-    // decals take the shell's clear coat (but not its flake)
-    const finish = {
-      roughness: fin === 'matte' ? 0.5 : 0.3, metalness: fin === 'chrome' ? 0.2 : 0,
-      clearcoat: m.clearcoat, clearcoatRoughness: 0.04,
+    // decals lie under the shell's clear coat, over its colour
+    const film = {
+      roughness: fin === 'matte' ? 0.52 : fin === 'satin' ? 0.45 : 0.34, metalness: 0,
+      clearcoat: F.clearcoat, clearcoatRoughness: F.clearcoatRoughness,
     };
-    const sides = logo.side === 'right' ? [-1] : [1, -1];   // the player's right is -x
-    this.shieldDecal(shield, finish);
-    if (rl) this.rearDecal(rl, rimg, finish);
-    for (const sx of sides) {
+    // back of the shell, low: NFL shield on the player's right, flag on the left
+    if (shield?.image) this.decal(this.hit(-0.3, -0.31, -1), (0.024 * shield.image.width) / shield.image.height, 0.024, shield, film);
+    this.decal(this.hit(0.3, -0.31, -1), 0.03, 0.0158, this.canvasDecalTexture(usFlag()), film);
+    this.rear(helmet, rimg, player, film);
+
+    for (const sx of logo.side === 'right' ? [-1] : [1, -1]) {   // the player's right is -x
       // +x side: seen from outside, the front of the helmet is on the viewer's left
       const facing = sx > 0 ? 'left' : 'right';
-      if (img) {
-        const flip = logo.faces && logo.faces !== facing;
-        const a = img.image.width / img.image.height;
-        const w = logo.size || 0.125;
-        this.decal(shell, this.hitSide(sx, logo.at), w, w / a, img, finish, flip);
+      if (img?.image) {
+        // Marks without a measured spot sit where the data puts them, moved clear of the brow
+        // vent and the strap guide (the data was laid out on an earlier shell).
+        const spot = logo.free ? null : SPOTS[String(logo.img).split('@')[0]];
+        const [up, back] = logo.at || [0.5, 0.08];
+        const [w, u, b, turn, faces = logo.faces] = spot || [logo.size || 0.125, up + 0.05, back + 0.08, logo.turn ?? 9];
+        const at = this.hitSide(sx, [u, b]), t = turn * -sx;
+        this.decal(at, w, (w * img.image.height) / img.image.width, img, film, Boolean(faces && faces !== facing), t);
+        if (logo.spear) this.decal(at, w * 1.5, w * 0.75, this.canvasDecalTexture(spearCanvas(logo.spear, facing)), film, false, t);
       } else if (logo.t && logo.t !== 'none') {
         const c = paintLogo(logo, facing);
         if (c) {
-          const t = canvasTexture(c, { flipY: true }); this.textures.push(t);
           const size = logo.size ?? ({ wing: 0.23, ramhorn: 0.25, horn: 0.15, bolt: 0.17, horseshoe: 0.12, steelmark: 0.085 }[logo.t] || 0.11);
           const at = logo.at ?? (logo.t === 'wing' ? [0.35, 0.25] : logo.t === 'ramhorn' ? [0.25, 0.2] : undefined);
-          this.decal(shell, this.hitSide(sx, at), size, size, t, finish, false);
+          this.decal(this.hitSide(sx, at), size, size, this.canvasDecalTexture(c), film);
         }
       }
-      if (helmet.numbers) {
-        const N = numeralCanvas(String(player.number ?? ''), [helmet.numbers], numeralStyle(player.font) ? player.font : 'block', { px: 160 });
-        if (N) {
-          const t = canvasTexture(N.canvas, { flipY: true }); this.textures.push(t);
-          const h = 0.045 / N.inkHeight;
-          this.decal(shell, this.hitSide(sx, helmet.numAt || [-0.25, -0.75]), h * N.aspect, h, t, finish, false);
-        }
+      if (helmet.numbers && helmet.numAt) this.number(this.hitSide(sx, helmet.numAt), player, { c: helmet.numbers, h: 0.045 }, film);
+    }
+    if (helmet.numbers && !helmet.numAt) this.splitNumbers(helmet, player, film);
+  }
+
+  // Marks on the centre of the back, clear of the ledge that crosses it at eye level.
+  rear(helmet, img, player, film) {
+    const { rearLogo: rl, rearNumber: rn } = helmet;
+    let covered = false;
+    const aim = (up, h) => {
+      let y = (up ?? 0) * 0.16;                         // height of the centre, metres
+      const top = 0.012 + h / 2, low = -0.004 - h / 2;  // just above / below the ledge
+      if (y < top && y > low) y = (up ?? 0) < -0.1 ? low : top;
+      covered ||= Math.abs(y - 0.044) < h / 2 + 0.006;
+      return this.hit(0, y / 0.16, -1);
+    };
+    if (rl) {
+      const w = rl.size || 0.06;
+      if (img?.image) {
+        const h = (w * img.image.height) / img.image.width;
+        this.decal(aim(rl.up, h), w, h, img, film);
+      } else if (rl.t) {
+        const c = paintLogo(rl, 'left');
+        if (c) this.decal(aim(rl.up, w), w, w, this.canvasDecalTexture(c), film);
       }
     }
+    if (rn) this.number(aim(rn.up ?? (rl ? -0.3 : 0.3), rn.h || 0.04), player, { h: 0.04, ...rn }, film);
+    this.portBack.visible = !covered;
   }
 
-  // NFL shield decal, low on the back of the shell above the rear bumper
-  shieldDecal(shield, finish) {
-    if (!shield?.image) return;
-    const dir = new THREE.Vector3(0, -0.36, -1).normalize();
-    const center = new THREE.Vector3().setFromMatrixPosition(this.group.matrixWorld);
-    const rc = new THREE.Raycaster(center.clone().add(dir.clone().multiplyScalar(0.6)), dir.clone().negate(), 0, 1);
-    const hit = rc.intersectObjects(this.parts.shell || [], false)[0];
-    const a = shield.image.width / shield.image.height;
-    this.decal(this.parts.shell || [], hit, 0.026 * a, 0.026, shield, finish, false);
-  }
-
-  // Mark on the back of the shell, centred above the rear bumper and the NFL shield.
-  // up: tilt of the aim (default 0, about mid-height on the back); size: width in metres (default 0.06).
-  rearDecal(rl, img, finish) {
-    const dir = new THREE.Vector3(0, rl.up ?? 0, -1).normalize();
-    const center = new THREE.Vector3().setFromMatrixPosition(this.group.matrixWorld);
-    const rc = new THREE.Raycaster(center.clone().add(dir.clone().multiplyScalar(0.6)), dir.clone().negate(), 0, 1);
-    const hit = rc.intersectObjects(this.parts.shell || [], false)[0];
-    const w = rl.size || 0.06;
-    if (img?.image) {
-      this.decal(this.parts.shell || [], hit, w, w * img.image.height / img.image.width, img, finish, false);
-    } else if (rl.t) {
-      const c = paintLogo(rl, 'left');
-      if (!c) return;
-      const t = canvasTexture(c, { flipY: true }); this.textures.push(t);
-      this.decal(this.parts.shell || [], hit, w, w, t, finish, false);
+  // Steelers and Giants: the number on the front and the back, one digit on each side of
+  // the stripe; a single digit sits on the centre line.
+  splitNumbers(helmet, player, film) {
+    const digits = String(player?.number ?? '').split(''), h = 0.03, half = helmet.stripe ? stripeTotal(helmet.stripe) / 200 : 0;
+    const spec = { c: helmet.numbers, h };
+    if (digits.length === 1) {
+      this.number(this.hit(0, 0.103, 0.092), player, spec, film);
+      this.number(this.hit(0, 0.045, -0.16), player, spec, film);
+      return;
     }
+    digits.forEach((n, i) => {
+      const s = i ? 1 : -1;                              // the first digit is on the viewer's left
+      this.number(this.hit(s * 0.05, 0.063, 0.115), { ...player, number: n }, spec, film);
+      this.number(this.hit(-s * (half + 0.017), 0.045, -0.15), { ...player, number: n }, spec, film);
+    });
+    this.portBack.visible = true;
   }
 
-  // point on the shell side: at = [up, back] offsets of the aim direction. The
-  // default centres a mark about 6 cm above eye level, just behind the ear line,
-  // where NFL decals sit on a SpeedFlex (clear of the strap rocker below).
-  hitSide(sx, at = [0.5, 0.08]) {
-    const [up, back] = at;
-    const dir = new THREE.Vector3(sx, up, -back).normalize();
-    const center = new THREE.Vector3().setFromMatrixPosition(this.group.matrixWorld);
-    const origin = center.clone().add(dir.clone().multiplyScalar(0.6));
-    const rc = new THREE.Raycaster(origin, dir.clone().negate(), 0, 1);
-    return rc.intersectObjects(this.parts.shell || [], false)[0] || null;
+  number(at, player, { c, outline, font, h }, film) {
+    const key = font || player?.font;
+    const N = numeralCanvas(String(player?.number ?? ''), [c, outline].flat().filter(Boolean), numeralStyle(key) ? key : 'block', { px: 220 });
+    if (!N) return;
+    const H = h / N.inkHeight;
+    this.decal(at, H * N.aspect, H, this.canvasDecalTexture(N.canvas), film);
   }
 
-  decal(meshes, hit, w, h, texture, finish, flip) {
-    if (!hit || !texture) return;
-    // vinyl edge; the padded canvas is a little larger than the mark
+  // Point on the shell side: at = [up, back] offsets of the aim direction. The
+  // default centres a mark about 6 cm above eye level, just behind the ear line.
+  hitSide(sx, at = [0.5, 0.08]) { return this.hit(sx, at[0], -at[1]); }
+
+  // Where a ray from the head centre leaves the shell, helmet space.
+  hit(x, y, z) {
+    const ray = new THREE.Ray(new THREE.Vector3(), new THREE.Vector3(x, y, z).normalize());
+    const a = new THREE.Vector3(), b = new THREE.Vector3(), c = new THREE.Vector3(), p = new THREE.Vector3();
+    let best = null;
+    const { position: P } = this.shell.attributes, I = this.shell.index;
+    for (let i = 0; i < I.count; i += 3) {
+      a.fromBufferAttribute(P, I.getX(i));
+      if (a.dot(ray.direction) < 0.06) continue;
+      b.fromBufferAttribute(P, I.getX(i + 1)); c.fromBufferAttribute(P, I.getX(i + 2));
+      if (ray.intersectTriangle(a, b, c, false, p)) { best = p.clone(); break; }
+    }
+    if (!best) {                                       // aimed into a vent: nearest shell point
+      let d = Infinity;
+      for (let i = 0; i < P.count; i++) {
+        a.fromBufferAttribute(P, i);
+        const e = ray.distanceSqToPoint(a);
+        if (e < d) { d = e; best = a.clone(); }
+      }
+    }
+    return best;
+  }
+
+  // Wrap a w x h metre film around `at`. Every shell vertex gets the film
+  // coordinate of its distance from the centre along the surface, so marks keep
+  // their size and shape over the curve instead of being projected flat.
+  decal(at, w, h, texture, film, flip = false, turn = 0) {
+    if (!at || !texture) return;
     const tex = vinyl(texture);
-    if (tex !== texture) {
+    if (tex !== texture) {                               // the padded canvas is a little larger
       const [px, py] = tex.userData.padFrac;
       w /= 1 - 2 * px; h /= 1 - 2 * py;
     }
-    const n = hit.face.normal.clone().transformDirection(hit.object.matrixWorld);
-    const helper = new THREE.Object3D();
-    helper.position.copy(hit.point);
-    helper.lookAt(hit.point.clone().add(n));
-    const mat = new THREE.MeshPhysicalMaterial({
-      map: tex, transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -4, ...finish,
-    });
-    const inv = new THREE.Matrix4().copy(this.group.matrixWorld).invert();
-    for (const mesh of meshes) {
-      const geo = new DecalGeometry(mesh, hit.point, helper.rotation, new THREE.Vector3(w, h, 0.08));
-      if (!geo.attributes.position.count) { geo.dispose(); continue; }
-      // keep only triangles facing the projector (avoids smearing at the rim
-      // and onto the vent walls)
-      const pos = geo.attributes.position, nor = geo.attributes.normal, uv = geo.attributes.uv;
-      const idx = [];
-      const tmp = new THREE.Vector3();
-      for (let t = 0; t < pos.count; t += 3) {
-        tmp.set(0, 0, 0);
-        for (let k = 0; k < 3; k++) tmp.add(new THREE.Vector3().fromBufferAttribute(nor, t + k));
-        if (tmp.normalize().dot(n) > 0.3) idx.push(t, t + 1, t + 2);
-      }
-      if (flip) for (let k = 0; k < uv.count; k++) uv.setX(k, 1 - uv.getX(k));
-      geo.setIndex(idx);
-      geo.applyMatrix4(inv);
-      const d = new THREE.Mesh(geo, mat);
-      d.renderOrder = 2;
-      d.receiveShadow = true;
-      this.group.add(d);
-      this.decals.push(d);
+    const reach = Math.hypot(w, h) / 2;
+    const v = new THREE.Vector3(), nv = new THREE.Vector3(), n = new THREE.Vector3();
+    // the film sits on the average plane under it, not on the slope of one dent
+    const { position: P, normal: N } = this.shell.attributes;
+    for (let i = 0; i < P.count; i++) {
+      const d = v.fromBufferAttribute(P, i).distanceTo(at);
+      if (d < reach * 0.6) n.addScaledVector(nv.fromBufferAttribute(N, i), 1 - d / (reach * 0.6));
     }
+    if (!n.lengthSq()) n.copy(at);
+    n.normalize();
+    const X = new THREE.Vector3(0, 1, 0).cross(n).normalize(), Y = new THREE.Vector3().crossVectors(n, X);
+    if (turn) { X.applyAxisAngle(n, turn * RAD); Y.applyAxisAngle(n, turn * RAD); }
+    const mat = new THREE.MeshPhysicalMaterial({
+      map: tex, transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -3, polygonOffsetUnits: -3, ...film,
+    });
+    filmShader(mat);
+    const I = this.shell.index;
+    const slot = new Int32Array(P.count).fill(-1);
+    const U = new Float32Array(P.count * 2), ok = new Uint8Array(P.count);
+    for (let i = 0; i < P.count; i++) {
+      v.fromBufferAttribute(P, i).sub(at);
+      const c = v.length();
+      if (c > reach * 1.1 + 0.012 || nv.fromBufferAttribute(N, i).dot(n) < -0.15) continue;
+      const x = v.dot(X), y = v.dot(Y), r = Math.hypot(x, y);
+      // chord → arc on the sphere through both points
+      const q = Math.acos(Math.min(1, r / Math.max(c, 1e-9)));
+      const k = r < 1e-7 ? 1 : (c * (q < 1e-4 ? 1 : q / Math.sin(q))) / r;
+      U[i * 2] = 0.5 + ((flip ? -1 : 1) * (x * k)) / w; U[i * 2 + 1] = 0.5 + (y * k) / h;
+      ok[i] = 1;
+    }
+    const pos = [], nor = [], uv = [], idx = [];
+    const use = (i) => {
+      if (slot[i] < 0) {
+        slot[i] = pos.length / 3;
+        pos.push(P.getX(i) + N.getX(i) * 1e-4, P.getY(i) + N.getY(i) * 1e-4, P.getZ(i) + N.getZ(i) * 1e-4);
+        nor.push(N.getX(i), N.getY(i), N.getZ(i)); uv.push(U[i * 2], U[i * 2 + 1]);
+      }
+      return slot[i];
+    };
+    for (let t = 0; t < I.count; t += 3) {
+      const a = I.getX(t), b = I.getX(t + 1), c = I.getX(t + 2);
+      if (!(ok[a] && ok[b] && ok[c])) continue;
+      const u0 = Math.min(U[a * 2], U[b * 2], U[c * 2]), u1 = Math.max(U[a * 2], U[b * 2], U[c * 2]);
+      const v0 = Math.min(U[a * 2 + 1], U[b * 2 + 1], U[c * 2 + 1]), v1 = Math.max(U[a * 2 + 1], U[b * 2 + 1], U[c * 2 + 1]);
+      if (u1 < 0 || u0 > 1 || v1 < 0 || v0 > 1) continue;
+      idx.push(use(a), use(b), use(c));
+    }
+    if (!idx.length) return;
+    const geo = new THREE.BufferGeometry();
+    geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+    geo.setAttribute('normal', new THREE.Float32BufferAttribute(nor, 3));
+    geo.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2));
+    geo.setIndex(idx);
+    const d = new THREE.Mesh(geo, mat);
+    d.renderOrder = 2;
+    d.receiveShadow = true;
+    this.group.add(d);
+    this.decals.push(d);
   }
+}
+
+// A spear laid through a mark (Commanders black helmet), point toward the front.
+function spearCanvas(color, facing) {
+  const c = makeCanvas(1024, 512);
+  const g = c.getContext('2d');
+  g.translate(512, 256);
+  if (facing === 'right') g.scale(-1, 1);
+  g.rotate(-0.32);
+  g.fillStyle = color;
+  g.fillRect(-330, -9, 760, 18);                         // shaft
+  g.beginPath();                                         // head
+  g.moveTo(-500, 0); g.quadraticCurveTo(-420, -44, -345, -34); g.lineTo(-322, 0); g.lineTo(-345, 34); g.quadraticCurveTo(-420, 44, -500, 0);
+  g.fill();
+  for (const x of [-312, -286]) g.fillRect(x, -17, 13, 34);
+  g.beginPath();                                         // feathers at the tail
+  for (const s of [1, -1]) { g.moveTo(360, 0); g.lineTo(410, s * 34); g.lineTo(478, s * 34); g.lineTo(430, 0); }
+  g.fill();
+  return c;
 }
