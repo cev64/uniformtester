@@ -269,18 +269,18 @@ export function paintSleeveTex(jersey, meta, surf = null, logos = {}) {
   }
 
   if (sl.wedge) {
-    // a band that swells behind the arm into a horn-shaped wedge, rising to a point at the back of the
-    // armhole seam (Vikings): [colour, cm above the hem, band height, cm it rises above the band]
-    const [col, wf, wh, rise = 5] = sl.wedge;
+    // a band that ends in a small horn at the back of the armhole seam (Vikings): [colour, cm above the hem,
+    // band height, cm from the armpit up to the tip, cm from the seam where the curve starts, cm it falls to there]
+    const [col, wf, wh, rise = 9.7, reach = 6.5, drop = 6.3] = sl.wedge;
     ctx.fillStyle = col; ctx.fillRect(0, rowCm(wf + wh), W, wh * pxPerCmY);
     if (surf) {
-      const pos = surf.positions('sleeve', W, H), f = surf.frame(), yb = surf.sleevePoint((wf + wh) / 100)?.y ?? f.yh + (wf + wh) / 100;
-      const xs = f.arm[0] - 0.005, rgb = [1, 3, 5].map((k) => parseInt(col.slice(k, k + 2), 16)), low = rowCm(wf + wh / 2);
+      const pos = surf.positions('sleeve', W, H), f = surf.frame(), rgb = [1, 3, 5].map((k) => parseInt(col.slice(k, k + 2), 16));
+      const field = surf.sleeveField(W, H), low = rowCm(wf + wh / 2), tip = Math.min(...surf.armhole().pts.map((p) => p[1])) + rise / 100;
       paintTexels(ctx, W, H, (i) => {
-        if (i / W > low || !(pos[i * 3 + 2] < f.zo)) return null;
-        const t = Math.min(1, Math.max(0, (f.xo - pos[i * 3]) / (f.xo - xs)));
-        const d = yb + (rise / 100) * Math.pow(t, 1.7) - pos[i * 3 + 1];      // metres below the curve
-        return d > -0.0005 ? [...rgb, Math.min(1, d / 0.001 + 0.5)] : null;
+        const cm = field[i * 2];
+        if (i / W > low || !(cm < reach) || !(pos[i * 3 + 2] < f.zo)) return null;
+        const d = (tip - pos[i * 3 + 1]) * 100 - drop * (1 - Math.pow(1 - cm / reach, 2.6));   // cm below the curve
+        return d > -0.05 ? [...rgb, Math.min(1, d / 0.1 + 0.5)] : null;
       });
     }
   }

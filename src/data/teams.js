@@ -1418,11 +1418,11 @@ export const TEAMS = [
       jerseys: [
         // the upper sleeve band swells behind the arm into a horn-shaped wedge
         { id: 'purple', name: 'Purple', tag: 'Home', base: P, numGap: 0.086, wordPos: 0.56, numMaxW: 0.32, numBackMaxW: 0.35, num: [W], numStyle: 'twill', tv: 'shoulder', word: { img: 'MIN_word@#FFC62F', h: 0.038 }, plateArch: 0.1, plateOutline: [], plateBar: true, swoosh: W,
-          sleeve: { stripes: [[GOLD, 2.4]], from: 2.6, wedge: [W, 5.35, 2.5, 5] } },
+          sleeve: { stripes: [[GOLD, 2.4]], from: 2.6, wedge: [W, 5.35, 2.5] } },
         { id: 'white', name: 'White', tag: 'Road', base: W, numGap: 0.086, wordPos: 0.56, numMaxW: 0.32, numBackMaxW: 0.35, num: [P], numStyle: 'twill', tv: 'shoulder', word: { img: 'MIN_word@#4F2683', h: 0.038 }, plateArch: 0.1, plateBar: true, swoosh: P,
-          sleeve: { stripes: [[GOLD, 2.4]], from: 2.6, wedge: [P, 5.35, 2.5, 5] } },
+          sleeve: { stripes: [[GOLD, 2.4]], from: 2.6, wedge: [P, 5.35, 2.5] } },
         { id: 'winter', name: 'Winter Warrior', tag: 'Alternate', base: W, numGap: 0.086, wordPos: 0.56, numMaxW: 0.32, numBackMaxW: 0.35, num: [P, '#C0C4C8'], numO: [0.02, 0], numShadow: { color: '#B9BEC3', dx: 0.04, dy: 0.04 }, numStyle: 'pressed', word: { s: 'VIKINGS', c: '#A9AEB2', font: 'squareSans', tracking: 0.15 }, plateOutline: [], swoosh: P,
-          neckTag: { s: 'SKOL VIKINGS', c: GR, at: 'inside' }, sleeve: { stripes: [[GR, 1.7], [P, 0.7]], from: 2.6, wedge: [GR, 5, 2.2, 5] } },
+          neckTag: { s: 'SKOL VIKINGS', c: GR, at: 'inside' }, sleeve: { stripes: [[GR, 1.7], [P, 0.7]], from: 2.6, wedge: [GR, 5, 2.2] } },
         { id: 'classic', name: 'Purple People Eater', tag: 'Throwback', base: TP, num: [W, GOLD], numO: [0.035, 0], numStyle: 'twill', font: 'vikingsClassic', tv: 'shoulder', plateColor: W, plateOutline: [], swoosh: W,
           // thin / wide / thin white bands, each edged in gold
           sleeve: { stripes: [[GOLD, 0.4], [W, 0.9], [GOLD, 0.4], [null, 0.8], [GOLD, 0.4], [W, 2.9], [GOLD, 0.4], [null, 0.8], [GOLD, 0.4], [W, 0.9], [GOLD, 0.4]], from: 1.6 } },
