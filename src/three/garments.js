@@ -11,7 +11,7 @@ import { makeCanvas, rng, stripeTotal, strokeStripes, drawLettering, wedge, spot
 import { paintTorsoConstruction } from './fabric.js';
 import { NUMBER_FONTS, fontCss } from './fonts.js';
 import { signedDistance, grow, cpuCanvas, alphaOf, maskCanvas } from './sdf.js';
-import { seamBands, shoulderClaws, wingBand, collarPanel, neckFlecks, braid, fxStrip, hasFx, weave, legPiece, heather, frost } from './graphics.js';
+import { seamBands, shoulderClaws, wingBand, collarPanel, neckFlecks, braid, fxStrip, hasFx, weave, legPiece, heather, frost, speckle } from './graphics.js';
 
 const circAt = (region, v) => {
   const c = region.circumference;
@@ -122,6 +122,7 @@ export function paintTorso(jersey, meta, surf = null) {
     }
   }
   if (jersey.pattern?.t === 'spots') spots(ctx, W, H, jersey.pattern.c, 11);
+  if (jersey.pattern?.t === 'speckle') speckle(ctx, W, H, jersey.pattern, cmX, cmY, 11);
   if (jersey.feathers && meta.collar?.front_uv) {
     // feathers fanning out from both sides of the V-neck (Ravens "wings" collar)
     const pts = meta.collar.front_uv.map(([u, v]) => [u * W, (1 - v) * H]);
@@ -164,7 +165,7 @@ export function paintTorso(jersey, meta, surf = null) {
   }
   if (jersey.flecks && surf) neckFlecks(ctx, W, H, surf.neckField('jersey', W, H), jersey.flecks);
   if (jersey.sleeve?.pattern?.t === 'tiger' && surf) shoulderClaws(ctx, W, H, surf.sleeveField(W, H, 'jersey'), jersey.sleeve.pattern);
-  if (p.wing && surf) wingBand(ctx, W, H, surf.positions('jersey', W, H), surf.frame(), p.wing);
+  if (p.wing && surf) wingBand(ctx, W, H, surf.positions('jersey', W, H), surf.frame(), p.wing, (q) => surf.matchLeft(q));
   if (jersey.collarPanel && surf) {
     collarPanel(ctx, W, H, surf.positions('jersey', W, H), surf.neckField('jersey', W, H),
       { c: [].concat(jersey.collar || []).at(-1)?.[0] || jersey.base, ...jersey.collarPanel });
@@ -192,6 +193,7 @@ export function paintSleeveTex(jersey, meta, surf = null) {
   const cmX = (circAt(R, 0.4) * 100) / W, cmY = 1 / pxPerCmY;
   if (jersey.heather) heather(ctx, W, H, jersey.heather, cmX, cmY, 8);
   if (jersey.pattern?.t === 'spots') spots(ctx, W, H, jersey.pattern.c, 5);
+  if (jersey.pattern?.t === 'speckle') speckle(ctx, W, H, jersey.pattern, cmX, cmY, 5);
   if (jersey.frost) frost(ctx, W, H, jersey.frost, cmX, cmY, (x, y) => 1.1 - (y / H) * 0.75, 4);
   if (jersey.fade) {
     const g = ctx.createLinearGradient(0, 0, 0, H);
@@ -480,6 +482,7 @@ export function paintPantsTex(pants, meta) {
 
   const pat = pants.pattern?.t;
   if (pat === 'spots') spots(ctx, W, H, pants.pattern.c, 17);
+  if (pat === 'speckle') speckle(ctx, W, H, pants.pattern, cmX, 1 / pxPerCmY, 17);
   if (pat === 'tiger') {
     // Bengals: a straight-sided panel down the outside of the leg filled with interlocking claws, one set
     // growing from the back edge and one from the front, each falling toward the front to a point. o: outline

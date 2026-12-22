@@ -102,7 +102,8 @@ export function shoulderClaws(ctx, W, H, field, { c, claws = CLAWS, lean = 3.4 }
 // sleeve above the hem to a point behind it, and a half dome of the accent colour above it on the outer shoulder,
 // parallel to the band. Laid out in the player's space (pos: Surface.positions, f: Surface.frame), so torso and
 // sleeve, front and back always meet.
-export function wingBand(ctx, W, H, pos, f, [band, accent]) {
+// match: Surface.matchLeft, which lines the right half of the torso up with the shared sleeve.
+export function wingBand(ctx, W, H, pos, f, [band, accent], match = null) {
   const B = hex(band), A = accent ? hex(accent) : null, cm = 0.01, soft = 0.05 * cm;
   const yT = f.yV + 0.052, w0 = 0.055, w1 = 0.05, y0 = yT - w0 / 2, y1 = f.yh + 0.052;   // centre heights on the chest and at the outer sleeve
   const xa = f.arm[0] - 0.05, span = f.xo - xa, ease = (t) => t * t * (3 - 2 * t);
@@ -113,8 +114,9 @@ export function wingBand(ctx, W, H, pos, f, [band, accent]) {
     return { y: y1 + 0.03 * q * q, w: w1 * (1 - Math.pow(q, 1.6)), k: 1 };
   };
   paintTexels(ctx, W, H, (i) => {
-    const x = Math.abs(pos[i * 3]), y = pos[i * 3 + 1], z = pos[i * 3 + 2];
+    let x = Math.abs(pos[i * 3]), y = pos[i * 3 + 1], z = pos[i * 3 + 2];
     if (Number.isNaN(x)) return null;
+    if (pos[i * 3] < 0 && match) [x, y, z] = match([x, y, z]);
     const fr = z >= f.zo || x < f.arm[0] - 0.02 && z > 0;
     if (!fr && x < f.xo - 0.12) return null;
     const { y: yc, w, k } = line(x, fr), hw = (w / 2) * k;
@@ -367,6 +369,26 @@ export function heather(ctx, W, H, { c, amt = 0.5 }, cmX, cmY, seed = 5) {
   for (let i = 0; i < n; i++) {
     ctx.globalAlpha = (0.12 + r() * 0.3) * amt * 1.6;
     ctx.fillRect(r() * W, r() * H, len * (0.4 + r()), th);
+  }
+  ctx.restore();
+}
+
+// Speckle: fine wind-blown splatter, mostly pinhead specks with the odd ragged blot (Cardinals Rivalries).
+//   per: specks per 10 cm2 (3.2)
+export function speckle(ctx, W, H, { c, per = 3.2 }, cmX, cmY, seed = 7) {
+  const r = rng(seed), n = Math.min(60000, Math.round((W * cmX * H * cmY * per) / 10));
+  ctx.save();
+  ctx.fillStyle = c;
+  for (let i = 0; i < n; i++) {
+    const x = r() * W, y = r() * H, big = r(), s = big > 0.985 ? 0.24 + r() * 0.14 : big > 0.85 ? 0.12 + r() * 0.08 : 0.04 + r() * 0.06;   // radius, cm
+    ctx.globalAlpha = big > 0.985 ? 0.4 + r() * 0.25 : 0.45 + r() * 0.45;
+    ctx.beginPath();
+    for (let k = 0, m = big > 0.85 ? 4 : 2; k < m; k++) {
+      const a = r() * 6.283, d = k ? s * 0.8 : 0, q = s * (0.55 + r() * 0.5), ex = x + (Math.cos(a) * d) / cmX, ey = y + (Math.sin(a) * d) / cmY;
+      ctx.moveTo(ex + q / cmX, ey);
+      ctx.ellipse(ex, ey, q / cmX, (q * (0.6 + r() * 0.5)) / cmY, 0, 0, 6.2832);
+    }
+    ctx.fill();
   }
   ctx.restore();
 }

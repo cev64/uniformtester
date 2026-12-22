@@ -173,6 +173,26 @@ export class Surface {
     });
   }
 
+  // The pose isn't quite symmetrical, but both sleeves share one texture. Moves a mirrored point p [x > 0, y, z] of the
+  // right half of the torso so that its armhole seam lands on the left one; nothing moves at the centre line.
+  matchLeft(p) {
+    const N = 72, T = this.get('matchLeft', () => {
+      const ring = (side) => {
+        const { pts, c } = this.armhole(side), bins = Array.from({ length: N }, () => [0, 0, 0, 0]);
+        for (const q of pts) {
+          const b = bins[Math.floor((Math.atan2(q[2] - c[2], q[1] - c[1]) / (2 * Math.PI) + 1.5) * N) % N];
+          for (let k = 0; k < 3; k++) b[k] += q[k]; b[3]++;
+        }
+        const at = (i) => { for (let d = 0; d < N; d++) for (const s of [d, -d]) { const b = bins[(i + s + N) % N]; if (b[3]) return b.slice(0, 3).map((v) => v / b[3]); } return c; };
+        return { c, pts: bins.map((_, i) => at(i)) };
+      };
+      return { L: ring(1), R: ring(-1) };
+    });
+    const u = (Math.atan2(p[2] - T.R.c[2], p[1] - T.R.c[1]) / (2 * Math.PI) + 1.5) * N - 0.5, i = Math.floor(u), f = u - i, a = i % N, b = (i + 1) % N;
+    const mix = (S, k) => S.pts[a][k] * (1 - f) + S.pts[b][k] * f, s = Math.min(1, Math.max(0, p[0] / mix(T.R, 0))), w = s * s * (3 - 2 * s);
+    return p.map((v, k) => v + (mix(T.L, k) - mix(T.R, k)) * w);
+  }
+
   // For each sleeve texel: [cm from the armhole seam, angle of the nearest seam point round the
   // armhole in degrees: 0 the top of the shoulder, 90 the front, -90 the back, 180 the armpit].
   // region 'jersey' gives the same on the torso, distances negative and blank beyond 15 cm (both sides alike).
@@ -214,10 +234,13 @@ export class Surface {
     if (W * H > 140000) return this.get(`nf${region}${W}x${H}`, () => { const w = W >> 2, h = H >> 2; return enlarge(this.neckField(region, w, h), w, h, 3, W, H); });
     return this.get(`nf${region}${W}x${H}`, () => {
       const pos = this.positions(region, W, H);
-      const v = new Vector3(), pts = [];
+      const v = new Vector3(), pts = [], all = [];
       for (const m of this.meshes.collar || []) {
         const P = m.geometry.attributes.position, n = Math.max(1, Math.floor(P.count / 260));
-        for (let i = 0; i < P.count; i += n) pts.push(v.fromBufferAttribute(P, i).applyMatrix4(m.matrix).toArray());
+        for (let i = 0; i < P.count; i++) {
+          const p = v.fromBufferAttribute(P, i).applyMatrix4(m.matrix).toArray();
+          all.push(p); if (i % n === 0) pts.push(p);
+        }
       }
       const out = new Float32Array(W * H * 3).fill(NaN);
       if (!pts.length) return out;
@@ -227,6 +250,8 @@ export class Surface {
         if (Number.isNaN(x)) continue;
         let d0 = Infinity;
         for (const p of pts) { const d = (p[0] - x) ** 2 + (p[1] - y) ** 2 + (p[2] - z) ** 2; if (d < d0) d0 = d; }
+        // close to the collar the coarse points would leave a scalloped edge: measure to all of them
+        if (d0 < 0.0036) for (const p of all) { const d = (p[0] - x) ** 2 + (p[1] - y) ** 2 + (p[2] - z) ** 2; if (d < d0) d0 = d; }
         out[i * 3] = Math.sqrt(d0) * 100; out[i * 3 + 1] = (Math.atan2(x, z - cz) * 180) / Math.PI; out[i * 3 + 2] = Math.hypot(x, z - cz) * 100;
       }
       return out;

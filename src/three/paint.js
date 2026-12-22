@@ -333,21 +333,31 @@ export function paintLogo(logo, facing, size = 512) {
       break;
     }
     case 'azflag': {
-      // Arizona state flag: 13 red and gold rays over blue, copper star
-      const w = S * 0.9, h = w * 2 / 3, x0 = cx - w / 2, y0 = cy - h / 2;
+      // Arizona state flag: 13 red and gold rays over blue, copper star. Recoloured versions take sky, ray, ground
+      // and star; state: an edge colour cuts the flag to the outline of the state with a sewn border (map
+      // coordinates, so it isn't mirrored on either arm)
+      const { sky = '#BF0A30', ray = '#FED700', ground = '#002868', star = '#CE5C17', state } = logo;
+      const w = S * (state ? 0.78 : 0.9), h = state ? w * 1.186 : w * 2 / 3, x0 = cx - w / 2, y0 = cy - h / 2;
+      const outline = (g) => {
+        const pts = [[-114.05, 37], [-109.05, 37], [-109.05, 31.33], [-111.07, 31.33], [-114.81, 32.49], [-114.72, 32.72], [-114.47, 32.92], [-114.72, 33.4],
+          [-114.52, 33.68], [-114.42, 34.05], [-114.14, 34.3], [-114.4, 34.58], [-114.63, 34.88], [-114.57, 35.15], [-114.7, 35.6], [-114.74, 36.08], [-114.45, 36.16], [-114.05, 36.2]];
+        pts.forEach(([lon, lat], i) => g[i ? 'lineTo' : 'moveTo'](x0 + ((lon + 114.81) / 5.76) * w, y0 + ((37 - lat) / 5.67) * h));
+        g.closePath();
+      };
       ctx.save();
-      ctx.beginPath(); ctx.rect(x0, y0, w, h); ctx.clip();
-      ctx.fillStyle = '#002868'; ctx.fillRect(x0, y0 + h / 2, w, h / 2);
+      if (state) fillStroke(ctx, outline, state, state, S * 0.055);
+      ctx.beginPath(); if (state) outline(ctx); else ctx.rect(x0, y0, w, h); ctx.clip();
+      ctx.fillStyle = ground; ctx.fillRect(x0, y0 + h / 2, w, h / 2);
       for (let i = 0; i < 13; i++) {
         const a0 = Math.PI + (i / 13) * Math.PI, a1 = Math.PI + ((i + 1) / 13) * Math.PI;
-        ctx.fillStyle = i % 2 ? '#FED700' : '#BF0A30';
+        ctx.fillStyle = i % 2 ? ray : sky;
         ctx.beginPath(); ctx.moveTo(cx, y0 + h / 2);
         ctx.lineTo(cx + Math.cos(a0) * w, y0 + h / 2 + Math.sin(a0) * w);
         ctx.lineTo(cx + Math.cos(a1) * w, y0 + h / 2 + Math.sin(a1) * w);
         ctx.fill();
       }
-      ctx.fillStyle = '#CE5C17';
-      ctx.beginPath(); starPath(ctx, cx, y0 + h / 2, h * 0.3, h * 0.12); ctx.fill();
+      ctx.fillStyle = star;
+      ctx.beginPath(); starPath(ctx, cx, y0 + h / 2, h * (state ? 0.23 : 0.3), h * (state ? 0.09 : 0.12)); ctx.fill();
       ctx.restore();
       break;
     }
