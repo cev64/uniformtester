@@ -901,9 +901,9 @@ export const TEAMS = [
         { id: 'blue', name: 'Blue', tag: 'Home', base: B, num: [W], numStyle: 'twill', tv: 'shoulder', word: { img: 'NYG@white', h: 0.026 }, ...memorial },
         { id: 'white', name: 'White', tag: 'Road', base: W, num: [RED], numStyle: 'twill', tv: 'shoulder', word: { img: 'NYG@#B31329', h: 0.026 }, sleeve: { stripes: road(0.7, 0.7, 3.4), from: 2 }, ...memorial },
         { id: 'vintage', name: 'Vintage White', tag: 'Color Rush', base: W, num: [ROY, SCAR], numO: [0.03, 0], numStyle: 'pressed', tv: 'sleeve', word: { img: 'NYG@#0A3DA5', h: 0.026 }, plateFont: 'collegeSlab', swoosh: ROY,
-          collar: [[ROY, 0.8], [SCAR, 0.8], [ROY, 0.8]], sleeve: { stripes: sym([ROY, 1.6], [SCAR, 1.6]), from: 0 }, ...memorial },
+          collar: [[ROY, 0.65], [SCAR, 0.65], [ROY, 0.65]], sleeve: { stripes: sym([ROY, 1.6], [SCAR, 1.6]), from: 0 }, ...memorial },
         { id: 'legacy', name: 'Legacy Blue', tag: 'Throwback', base: ROY, num: [W, SCAR], numO: [0.03, 0], numStyle: 'twill', tv: 'sleeve', plateFont: 'collegeSlab', neckTag: { s: 'ONCE A GIANT, ALWAYS A GIANT', c: W, at: 'inside' },
-          collar: [[SCAR, 0.8], [W, 0.8], [SCAR, 0.8]], sleeve: { stripes: sym([SCAR, 1.3], [W, 1.3]), from: 0 }, ...memorial },
+          collar: [[SCAR, 0.6], [W, 0.6], [SCAR, 0.6]], sleeve: { stripes: sym([SCAR, 1.3], [W, 1.3]), from: 0 }, ...memorial },
       ],
       pants: [
         { id: 'white', name: 'White', base: W, stripe: fwd(sym([B, 1.3], [null, 0.9], [RED, 1.3])), swoosh: B },
@@ -1139,7 +1139,7 @@ export const TEAMS = [
   (() => {
     // pants stripes sit on the side seam, which is ~1.5 cm behind the front-view silhouette: nudge them forward
     const fwd = (s) => s && [[null, 3], ...s];
-    const G = '#203731', GOLD = '#FFB612', DS = '#2B4139', ALB = '#EFE6CC', NAVY = '#16264A', RUST = '#A8662F', OG = '#DB9E36';
+    const G = '#203731', GOLD = '#FFB612', DS = '#2B4139', ALB = '#EFE6CC', NAVY = '#101F3E', RUST = '#8C592B', OG = '#DB9E36';
     // three wide sleeve bands with a hairline of the jersey colour between them
     const bands = (a, b, w = 2.1, gap = 0.45) => ({ stripes: [[a, w], [null, gap], [b, w], [null, gap], [a, w]], from: 2 });
     return {
@@ -1148,7 +1148,7 @@ export const TEAMS = [
       helmets: [
         { id: 'gold', nameplate: { bg: W, fg: G, text: 'PACKERS', rear: { bg: W, fg: G, text: 'PACKERS' } }, name: 'Gold', tag: 'Primary', shell: GOLD, finish: 'gloss', mask: G, stripe: sym([G, 1.6], [W, 2]), logo: { img: 'GB', size: 0.115, at: [0.46, 0.22] } },
         // leather-look shell with lighter stitched strips over the crown
-        { id: 'leather', nameplate: { bg: W, fg: '#18191B', text: 'PACKERS', rear: { bg: W, fg: '#18191B', text: 'PACKERS' } }, name: '1923 Leather', tag: 'Throwback · New', debut: '2026-12-13', shell: '#64402A', finish: 'matte', mask: '#141A2A', stripe: [['#7D4E2C', 3]], pattern: { t: 'leather' }, logo: { t: 'none' } },
+        { id: 'leather', nameplate: { bg: W, fg: '#18191B', text: 'PACKERS', rear: { bg: W, fg: '#18191B', text: 'PACKERS' } }, name: '1923 Leather', tag: 'Throwback · New', debut: '2026-12-13', shell: '#523425', finish: 'matte', mask: '#141A2A', stripe: [['#6E4428', 3]], pattern: { t: 'leather' }, logo: { t: 'none' } },
         // cream shell; green G outlined in gold; green / gold / green stripe with a small monogram at the back
         { id: 'alabaster', nameplate: { bg: W, fg: DS, text: 'PACKERS', rear: { bg: W, fg: DS, text: 'PACKERS' } }, name: 'Alabaster', tag: 'Rivalries · New', debut: '2026-10-11', shell: ALB, finish: 'matte', mask: '#1F3730', stripe: sym(['#1F3730', 1.6], [GOLD, 1.6]), logo: { img: 'GB', size: 0.115, at: [0.46, 0.22] } },
       ],
@@ -1186,26 +1186,26 @@ export const TEAMS = [
     const fwd = (s) => s && [[null, 3], ...s];
     const P = '#4F2683', GOLD = '#FFC62F', DP = '#2F2050', DKP = '#2A1552', TP = '#42217A', GR = '#C4C8CB', CR = '#F1EBD8', BR = '#A6854A';
     const horn = (fill, stroke) => ({ t: 'horn', fill, stroke, size: 0.24, at: [0.5, 0.2] });
-    // the upper sleeve band swells into a horn-shaped wedge up the back of the shoulder, with the lower band under it
-    const capWedge = (a, b) => ({ shapes: [[a, [[0.1, 0.1], [0.31, 0.06], [0.345, -0.01], [0.2, 0.03]], 0.01], [b, [[0.2, 0.03], [0.345, -0.01], [0.34, -0.035], [0.19, 0.0]], 0.005]] });
+    // the upper sleeve band swells into a horn-shaped wedge up the back of the shoulder, narrowing to a point near the cap
+    const capWedge = (a) => ({ shapes: [[a, [[0.245, -0.09], [0.255, -0.06], [0.275, -0.01], [0.322, 0.058], [0.345, 0.0], [0.35, -0.09]], 0.006]] });
     const rail = [[BR, 0.2], [CR, 0.7], [BR, 0.2]];
     return {
       id: 'MIN', city: 'Minnesota', name: 'Vikings', conf: 'NFC', div: 'North',
       colors: [P, GOLD, W], font: 'vikings',
       helmets: [
         { id: 'purple', nameplate: { bg: W, fg: P, text: 'VIKINGS', rear: { bg: W, fg: P, text: 'VIKINGS' } }, name: 'Purple', tag: 'Primary', shell: P, finish: 'matte', mask: K, stripe: null, logo: horn(W, GOLD) },
-        { id: 'winter', name: 'Winter Warrior', tag: 'Alternate', shell: W, finish: 'gloss', mask: '#C0C4C8', stripe: [[GR, 1.8]], logo: horn(W, P) },
+        { id: 'winter', nameplate: { bg: W, fg: '#A9AEB2', text: ' ', rear: { bg: W, fg: '#A9AEB2', text: ' ' } }, name: 'Winter Warrior', tag: 'Alternate', shell: W, finish: 'gloss', mask: '#C0C4C8', stripe: [[GR, 1.8]], logo: horn(W, P) },
         { id: 'classic', nameplate: { bg: W, fg: TP, text: ' ', rear: { bg: W, fg: TP, text: ' ' } }, name: 'Purple People Eater', tag: 'Throwback', shell: TP, finish: 'matte', mask: '#C0C4C8', stripe: null, logo: horn(W, GOLD) },
         // knotwork stripe between cream rails edged in bronze (the braid itself is drawn as a plain bronze line)
         { id: 'riv', nameplate: { bg: W, fg: '#18191B', text: ' ', rear: { bg: W, fg: '#18191B', text: 'VIKINGS' } }, name: 'Rivalries', tag: 'New 2026', debut: '2026-12-20', shell: DP, finish: 'satin', mask: BR, stripe: sym([BR, 0.15], [CR, 0.45], [BR, 0.15], [DP, 0.35], [BR, 0.9]), logo: horn(CR, BR) },
       ],
       jerseys: [
-        { id: 'purple', name: 'Purple', tag: 'Home', base: P, num: [W], numStyle: 'twill', tv: 'shoulder', word: { img: 'MIN_word@#FFC62F', h: 0.045 }, plateArch: 0.1, plateOutline: [], plateBar: true, swoosh: W, backShoulder: capWedge(W, GOLD),
+        { id: 'purple', name: 'Purple', tag: 'Home', base: P, num: [W], numStyle: 'twill', tv: 'shoulder', word: { img: 'MIN_word@#FFC62F', h: 0.045 }, plateArch: 0.1, plateOutline: [], plateBar: true, swoosh: W, backShoulder: capWedge(W),
           sleeve: { stripes: [[GOLD, 1.5], [W, 1.4]], from: 1.8 } },
-        { id: 'white', name: 'White', tag: 'Road', base: W, num: [P], numStyle: 'twill', tv: 'shoulder', word: { img: 'MIN_word@#4F2683', h: 0.045 }, plateArch: 0.1, plateBar: true, swoosh: P, backShoulder: capWedge(P, GOLD),
+        { id: 'white', name: 'White', tag: 'Road', base: W, num: [P], numStyle: 'twill', tv: 'shoulder', word: { img: 'MIN_word@#4F2683', h: 0.045 }, plateArch: 0.1, plateBar: true, swoosh: P, backShoulder: capWedge(P),
           sleeve: { stripes: [[GOLD, 1.5], [P, 1.4]], from: 1.8 } },
         { id: 'winter', name: 'Winter Warrior', tag: 'Alternate', base: W, num: [P, '#C0C4C8'], numO: [0.02, 0], numShadow: { color: '#B9BEC3', dx: 0.04, dy: 0.04 }, numStyle: 'pressed', word: { s: 'VIKINGS', c: '#A9AEB2', font: 'squareSans', tracking: 0.15 }, plateOutline: [], swoosh: P,
-          neckTag: { s: 'SKOL VIKINGS', c: GR, at: 'inside' }, backShoulder: capWedge(GR, P), sleeve: { stripes: [[GR, 1.1], [P, 0.5], [GR, 1.5]], from: 1.8 } },
+          neckTag: { s: 'SKOL VIKINGS', c: GR, at: 'inside' }, backShoulder: capWedge(GR), sleeve: { stripes: [[GR, 1.1], [P, 0.5], [GR, 1.5]], from: 1.8 } },
         { id: 'classic', name: 'Purple People Eater', tag: 'Throwback', base: TP, num: [W, GOLD], numO: [0.035, 0], numStyle: 'twill', font: 'chiefs', tv: 'shoulder', plateColor: W, plateOutline: [], swoosh: W,
           // thin / wide / thin white bands, each edged in gold
           sleeve: { stripes: [[GOLD, 0.35], [W, 0.7], [GOLD, 0.35], [null, 0.7], [GOLD, 0.35], [W, 2.4], [GOLD, 0.35], [null, 0.7], [GOLD, 0.35], [W, 0.7], [GOLD, 0.35]], from: 1.4 } },
