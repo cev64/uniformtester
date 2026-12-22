@@ -4,13 +4,7 @@ import { teamLogo } from './logo.js';
 
 const load = (src) => new Promise((resolve, reject) => { const i = new Image(); i.onload = () => resolve(i); i.onerror = reject; i.src = src; });
 
-function shotOf(stage, width, height) {
-  // Take the picture without the interface's framing, then put it back
-  stage.setInsets?.({ top: 0, right: 0, bottom: 0, left: 0 });
-  return stage.snapshot({ width, height });
-}
-
-export async function saveImage(state, teams, stages, reframe) {
+export async function saveImage(state, teams, stages) {
   const two = state.mode === 'matchup';
   const W = two ? 1920 : 1200, H = two ? 1200 : 1500, half = two ? W / 2 : W;
   const c = document.createElement('canvas');
@@ -22,9 +16,7 @@ export async function saveImage(state, teams, stages, reframe) {
   const strip = 190;
   for (const i of sides) {
     if (!stages[i]) continue;
-    const url = shotOf(stages[i], half, H - strip);
-    reframe();
-    const img = await load(url);
+    const img = await load(stages[i].snapshot({ width: half, height: H - strip }));
     // cover the half with the shot, whatever size it came back at
     const k = Math.max(half / img.width, (H - strip) / img.height);
     const w = half / k, h = (H - strip) / k;
@@ -50,8 +42,8 @@ export async function saveImage(state, teams, stages, reframe) {
     ctx.font = '500 26px "Mona Sans", sans-serif';
     ctx.fillText(team.city, tx, y + 24);
     ctx.fillStyle = '#f4f3f0';
+    ctx.font = '850 104px "Mona Sans", "Barlow Condensed", sans-serif';
     if ('fontStretch' in ctx) ctx.fontStretch = 'condensed';
-    ctx.font = '800 92px "Mona Sans", "Barlow Condensed", sans-serif';
     ctx.fillText(team.name.toUpperCase(), tx, y + 106);
     if ('fontStretch' in ctx) ctx.fontStretch = 'normal';
   }

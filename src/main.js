@@ -10,6 +10,7 @@ import { createDock, VIEW_LIST } from './ui/dock.js';
 import { createPicker } from './ui/picker.js';
 import { createAbout } from './ui/about.js';
 import { bindControls } from './ui/controls.js';
+import { teamLogo } from './ui/logo.js';
 import { saveImage, shareLink } from './ui/share.js';
 import { SLOT_VIEW, viewFor } from './ui/views.js';
 import { setGate, hold } from './ui/thumbs.js';
@@ -68,9 +69,8 @@ function dress(i, delay = 0) {
   }), delay);
 }
 
-// In a matchup the players are turned toward each other
 function applyView(i, instant) {
-  if (state.view) stages[i]?.setView(viewFor(state.view, state.mode === 'matchup' && i === 0), instant);
+  if (state.view) stages[i]?.setView(viewFor(state.view), instant);
 }
 
 function setView(v) {
@@ -97,9 +97,10 @@ function reframe() {
     if (beside && !two) inset.left = side.right;
     else if (compact.matches) inset.top = Math.max(top, side.bottom);
     else if (i) inset.right = half.right - side.left;
-    else if (two || innerWidth < 1280) inset.left = side.right - half.left;
-    if (st.setInsets) st.setInsets(inset);
-    else Object.assign(st.container.style, { inset: `${inset.top}px ${inset.right}px ${inset.bottom}px ${inset.left}px` });
+    else if (two) inset.left = side.right - half.left;
+    else inset.left = side.right * (innerWidth < 1280 ? 1 : 0.62);     // off centre, toward the open side
+    for (const k in inset) inset[k] = Math.max(0, Math.round(inset[k]));
+    st.setInsets?.(inset);
   }
 }
 
@@ -275,7 +276,7 @@ const act = {
   async save() {
     if (!stages[0]) return;
     toast('Saving image');
-    try { await saveImage(state, [teamOf(0), teamOf(1)], stages, reframe); } catch (err) { console.error(err); toast('Could not save the image'); }
+    try { await saveImage(state, [teamOf(0), teamOf(1)], stages); } catch (err) { console.error(err); toast('Could not save the image'); }
   },
   async share() {
     const url = location.href.split('#')[0] + encode(state);
@@ -355,3 +356,6 @@ fontsReady().then(() => {
   if (state.mode === 'matchup') dress(1);
   requestAnimationFrame(() => requestAnimationFrame(reframe));
 });
+
+// Have the team board's logos ready before it is first opened
+setTimeout(async () => { for (const t of TEAMS) await teamLogo(t.id); }, 2500);

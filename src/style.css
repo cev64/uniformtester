@@ -75,7 +75,19 @@ button { background: none; border: 0; padding: 0; cursor: pointer; text-align: i
 .field { position: absolute; inset: 0; display: flex; }
 .half { position: relative; flex: 1 1 0; min-width: 0; overflow: hidden; }
 .app[data-mode="single"] .half[data-side="1"] { display: none; }
-.app[data-mode="matchup"] .half + .half::before { content: ""; position: absolute; z-index: 1; left: 0; top: 0; bottom: 0; width: 2px; background: var(--bg); }
+.app[data-mode="matchup"] .half + .half::before { content: ""; position: absolute; z-index: 2; left: 0; top: var(--bar); bottom: 0; width: 1px; background: rgb(255 255 255 / 0.3); }
+/* a little shade under the type, at the edges only: the set behind it can be bright */
+.half::after {
+  content: ""; position: absolute; z-index: 1; inset: 0; pointer-events: none;
+  background:
+    linear-gradient(to bottom, rgb(10 11 13 / 0.75), transparent calc(var(--bar) + 30px)),
+    linear-gradient(to right, rgb(10 11 13 / 0.78), rgb(10 11 13 / 0.5) calc(var(--m) + var(--col) * 0.6), transparent calc(var(--m) + var(--col) + 60px));
+}
+.half[data-side="1"]::after {
+  background:
+    linear-gradient(to bottom, rgb(10 11 13 / 0.75), transparent calc(var(--bar) + 30px)),
+    linear-gradient(to left, rgb(10 11 13 / 0.78), rgb(10 11 13 / 0.5) calc(var(--m) + var(--col) * 0.6), transparent calc(var(--m) + var(--col) + 60px));
+}
 .canvas { position: absolute; inset: 0; opacity: 0; transition: opacity 0.6s var(--ease); }
 .canvas canvas { display: block; width: 100% !important; height: 100% !important; touch-action: none; cursor: grab; outline: none; }
 .canvas canvas:active { cursor: grabbing; }
@@ -101,7 +113,7 @@ button { background: none; border: 0; padding: 0; cursor: pointer; text-align: i
 .crest { height: 60px; width: 76px; object-fit: contain; object-position: left center; display: block; opacity: 0; transition: opacity 0.25s; }
 .crest.in { opacity: 1; }
 .who { display: flex; gap: 10px; margin-top: 12px; font-size: 16px; line-height: 1.2; }
-.role { color: var(--accent); font-weight: 650; }
+.role { font-weight: 650; }
 .app[data-mode="single"] .role { display: none; }
 .city { color: var(--ink-2); font-weight: 500; }
 .name {
@@ -136,7 +148,7 @@ button { background: none; border: 0; padding: 0; cursor: pointer; text-align: i
 .status strong { color: var(--ink); font-weight: 600; }
 
 /* the side that is not being edited steps back */
-[data-mode="matchup"] .side:not(.active) :is(.name, .value) { color: var(--ink-2); }
+[data-mode="matchup"] .side:not(.active) :is(.name, .value, .role) { color: var(--ink-2); }
 [data-mode="matchup"] .side:not(.active) .status strong { color: var(--ink-2); }
 
 /* home side mirrors the away side */
@@ -343,6 +355,7 @@ dialog { color: inherit; border: 0; padding: 0; background: var(--bg); }
   .tool span { display: inline; }
   .tool .icon { display: block; }
 
+  .half::after, .half[data-side="1"]::after { background: linear-gradient(to bottom, rgb(10 11 13 / 0.85), rgb(10 11 13 / 0.55) calc(var(--bar) + 60px), transparent calc(var(--bar) + 130px)); }
   .side { top: var(--bar); left: 0; right: 0; width: auto; padding: 4px var(--m) 0; display: grid; grid-template-columns: 1fr auto; }
   .rows, .text-btn { display: none; }
   .app[data-mode="single"] { --name: 60px; --reach: 62vw; }
@@ -373,6 +386,7 @@ dialog { color: inherit; border: 0; padding: 0; background: var(--bg); }
   .dock-picked { display: block; font-size: 16px; font-weight: 650; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .views { display: none; }
   .quick { display: flex; }
+  .quick .step { width: 44px; height: 44px; }
   .tabs { display: flex; overflow-x: auto; scrollbar-width: none; padding: 0 6px; border-bottom: 1px solid var(--line); }
   .tabs::-webkit-scrollbar { display: none; }
   .tabs button { flex: 1 0 auto; min-width: 44px; height: 44px; padding: 0 9px; text-align: center; font-size: 14px; font-weight: 550; color: var(--ink-2); border-bottom: 3px solid transparent; }
@@ -397,7 +411,7 @@ dialog { color: inherit; border: 0; padding: 0; background: var(--bg); }
   .board { display: block; padding: 0 16px 32px; }
   .conf { display: block; border: 0; padding: 0; }
   .conf-name { display: none; }
-  .division { display: grid; grid-template-columns: 1fr 1fr; grid-template-rows: none; grid-auto-rows: 58px; column-gap: 8px; padding-top: 10px; }
+  .division { display: grid; grid-template-columns: 1fr 1fr; grid-template-rows: 40px; grid-auto-rows: 58px; column-gap: 8px; padding-top: 8px; }
   .division h4 { grid-column: 1 / -1; align-self: end; padding: 0 0 6px; border-bottom: 1px solid var(--line); margin-bottom: 4px; }
   .division h4::before { content: attr(data-conf) " "; }
   .team { grid-template-columns: 42px minmax(0, 1fr); gap: 10px; padding: 0 6px; }
