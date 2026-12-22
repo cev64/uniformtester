@@ -33,7 +33,7 @@ export const VIEWS = {
 };
 
 export const PAGE = '#0a0b0d';
-const EXPOSURE = 1.22;
+const EXPOSURE = 1.28;
 const RIM = new THREE.Color(0xf0f5ff), RIM_L = 2.2, RIM_R = 1.8;
 
 const reducedMotion = () => typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches;
