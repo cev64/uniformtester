@@ -98,6 +98,40 @@ export function shoulderClaws(ctx, W, H, field, { c, claws = CLAWS, lean = 3.4 }
   });
 }
 
+// Texans sleeve: a striped band round the outside and back of the sleeve that turns into a bull's horn on the front,
+// its two edges curving up to a point at the armhole. Laid out in the player's space seen from the front, so the point
+// is where the photos have it whatever the cloth's unwrap. bands: [[colour, cm], ...] from the hem up; from: cm above the hem.
+const HORN_TOP = [[0, 0], [3, -1.5], [6, -1.9], [9, -0.4], [11.6, 2.6]], HORN_LOW = [[0, 0], [4, 0], [7.5, 1.6], [10, 5.2], [11.6, 9.6]];
+export function hornBand(ctx, W, H, pos, f, { bands, from = 4.5, line }) {
+  const total = stripeTotal(bands), cols = bands.map(([c]) => (c ? hex(c) : null)), soft = 0.05;
+  const curve = (k, d) => {                                 // Catmull-Rom through the knots
+    let i = 0; while (i < k.length - 2 && d > k[i + 1][0]) i++;
+    const p1 = k[i], p2 = k[i + 1], p0 = k[i - 1] || p1, p3 = k[i + 2] || p2, h = p2[0] - p1[0], t = clamp01((d - p1[0]) / h);
+    const m1 = i ? ((p2[1] - p0[1]) / (p2[0] - p0[0])) * h : 0, m2 = k[i + 2] ? ((p3[1] - p1[1]) / (p3[0] - p1[0])) * h : p2[1] - p1[1];
+    const t2 = t * t, t3 = t2 * t;
+    return p1[1] * (2 * t3 - 3 * t2 + 1) + m1 * (t3 - 2 * t2 + t) + p2[1] * (3 * t2 - 2 * t3) + m2 * (t3 - t2);
+  };
+  const edges = []; let acc = 0;
+  for (const [, w] of bands) { edges.push([acc / total, (acc + w) / total]); acc += w; }
+  const li = bands.findIndex(([c]) => c === line), body = cols.find((c, i) => c && i !== li);
+  paintTexels(ctx, W, H, (i) => {
+    const x = Math.abs(pos[i * 3]), y = (pos[i * 3 + 1] - f.yh) * 100 - from, z = pos[i * 3 + 2];
+    if (Number.isNaN(x)) return null;
+    const d = z >= f.zo ? Math.max(0, (f.xo - x) * 100) : 0;
+    if (d > 11.6) return null;
+    const lo = curve(HORN_LOW, d), hi = total + curve(HORN_TOP, d), th = hi - lo;
+    // edge softness follows the slope of the edges
+    const cov = clamp01((y - lo) / soft / 2 + 0.5) * clamp01((hi - y) / soft / 2 + 0.5);
+    if (cov <= 0 || th <= 0) return null;
+    let q = clamp01((y - lo) / th), c = body;
+    if (li >= 0) {
+      const mid = (edges[li][0] + edges[li][1]) / 2, hw = ((edges[li][1] - edges[li][0]) / 2) * clamp01((9 - d) / 5);
+      if (Math.abs(q - mid) < hw) c = cols[li];
+    }
+    return [c[0], c[1], c[2], cov];
+  });
+}
+
 // Seahawks wing: a band from the V across the chest and the front of the shoulder, round the outside of the
 // sleeve above the hem to a point behind it, and a half dome of the accent colour above it on the outer shoulder,
 // parallel to the band. Laid out in the player's space (pos: Surface.positions, f: Surface.frame), so torso and

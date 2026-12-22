@@ -150,11 +150,9 @@
 //              along a line rising outward by `cut` (m per m, default 0.25). Projected from the front and
 //              from behind with upward tilt `lift` (default 0.35) and outward tilt `out` (default 0);
 //              replaces a `loop`. A jersey with its own backShoulder shares that projection.
-//              { t: 'bullhorn', c, line, tip: [a, cm] }: Texans sleeve stripe, painted into the sleeve
-//              texture with the jersey's `loop` band: on the front both band edges sweep up into a
-//              horn point (tip: a = fraction round the arm from the outer side, default 0.36; cm above
-//              the band top, default 8) and `line` (a loop colour) follows the top edge as a thin
-//              crescent; below the horn the front is the jersey colour.
+//              { t: 'bullhorn', line, from }: Texans sleeve stripe: the jersey's `loop` bands (listed from the hem
+//              up, starting `from` cm above it, default 4.5) round the outside and back of the sleeve; on the front
+//              both edges curve up into a horn point at the armhole, the `line` colour thinning out inside it
 //   jockTag: true or { size, bg, fg } opts in to the woven tag at the lower left
 //              front; off by default (a tucked game jersey hides it).
 // numPattern (faces of the numbers; also works with font-drawn numbers, as does numShadow):
@@ -600,7 +598,11 @@ export const TEAMS = [
     const bull = { img: 'HOU', w: 0.028 };
     // Rivalries bull: white, H-Town Blue linework, red star, thin red edge
     const RIV = 'HOU@#021018>#FFFFFF,#FFFFFF~>#EA0028,#FFFFFF>#0A79CF,#EA0028>#FFFFFF/#EA0028:0.012';
-    // memorial oval on the right chest of every jersey
+    // sleeve stripe of the white and red jerseys, from the hem up (2026 game photos)
+    const horn = { loop: [[NAVY, 3.4], [RED, 1.3], [NAVY, 2.2]], sweep: { t: 'bullhorn', line: RED, from: 4.5 } };
+    // small round perforations in the navy and blue numbers
+    const DOT = (c) => ({ t: 'perf', shape: 'dot', c, step: 0.05, r: 0.1, fade: -0.5 });
+    // memorial oval on the right chest of every jersey but the Rivalries one
     const memorial = { chestPatches: [{ t: 'text', s: 'RCM·JSM', fill: W, font: 'block', scaleX: 0.92, bg: { shape: 'oval', fill: K, stroke: W, rim: K }, at: [-0.115, 0.115], size: 0.066 }] };
     const TXN = (s, c) => ({ s, c, font: 'squareBlock', h: 0.023, tracking: s === 'HOUSTON' ? 0.18 : 0.12, scaleX: 1.2 });
     return {
@@ -620,22 +622,22 @@ export const TEAMS = [
           logo: { ...H, fill: '#E9ECF0', stroke: LB, stroke2: RED } },
       ],
       jerseys: [
-        { id: 'navy', name: 'Deep Steel Blue', tag: 'Home', base: NAVY, ...memorial, num: [W, RED, '#9AA3AA'], numO: [0.03, 0.022], numStyle: 'twill', tv: 'shoulder', word: TXN('TEXANS', RED), neckTag: { s: 'HOUSTON', c: RED, font: 'squareBlock', h: 0.011 }, plateColor: RED, plateBar: true, plateH: 0.062,
+        { id: 'navy', name: 'Deep Steel Blue', tag: 'Home', base: NAVY, ...memorial, num: [W, RED], numO: [0.03, 0], numStyle: 'twill', tv: 'shoulder', word: TXN('TEXANS', RED), neckTag: { s: 'HOUSTON', c: RED, font: 'squareBlock', h: 0.011 }, plateColor: RED, plateBar: true, plateH: 0.062,
           // red at the neck edge, a thin white line outside it, then navy
           collar: [[RED, 1.3], [W, 0.4], [NAVY, 0.6]], collarStop: { v: 4 }, sleeveLogo: 'HOU' },
-        { id: 'white', name: 'Liberty White', tag: 'Road', base: W, ...memorial, num: [NAVY, RED], numO: [0.03, 0], numStyle: 'twill', word: TXN('HOUSTON', RED), neckTag: bull, plateH: 0.062, swoosh: NAVY, loop: [[NAVY, 2.9], [RED, 0.45], [NAVY, 0.85]], loopAt: 9, sweep: { t: 'bullhorn', c: NAVY, line: RED } },
-        { id: 'red', name: 'Battle Red', tag: 'Alternate', base: RED, ...memorial, num: [NAVY, W], numO: [0.03, 0], numStyle: 'twill', word: TXN('TEXANS', W), neckTag: bull, plateH: 0.062, swoosh: NAVY, loop: [[NAVY, 2.9], [RED, 0.45], [NAVY, 0.85]], loopAt: 9, sweep: { t: 'bullhorn', c: NAVY, line: RED } },
-        { id: 'htown', name: 'H-Town Navy', tag: 'Alternate', base: NAVY, ...memorial, num: [RED, LB], numO: [0.03, 0], numStyle: 'twill', word: TXN('H-TOWN', LB), plateH: 0.062, collar: [[RED, 2.8]], sleeveLogo: 'HOU', swoosh: RED },
-        { id: 'riv', name: 'Rivalries White', tag: 'New 2026', debut: '2026-11-19', base: '#F5F6F7', ...memorial, num: [LB], font: 'texansRiv', numStyle: 'pressed', tv: 'shoulder', word: { s: '' }, chestLogo: RIV, swoosh: LB, plateH: 0.062,
+        { id: 'white', name: 'Liberty White', tag: 'Road', base: W, ...memorial, num: [NAVY, RED], numO: [0.03, 0], numPattern: DOT('#8792A0'), numStyle: 'twill', word: TXN('HOUSTON', RED), neckTag: bull, plateH: 0.062, swoosh: NAVY, ...horn },
+        { id: 'red', name: 'Battle Red', tag: 'Alternate', base: RED, ...memorial, num: [NAVY, W], numO: [0.03, 0], numPattern: DOT('#8A1428'), numStyle: 'twill', word: TXN('TEXANS', W), neckTag: bull, plateH: 0.062, swoosh: NAVY, ...horn },
+        { id: 'htown', name: 'H-Town Navy', tag: 'Alternate', base: NAVY, ...memorial, num: [RED, LB], numO: [0.03, 0], numStyle: 'twill', word: TXN('H-TOWN', LB), plateH: 0.062, collar: [[RED, 2.8]], collarStop: { v: 4 }, sleeveLogo: 'HOU@#021018>#031825,#FFFFFF>#0A79CF,#EA0028>#031825', swoosh: RED },
+        { id: 'riv', name: 'Rivalries White', tag: 'New 2026', debut: '2026-11-19', base: '#F5F6F7', num: [LB], font: 'texansRiv', numStyle: 'pressed', tv: 'shoulder', word: { s: '' }, chestLogo: RIV, swoosh: LB, plateH: 0.062,
           // wide red band between two street-tile blue strips (tiled like the helmet stripe)
-          collar: [[LB, 0.5], [W, 0.15], [RED, 1.5], [W, 0.15], [LB, 0.5]], sleeve: { stripes: [[LB, 1.2, '#5FA9E0'], [W, 0.25], [RED, 3.4], [W, 0.25], [LB, 1.2, '#5FA9E0']], from: 2 } },
+          collar: [[LB, 0.4], [W, 0.15], [RED, 1.5], [W, 0.15], [LB, 0.7]], collarStop: { v: 6, back: 4 }, sleeve: { stripes: [[LB, 1, W], [W, 0.2], [RED, 3.3], [W, 0.2], [LB, 1, W]], from: 1.6 } },
       ],
       pants: [
         { id: 'white', name: 'White', base: W, ...panel(NAVY, RED), swoosh: NAVY },
         { id: 'navy', name: 'Deep Steel Blue', base: NAVY, ...panel(RED, W), swoosh: W },
         { id: 'red', name: 'Battle Red', base: RED, ...panel(NAVY, W), swoosh: NAVY },
         { id: 'htown', name: 'H-Town Navy', base: NAVY, ...panel(RED, LB), swoosh: RED },
-        { id: 'riv', name: 'Rivalries White', base: W, stripe: [[LB, 1.1, '#5FA9E0'], [W, 0.25], [RED, 3.2], [W, 0.25], [LB, 1.1, '#5FA9E0']], stripeStop: 0.34, swoosh: LB },
+        { id: 'riv', name: 'Rivalries White', base: W, stripe: [[LB, 1, W], [W, 0.2], [RED, 3.1], [W, 0.2], [LB, 1, W]], stripeStop: 0.34, stripeCut: [0, -5], swoosh: LB },
       ],
       socks: [
         { id: 'navy', name: 'Navy', base: NAVY },
@@ -657,12 +659,12 @@ export const TEAMS = [
   (() => {
     const B = '#0A3A8F', NIGHT = '#143FB4', GRAY = '#A2AAAD', ANV = '#42464E', BK = '#0E0E0F';
     // the helmet's double blue stripe repeats on the pants: two equal stripes with an equal gap, waist to hem
-    const twin = (c) => [[c, 2.4], [null, 2.2], [c, 2.4]];
+    const twin = (c) => [[c, 2.9], [null, 2.2], [c, 2.9]];
     const COLTS = { bg: W, fg: '#002C5F', text: 'COLTS', rear: { bg: W, fg: '#002C5F', text: 'COLTS' } };
     // the two UCLA stripes over each shoulder: bars running front to back (edged in `edge` when given)
-    const ucla = (c, edge) => {
-      const one = edge ? [[edge, 0.02], [c, 0.075], [edge, 0.02]] : [[c, 0.115]];
-      return { t: 'bars', stripes: [...one, [null, 0.115], ...one], size: 0.22, skew: -0.06, len: 0.95, at: 'top' };
+    const ucla = (c, edge, more) => {
+      const one = edge ? [[edge, 0.03], [c, 0.075], [edge, 0.03]] : [[c, 0.125]];
+      return { t: 'bars', stripes: [...one, [null, 0.095], ...one, [null, 0.04]], size: 0.22, skew: -0.06, len: 0.98, at: 'top', ...more };
     };
     return {
       id: 'IND', city: 'Indianapolis', name: 'Colts', conf: 'AFC', div: 'South',
@@ -675,16 +677,16 @@ export const TEAMS = [
       ],
       jerseys: [
         // two UCLA stripes over each shoulder, TV numbers on the outside of the sleeves, plain same-colour V collar
-        { id: 'blue', name: 'Blue', tag: 'Home', base: B, num: [W], numStyle: 'twill', tv: 'sleeve', shoulder: ucla(W) },
-        { id: 'white', name: 'White', tag: 'Road', base: W, num: [B], numStyle: 'twill', tv: 'sleeve', swoosh: '#10131A', shoulder: ucla(B) },
-        // heathered blue; black collar and hem bands, one thin white stripe along the top of the shoulder
+        { id: 'blue', name: 'Blue', tag: 'Home', base: B, num: [W], numStyle: 'twill', tv: 'sleeve', tvUp: 3, swooshUp: 0.72, shoulder: ucla(W) },
+        { id: 'white', name: 'White', tag: 'Road', base: W, num: [B], numStyle: 'twill', tv: 'sleeve', tvUp: 3, swooshUp: 0.72, swoosh: '#10131A', shoulder: ucla(B) },
+        // heathered blue; black collar and hem bands, one thin white stripe running out along the top of each shoulder from the collar
         { id: 'nights', name: 'Indiana Nights', tag: 'Alternate', base: NIGHT, heather: { c: '#0C2C8C', amt: 0.55 }, num: [W, BK], numStyle: 'twill', numO: [0.02, 0], tv: 'sleeve', collar: [[BK, 2.8]], sleeve: { stripes: [[BK, 3]], from: 0 },
-          loop: [[W, 0.7]], loopAt: 20.5 },
-        // anthracite: each shoulder stripe is royal blue edged in gloss black; a white horseshoe on each sleeve instead
+          shoulder: { t: 'bars', across: true, stripes: [[W, 0.045]], size: 0.27, len: 1, at: 'top' } },
+        // anthracite: each shoulder stripe is royal blue edged in gloss black with nail holes between the two; a silver horseshoe on each sleeve instead
         // of TV numbers; white nameplate; "FOR THE SHOE" inside the back collar
-        { id: 'anvil', name: 'Anvil Strike', tag: 'Rivalries · New', debut: '2026-09-27', base: ANV, num: ['#1440B4', W, BK], numO: [0.028, 0.02], numStyle: 'pressed', tv: null, sleeveLogo: 'IND@#FFFFFF', sleeveLogoSize: 0.09, plateColor: W, plateBar: true,
+        { id: 'anvil', name: 'Anvil Strike', tag: 'Rivalries · New', debut: '2026-09-27', base: ANV, num: ['#1440B4', W, BK], numO: [0.02, 0.022], numStyle: 'pressed', tv: null, sleeveLogo: 'IND@#013369>#DDE1E5,#FFFFFF>#15171B', sleeveLogoSize: 0.08, sleeveLogoAt: 7.5, plateColor: W, plateBar: true,
           neckTag: { s: 'FOR THE SHOE', c: W, bg: '#1440B4', font: 'slab', at: 'inside' },
-          shoulder: ucla('#1440B4', BK) },
+          shoulder: ucla('#1440B4', BK, { dots: [-0.3, 0, 0.3].map((y) => [-0.02, y, 0.02, BK]) }) },
       ],
       pants: [
         { id: 'white', name: 'White', base: W, stripe: twin(B), swoosh: B },
