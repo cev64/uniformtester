@@ -330,33 +330,6 @@ def _raster(T, uv, A, W, H, out, cov):
                 cov[y, x] = 1
 
 
-def raster(uv_tri, attr_tri, W, H):
-    """uv in 0..1 with v up; image row 0 is v = 1"""
-    p = uv_tri.copy(); p[..., 0] *= W; p[..., 1] = (1 - p[..., 1]) * H
-    out = np.zeros((H, W, attr_tri.shape[2])); cov = np.zeros((H, W), np.uint8)
-    _raster(None, p, attr_tri.astype(float), W, H, out, cov)
-    return out, cov > 0
-
-
-def dilate(img, cov):
-    """fill the uncovered texels with their nearest covered neighbour"""
-    if cov.all():
-        return img
-    i = ndimage.distance_transform_edt(~cov, return_distances=False, return_indices=True)
-    return img[i[0], i[1]]
-
-
-def corner_tangents(V, T, uv):
-    """per-triangle tangent/bitangent (the derivative frame three.js uses: T along +u, B along +v)"""
-    e1, e2 = V[T[:, 1]] - V[T[:, 0]], V[T[:, 2]] - V[T[:, 0]]
-    d1, d2 = uv[:, 1] - uv[:, 0], uv[:, 2] - uv[:, 0]
-    det = d1[:, 0] * d2[:, 1] - d2[:, 0] * d1[:, 1]
-    det = np.where(np.abs(det) < 1e-14, 1e-14, det)
-    t = (e1 * d2[:, 1:2] - e2 * d1[:, 1:2]) / det[:, None]
-    b = (e2 * d1[:, 0:1] - e1 * d2[:, 0:1]) / det[:, None]
-    return t, b
-
-
 @nb.njit(cache=True, parallel=True)
 def _ao(P, N, field, lo, h, dirs, tmax, nstep):
     out = np.empty(len(P)); nx, ny, nz = field.shape

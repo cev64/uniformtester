@@ -423,8 +423,6 @@ def collar_outer(C):
     return P
 
 
-
-
 class Waist:
     """top edge of the pants: a plane tipped with the hips, a little lower at the front"""
     def __init__(self, R):
@@ -603,11 +601,6 @@ class PantsPattern:
                     q = (uu(i) + o, uu(i) + o, uu(i + 1) + o, uu(i + 1) + o); U.append(q if s == 'L' else q[::-1])
         self.U = np.array(U)
         self.waist = np.concatenate([self.up['L'][0], self.up['R'][0][1:-1]])
-
-
-def leg_axis(R, s, n=60, top=0.0, bottom=1.0):
-    """points along hip -> knee -> ankle"""
-    return None
 
 
 def pants_embed(R, P, hull, waist, offset):

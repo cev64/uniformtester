@@ -367,7 +367,7 @@ export class Player {
   // `axis` projects along a fixed world direction instead of the hit face's normal; `order` is the renderOrder.
   // `inside` draws on the inner face of the cloth (seen through the neck opening): the decal is
   // oriented along `axis` but kept on triangles facing the other way, and rendered back-side.
-  decal(meshes, hit, width, height, texture, { up = new THREE.Vector3(0, 1, 0), depth = 0.18, rough = 0.6, minDot = 0.35, finish = null, normal = null, axis = null, order = 2, inside = false } = {}) {
+  decal(meshes, hit, width, height, texture, { up = new THREE.Vector3(0, 1, 0), depth = 0.18, rough = 0.6, minDot = 0.35, finish = null, normal = null, axis = null, order = 2, inside = false, cut = null } = {}) {
     if (!hit || !texture) return;
     // aimed along the cloth's mean direction under the decal, not one fold's
     const n = axis ? axis.clone().normalize() : patchNormal(meshes, this.group, hit, Math.max(0.02, Math.min(width, height) * 0.5));
@@ -381,7 +381,7 @@ export class Player {
       : new THREE.MeshPhysicalMaterial({ ...common, roughness: rough, sheen: 0.2, side: inside ? THREE.BackSide : THREE.FrontSide });
     let used = false;
     for (const mesh of meshes) {
-      const geo = projectDecal(mesh, this.group, hit.point, X, Y, n, new THREE.Vector3(width, height, depth), inside ? n.clone().negate() : n, minDot);
+      const geo = projectDecal(mesh, this.group, hit.point, X, Y, n, new THREE.Vector3(width, height, depth), inside ? n.clone().negate() : n, minDot, cut);
       if (!geo) continue;
       const d = new THREE.Mesh(geo, mat);
       used = true;
@@ -486,7 +486,29 @@ export class Player {
     this.textures.push(t);
     const hit = { point: new THREE.Vector3(0, (g.yTop + g.yBot) / 2, 0.05) };
     this.decal([...torso, ...sleeves], hit, 2 * g.hx, g.yTop - g.yBot, t,
-      { axis: new THREE.Vector3(0, 0, 1), depth: 0.4, finish: 'print', minDot: 0.2, order: 1 });
+      { axis: new THREE.Vector3(0, 0, 1), depth: 0.4, finish: 'print', minDot: 0, order: 1, cut: this.sleeveSplit(sleeves, 1) });
+  }
+
+  // The plane down the outside of the sleeves where a front panel hands over to its back half.
+  sleeveSplit(sleeves, side) {
+    const { z } = this.sleeveReach(sleeves);
+    return [new THREE.Vector3(0, 0, side), side * z];
+  }
+
+  // The outermost point of the sleeves: how far the shoulders reach (x) and where along the depth (z)
+  sleeveReach(sleeves) {
+    if (this._reach) return this._reach;
+    let x = 0, z = 0, w = 0;
+    const v = new THREE.Vector3();
+    for (const pass of [0, 1]) for (const m of sleeves) {
+      const p = m.geometry.attributes.position;
+      for (let i = 0; i < p.count; i++) {
+        v.fromBufferAttribute(p, i).applyMatrix4(m.matrixWorld); this.group.worldToLocal(v);
+        if (!pass) x = Math.max(x, Math.abs(v.x));
+        else if (Math.abs(v.x) > x - 0.004) { z += v.z; w++; }
+      }
+    }
+    return (this._reach = { x, z: w ? z / w : 0 });
   }
 
   // Shoulder sweeps that cross the torso/sleeve seam, drawn per side in front-view world metres
@@ -563,12 +585,14 @@ export class Player {
   //   x: metres out from the spine, y: metres above the shoulder joint (upperarm01; the top of the
   //   cap is about +0.09 at x 0.18 and +0.06 at x 0.29, the sleeve's outer edge is x 0.33 at y 0);
   //   the player's left shoulder, mirrored for the right. round: corner radius in metres.
+  //   (written for shoulders that reach 0.33; x is scaled to the model's own reach)
   // A Seahawks wing (panels.wing: [band, accent]) adds its back view by default: the accent wedge
   // over the outer cap and the band where it wraps the outside of the sleeve.
   backShoulderPanel(jersey, torso, sleeves) {
     const sh = this.J['upperarm01.L'];
     let spec = jersey.backShoulder;
     const stripes = jersey.sweep?.t === 'stripes' ? jersey.sweep : null;
+    const reach = this.sleeveReach(sleeves).x / 0.33, wing = !spec && !stripes;
     if (!spec && stripes) spec = { shapes: [], out: stripes.out ?? 0, lift: stripes.lift ?? 0.35 };
     if (!spec) {
       const [band, accent] = jersey.panels.wing;
@@ -583,7 +607,7 @@ export class Player {
       const c = document.createElement('canvas'); c.width = W; c.height = H;
       const ctx = c.getContext('2d');
       // seen from behind the decal's +u runs toward world -x: the left shoulder's outer end is at u = 0
-      const P = ([x, y]) => [(sx > 0 ? x1 - x : x - x0) * ppm, (yT - sh.y - y) * ppm];
+      const P = ([x, y]) => [(sx > 0 ? x1 - x * reach : x * reach - x0) * ppm, (yT - sh.y - y) * ppm];
       if (stripes) stripeGroup(ctx, P, stripes.back || [0.205, 0.17, -0.03], yT - sh.y, stripes.bands, stripes.cut);
       for (const [col, pts, r = 0] of spec.shapes) {
         ctx.fillStyle = col;
@@ -604,7 +628,7 @@ export class Player {
       this.textures.push(t);
       const hit = { point: new THREE.Vector3(sx * (x0 + x1) / 2, (yT + yB) / 2, -0.05) };
       this.decal([...torso, ...sleeves], hit, x1 - x0, yT - yB, t,
-        { axis: new THREE.Vector3(sx * (spec.out ?? 0.45), spec.lift ?? 0.35, -1), depth: 0.5, finish: 'print', minDot: 0.12, order: 1 });
+        { axis: new THREE.Vector3(sx * (spec.out ?? 0.45), spec.lift ?? 0.35, -1), depth: 0.5, finish: 'print', minDot: wing ? 0 : 0.12, order: 1, cut: wing ? this.sleeveSplit(sleeves, -1) : null });
     }
   }
 
@@ -637,8 +661,15 @@ export class Player {
 
     // Front: wordmark, number, NFL shield at the collar V
     const w = jersey.word;
+    // shield, wordmark and number stack under the V with even gaps; the number drops when the word needs the room
+    const top = (w && w.at !== 'left') || jersey.centerLogo;
+    const shieldBot = yV - 0.042, numHalf = 0.1 + 0.1 * ((jersey.numO?.[0] ?? 0.05) + (jersey.numO?.[1] ?? 0.045));
+    const wt = w?.img && logos[w.img]?.image, wordH = !w ? 0 : wt ? w.h || (w.w ? w.w * wt.height / wt.width : 0.045) : (w.h || 0.034);
+    const word = w && w.at !== 'left';
+    const numY = Math.min(neckY - (top ? 0.31 : 0.29), word ? shieldBot - 0.009 - wordH - 0.011 - numHalf : Infinity);
+    const wordY = (shieldBot + numY + numHalf) / 2;
     if (w) {
-      const at = w.at === 'left' ? front(neckY - 0.14, 0.12) : front(Math.min(neckY - 0.165, yV - 0.048 - (w.h || 0.034) / 2));   // clear of the shield
+      const at = w.at === 'left' ? front(neckY - 0.14, 0.12) : front(wordY);
       if (w.img) {
         // image wordmark from public/logos, sized by its height (or width) in metres
         const t = logos[w.img];
@@ -652,7 +683,6 @@ export class Player {
           { tracking: w.script ? 0 : (w.tracking ?? 0.12), o1: 0.08, skew: w.italic ? -0.2 : null, arch: w.arch || 0, scaleX: w.scaleX || 1, style: w.style || numStyle });
       }
     }
-    const top = (w && w.at !== 'left') || jersey.centerLogo;
     const numOpts = {
       o1: jersey.numO?.[0] ?? 0.05, o2: jersey.numO?.[1] ?? 0.045, shadow: jersey.numShadow || null,
       fillPattern: numeralPattern(jersey.numPattern), patternKey: jersey.numPattern ? JSON.stringify(jersey.numPattern) : null, style: numStyle,
@@ -660,7 +690,7 @@ export class Player {
     // Front width cap, like the back's (numBackMaxW): wide sets (88 in a wide font) are condensed to
     // numMaxW, default 1.05 x the number's outer height, so they never crowd the chest.
     const frontOut = 0.2 * ((colors[1] ? numOpts.o1 : 0) + (colors[2] ? numOpts.o2 : 0));
-    this.lettering(torso, front(neckY - (top ? 0.31 : 0.29)), num, 0.2, colors, font,
+    this.lettering(torso, front(numY), num, 0.2, colors, font,
       { ...numOpts, maxW: jersey.numMaxW ?? 1.05 * (0.2 + 2 * frontOut) });
     if (jersey.centerLogo) this.image(torso, front(neckY - 0.17), 0.06, logos[jersey.centerLogo], { style: patchStyle });
     if (jersey.numMarks) {
@@ -669,7 +699,7 @@ export class Player {
       const tri = document.createElement('canvas'); tri.width = tri.height = 64;
       const tctx = tri.getContext('2d'); tctx.fillStyle = c;
       tctx.beginPath(); tctx.moveTo(32, 6); tctx.lineTo(58, 56); tctx.lineTo(6, 56); tctx.fill();
-      const y0 = neckY - (top ? 0.31 : 0.29);
+      const y0 = numY;
       for (const sx of [-1, 1]) for (let k = 0; k < n; k++) {
         this.canvasDecal(torso, front(y0 + 0.03 - k * 0.028, sx * 0.165), 0.016, tri, { style: patchStyle, key: `tri${c}` });
       }

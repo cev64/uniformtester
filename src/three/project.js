@@ -78,14 +78,18 @@ export function patchNormal(meshes, root, hit, r) {
 
 // The part of `mesh` inside a box (centre, axes X right / Y up / Z out, size w × h × depth) facing `face`,
 // as a geometry with uv across the box and the cloth's own normals and occlusion. Null when empty.
-export function projectDecal(mesh, root, centre, X, Y, Z, size, face, minDot = 0.35) {
+// Where the cloth turns away the decal ends on the line where it reaches `minDot`, cut through the
+// triangles, not on a ragged row of whole ones; or, with `cut` ([normal, offset]), on that plane.
+export function projectDecal(mesh, root, centre, X, Y, Z, size, face, minDot = 0.35, cut = null) {
   const { P, N, C, I, n } = meshData(mesh, root);
   const hx = size.x / 2, hy = size.y / 2, hz = size.z / 2;
-  const L = new Float32Array(n * 3), out = new Uint8Array(n);
+  const L = new Float32Array(n * 3), S = new Float32Array(n), out = new Uint8Array(n);
   for (let i = 0, k = 0; i < n; i++, k += 3) {
     const x = P[k] - centre.x, y = P[k + 1] - centre.y, z = P[k + 2] - centre.z;
     const a = L[k] = x * X.x + y * X.y + z * X.z, b = L[k + 1] = x * Y.x + y * Y.y + z * Y.z, c = L[k + 2] = x * Z.x + y * Z.y + z * Z.z;
     out[i] = (a < -hx ? 1 : 0) | (a > hx ? 2 : 0) | (b < -hy ? 4 : 0) | (b > hy ? 8 : 0) | (c < -hz ? 16 : 0) | (c > hz ? 32 : 0);
+    S[i] = cut ? P[k] * cut[0].x + P[k + 1] * cut[0].y + P[k + 2] * cut[0].z - cut[1] : N[k] * face.x + N[k + 1] * face.y + N[k + 2] * face.z - minDot;
+    if (S[i] < 0) out[i] |= 64;
   }
   // vertex: position, normal, colour, local x y
   const pos = [], nor = [], col = [], uv = [], idx = [], remap = new Map();
@@ -94,7 +98,7 @@ export function projectDecal(mesh, root, centre, X, Y, Z, size, face, minDot = 0
     uv.push(p[9] / size.x + 0.5, p[10] / size.y + 0.5);
     return pos.length / 3 - 1;
   };
-  const vert = (i) => [P[i * 3], P[i * 3 + 1], P[i * 3 + 2], N[i * 3], N[i * 3 + 1], N[i * 3 + 2], C[i * 3], C[i * 3 + 1], C[i * 3 + 2], L[i * 3], L[i * 3 + 1]];
+  const vert = (i) => [P[i * 3], P[i * 3 + 1], P[i * 3 + 2], N[i * 3], N[i * 3 + 1], N[i * 3 + 2], C[i * 3], C[i * 3 + 1], C[i * 3 + 2], L[i * 3], L[i * 3 + 1], -S[i]];
   const shared = (i) => { let k = remap.get(i); if (k === undefined) remap.set(i, (k = push(vert(i)))); return k; };
   for (let t = 0; t < I.length; t += 3) {
     const a = I[t], b = I[t + 1], c = I[t + 2];
@@ -102,10 +106,10 @@ export function projectDecal(mesh, root, centre, X, Y, Z, size, face, minDot = 0
     const o = out[a] | out[b] | out[c];
     if (o & 48 && (out[a] & 48 || out[b] & 48 || out[c] & 48)) continue;       // straddles the depth limits
     const sx = N[a * 3] + N[b * 3] + N[c * 3], sy = N[a * 3 + 1] + N[b * 3 + 1] + N[c * 3 + 1], sz = N[a * 3 + 2] + N[b * 3 + 2] + N[c * 3 + 2];
-    if ((sx * face.x + sy * face.y + sz * face.z) / (Math.hypot(sx, sy, sz) || 1) < minDot) continue;
+    if ((sx * face.x + sy * face.y + sz * face.z) / (Math.hypot(sx, sy, sz) || 1) < minDot - 0.3) continue;
     if (!o) { idx.push(shared(a), shared(b), shared(c)); continue; }
     let poly = [vert(a), vert(b), vert(c)];
-    for (const [k, h, s] of [[9, hx, 1], [9, hx, -1], [10, hy, 1], [10, hy, -1]]) {
+    for (const [k, h, s] of [[9, hx, 1], [9, hx, -1], [10, hy, 1], [10, hy, -1], [11, 0, 1]]) {
       const next = [];
       for (let i = 0; i < poly.length; i++) {
         const p = poly[i], q = poly[(i + 1) % poly.length], dp = h - p[k] * s, dq = h - q[k] * s;
