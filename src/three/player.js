@@ -13,6 +13,7 @@ import { Surface } from './surface.js';
 import { numeralLayers, numeralStyle, numeralPattern } from './numerals.js';
 import { letterFont } from './fonts.js';
 import { letterStyle, plateLayers } from './letters.js';
+import { addPatch, loadPatchArt, patchLayout } from './patch.js';
 import { asset, loadGLB, loadJSON } from '../assets.js';
 
 // The player: a sculpted athlete (tools/build_player.py → public/models/player.glb)
@@ -227,6 +228,7 @@ function flipped(img) {
 
 export class Player {
   constructor(renderer) {
+    this.renderer = renderer;
     this.aniso = Math.min(8, renderer.capabilities.getMaxAnisotropy());
     this.group = new THREE.Group();
     this.textures = [];
@@ -318,6 +320,8 @@ export class Player {
     const logoKeys = [jersey.chestLogo, jersey.sleeveLogo, jersey.centerLogo, jersey.shoulder?.img, jersey.seamArt?.img, jersey.word?.img, pants.hipLogo, 'NFL_shield',
       ...[jersey.neckTag, jersey.chestPatches].flat().map((q) => q?.img)].map(logoKey).filter(Boolean);
     const logos = Object.fromEntries(await Promise.all(logoKeys.map(async (k) => [k, await loadLogo(k)])));
+    // the chosen Super Bowl patch: { id, side: 'left' | 'right' } (the player's own side) or null
+    const patchArt = player.patch ? await loadPatchArt(player.patch) : null;
     await skinTexture((SKIN[player.skin ?? 0] || SKIN[0]).tex, this.aniso).userData.ready;
     if (token !== this.token) return;
 
@@ -375,7 +379,7 @@ export class Player {
       m[k].sheenColor.set(cleat).lerp(new THREE.Color(1, 1, 1), dark ? 0.06 : 0);
     }
 
-    this.placeDecals(team, jersey, pants, player, logos, cleat);
+    this.placeDecals(team, jersey, pants, player, logos, cleat, patchArt);
     // resolves once the helmet is painted too (after its own model has loaded)
     await this.helmet.ready;
     if (token !== this.token) return;
@@ -637,7 +641,7 @@ export class Player {
     }
   }
 
-  placeDecals(team, jersey, pants, player, logos, cleatColor) {
+  placeDecals(team, jersey, pants, player, logos, cleatColor, patchArt = null) {
     this.group.updateMatrixWorld(true);
     const torso = this.meshes.jersey || [];
     const sleeves = this.meshes.sleeve || [];
@@ -673,8 +677,22 @@ export class Player {
     const word = w && w.at !== 'left';
     const numY = Math.min(neckY - (top ? 0.31 : 0.29), word ? shieldBot - 0.009 - wordH - 0.011 - numHalf : Infinity);
     const wordY = (shieldBot + numY + numHalf) / 2;
-    if (w) {
-      const at = w.at === 'left' ? front(neckY - 0.14, 0.12) : front(wordY);
+    // the Super Bowl patch: beside the shield, clear of the number below it. The jersey's own marks on that side
+    // make room for it: spot(key, x, y) is where a mark goes, or null when it is left off
+    let patch = null;
+    if (patchArt) {
+      const { size } = patchArt, numTop = numY + numHalf;
+      const pic = (q) => logos[logoKey(q)]?.image;
+      patch = patchLayout(jersey, player.patch.side, size, neckY - Math.max(yV - 0.028, numTop + 0.01 + size[1] / 2), neckY - numTop, (key) => {
+        const t = key === 'word' ? wt : pic(key === 'chestLogo' ? jersey.chestLogo : jersey.chestPatches?.[key.split('.')[1]]?.img);
+        return t ? t.width / t.height : key === 'word' ? 0.08 / wordH : 1;
+      });
+      addPatch(this, torso, front(neckY - patch.y, patch.x), patchArt);
+    }
+    const spot = (key, x, y) => (patch && key in patch.at ? patch.at[key] : [x, y]);
+    const wordAt = w?.at === 'left' ? spot('word', 0.12, 0.14) : [0, neckY - wordY];
+    if (w && wordAt) {
+      const at = front(neckY - wordAt[1], wordAt[0]);
       if (w.img) {
         // image wordmark from public/logos, sized by its height (or width) in metres
         const t = logos[logoKey(w.img)];
@@ -716,12 +734,12 @@ export class Player {
     }
     // chest patch sits on the player's left chest (viewer's right)
     // chestLogoAt: [across toward the player's left, down from neckY] in metres; chestLogoSize: width
-    const [clx, cly] = jersey.chestLogoAt || [0.11, 0.16];
-    if (jersey.chestLogo) this.image(torso, front(neckY - cly, clx), jersey.chestLogoSize || 0.07, logos[logoKey(jersey.chestLogo)]);
-    if (jersey.chestPatch) {
+    const markAt = jersey.chestLogoAt || [0.11, 0.16], logoAt = spot('chestLogo', ...markAt), drawnAt = spot('chestPatch', ...markAt);
+    if (jersey.chestLogo && logoAt) this.image(torso, front(neckY - logoAt[1], logoAt[0]), jersey.chestLogoSize || 0.07, logos[logoKey(jersey.chestLogo)]);
+    if (jersey.chestPatch && drawnAt) {
       // drawn patch on the player's left chest (e.g. the Browns' 1946 football)
       const c = paintLogo(jersey.chestPatch, 'right');
-      if (c) this.canvasDecal(torso, front(neckY - cly, clx), jersey.chestLogoSize || 0.075, c, { key: JSON.stringify(jersey.chestPatch) });
+      if (c) this.canvasDecal(torso, front(neckY - drawnAt[1], drawnAt[0]), jersey.chestLogoSize || 0.075, c, { key: JSON.stringify(jersey.chestPatch) });
     }
     // swoosh on the back of each glove, reading up the hand from the fingers
     for (const side of ['L', 'R']) {
@@ -735,8 +753,10 @@ export class Player {
       this.canvasDecal(glove, hit, 0.040, swooshCanvas(c, 256, { mirror: side === 'R' }), { style: 'print', up, depth: 0.04, minDot: 0.2, key: `gsw${c}${side}` });
     }
     // chestPatches: any number of further patches, each { img | drawn mark (t: ...), at: [across, down], size }
-    for (const q of jersey.chestPatches || []) {
-      const [ax, ay] = q.at || [-0.11, 0.16], hit = front(neckY - ay, ax);
+    for (const [i, q] of (jersey.chestPatches || []).entries()) {
+      const at = spot(`chestPatches.${i}`, ...(q.at || [-0.11, 0.16]));
+      if (!at) continue;
+      const hit = front(neckY - at[1], at[0]);
       if (q.img) this.image(torso, hit, q.size || 0.07, logos[logoKey(q.img)], q.style ? { style: q.style } : {});
       else { const c = paintLogo(q, 'right'); if (c) this.canvasDecal(torso, hit, q.size || 0.075, c, { key: JSON.stringify(q) }); }
     }

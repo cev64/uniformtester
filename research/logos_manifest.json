@@ -1696,6 +1696,921 @@
   "what": "Steelers bold wordmark",
   "worn": "not worn on the 2026 jersey; helmet/sleeve alt use"
  },
+ "SB_50": {
+  "colors": "#E4E4E4 #0C0C0C #CCCCCC",
+  "file": "SB_50.webp",
+  "license": "Fair use (non-free)",
+  "render": "svg",
+  "size": [
+   1000,
+   909
+  ],
+  "source_title": "Super Bowl 50 Logo.svg",
+  "source_url": "https://en.wikipedia.org/wiki/File:Super_Bowl_50_Logo.svg",
+  "team": "NFL",
+  "what": "Super Bowl 50 logo",
+  "worn": "chest patch (moulded chrome)"
+ },
+ "SB_I": {
+  "colors": "#0C0C24 #FCFCFC #0C2424",
+  "file": "SB_I.webp",
+  "license": "Public domain [trademarked]",
+  "render": "svg",
+  "size": [
+   1000,
+   329
+  ],
+  "source_title": "Super Bowl I Logo.svg",
+  "source_url": "https://commons.wikimedia.org/wiki/File:Super_Bowl_I_Logo.svg",
+  "team": "NFL",
+  "what": "Super Bowl I logo",
+  "worn": "not worn as a patch"
+ },
+ "SB_II": {
+  "colors": "#E42424 #0C549C #CC2424",
+  "file": "SB_II.webp",
+  "license": "Public domain [trademarked]",
+  "render": "thumb.php",
+  "size": [
+   1000,
+   126
+  ],
+  "source_title": "Super Bowl II.svg",
+  "source_url": "https://commons.wikimedia.org/wiki/File:Super_Bowl_II.svg",
+  "team": "NFL",
+  "what": "Super Bowl II logo",
+  "worn": "not worn as a patch"
+ },
+ "SB_III": {
+  "colors": "#0C5484 #E42424 #FCFCFC",
+  "file": "SB_III.webp",
+  "license": "Public domain [trademarked]",
+  "render": "thumb.php",
+  "size": [
+   1000,
+   584
+  ],
+  "source_title": "Super Bowl III logo.svg",
+  "source_url": "https://commons.wikimedia.org/wiki/File:Super_Bowl_III_logo.svg",
+  "team": "NFL",
+  "what": "Super Bowl III logo",
+  "worn": "not worn as a patch"
+ },
+ "SB_IV": {
+  "colors": "#9C840C #FCFCFC #B4840C",
+  "file": "SB_IV.webp",
+  "license": "Public domain [trademarked]",
+  "render": "thumb.php",
+  "size": [
+   1000,
+   366
+  ],
+  "source_title": "Super Bowl IV Logo.svg",
+  "source_url": "https://commons.wikimedia.org/wiki/File:Super_Bowl_IV_Logo.svg",
+  "team": "NFL",
+  "what": "Super Bowl IV logo",
+  "worn": "not worn as a patch"
+ },
+ "SB_IX": {
+  "colors": "#0CB4CC #6C3C0C #0CCCCC",
+  "file": "SB_IX.webp",
+  "license": "Public domain [trademarked]",
+  "render": "svg",
+  "size": [
+   1000,
+   486
+  ],
+  "source_title": "Super Bowl IX Logo.svg",
+  "source_url": "https://commons.wikimedia.org/wiki/File:Super_Bowl_IX_Logo.svg",
+  "team": "NFL",
+  "what": "Super Bowl IX logo",
+  "worn": "not worn as a patch"
+ },
+ "SB_LI": {
+  "colors": "#3C3C3C #B4B4B4 #CCCCCC",
+  "file": "SB_LI.webp",
+  "license": "Fair use (non-free)",
+  "render": "svg",
+  "size": [
+   976,
+   1000
+  ],
+  "source_title": "Super Bowl LI logo.svg",
+  "source_url": "https://en.wikipedia.org/wiki/File:Super_Bowl_LI_logo.svg",
+  "team": "NFL",
+  "what": "Super Bowl LI logo",
+  "worn": "chest patch (moulded chrome)"
+ },
+ "SB_LII": {
+  "colors": "#E4E4E4 #B4B4B4 #9C9C9C",
+  "file": "SB_LII.webp",
+  "license": "Fair use (non-free)",
+  "render": "svg",
+  "size": [
+   1000,
+   812
+  ],
+  "source_title": "Super Bowl LII logo.svg",
+  "source_url": "https://en.wikipedia.org/wiki/File:Super_Bowl_LII_logo.svg",
+  "team": "NFL",
+  "what": "Super Bowl LII logo",
+  "worn": "chest patch (moulded chrome)"
+ },
+ "SB_LIII": {
+  "colors": "#CCCCCC #B4B4B4 #9C9C9C",
+  "file": "SB_LIII.webp",
+  "license": "Fair use (non-free)",
+  "render": "svg",
+  "size": [
+   1000,
+   687
+  ],
+  "source_title": "Super Bowl LIII Logo.svg",
+  "source_url": "https://en.wikipedia.org/wiki/File:Super_Bowl_LIII_Logo.svg",
+  "team": "NFL",
+  "what": "Super Bowl LIII logo",
+  "worn": "chest patch (moulded chrome)"
+ },
+ "SB_LIV": {
+  "colors": "#E4E4E4 #CCCCCC #B4B4B4",
+  "file": "SB_LIV.webp",
+  "license": "Fair use (non-free)",
+  "render": "svg",
+  "size": [
+   1000,
+   784
+  ],
+  "source_title": "Super Bowl LIV.svg",
+  "source_url": "https://en.wikipedia.org/wiki/File:Super_Bowl_LIV.svg",
+  "team": "NFL",
+  "what": "Super Bowl LIV logo",
+  "worn": "chest patch (moulded chrome)"
+ },
+ "SB_LIX": {
+  "colors": "#9C0C3C #FC240C #6C243C",
+  "file": "SB_LIX.webp",
+  "license": "Fair use (non-free)",
+  "render": "svg",
+  "size": [
+   1000,
+   818
+  ],
+  "source_title": "Super Bowl LIX Logo.svg",
+  "source_url": "https://en.wikipedia.org/wiki/File:Super_Bowl_LIX_Logo.svg",
+  "team": "NFL",
+  "what": "Super Bowl LIX logo",
+  "worn": "chest patch (moulded chrome)"
+ },
+ "SB_LV": {
+  "colors": "#E4E4E4 #CCCCCC #9C9C9C",
+  "file": "SB_LV.webp",
+  "license": "Fair use (non-free)",
+  "render": "svg",
+  "size": [
+   1000,
+   792
+  ],
+  "source_title": "Super Bowl LV Logo.svg",
+  "source_url": "https://en.wikipedia.org/wiki/File:Super_Bowl_LV_Logo.svg",
+  "team": "NFL",
+  "what": "Super Bowl LV logo",
+  "worn": "chest patch (moulded chrome)"
+ },
+ "SB_LVI": {
+  "colors": "#546C84 #E43C3C #9CB4CC",
+  "file": "SB_LVI.webp",
+  "license": "Fair use (non-free)",
+  "render": "svg",
+  "size": [
+   1000,
+   765
+  ],
+  "source_title": "Super Bowl LVI Logo.svg",
+  "source_url": "https://en.wikipedia.org/wiki/File:Super_Bowl_LVI_Logo.svg",
+  "team": "NFL",
+  "what": "Super Bowl LVI logo",
+  "worn": "chest patch (moulded chrome)"
+ },
+ "SB_LVII": {
+  "colors": "#3C9C9C #6CCCB4 #54B49C",
+  "file": "SB_LVII.webp",
+  "license": "Fair use (non-free)",
+  "render": "svg",
+  "size": [
+   1000,
+   702
+  ],
+  "source_title": "Super Bowl LVII.svg",
+  "source_url": "https://en.wikipedia.org/wiki/File:Super_Bowl_LVII.svg",
+  "team": "NFL",
+  "what": "Super Bowl LVII logo",
+  "worn": "chest patch (moulded chrome)"
+ },
+ "SB_LVIII": {
+  "colors": "#6C549C #0C0C54 #CCCCCC",
+  "file": "SB_LVIII.webp",
+  "license": "Fair use (non-free)",
+  "render": "svg",
+  "size": [
+   1000,
+   740
+  ],
+  "source_title": "Super Bowl LVIII logo.svg",
+  "source_url": "https://en.wikipedia.org/wiki/File:Super_Bowl_LVIII_logo.svg",
+  "team": "NFL",
+  "what": "Super Bowl LVIII logo",
+  "worn": "chest patch (moulded chrome)"
+ },
+ "SB_LX": {
+  "colors": "#FCFCFC #FC0CCC #CCCCCC",
+  "file": "SB_LX.webp",
+  "license": "Fair use (non-free)",
+  "render": "svg",
+  "size": [
+   1000,
+   660
+  ],
+  "source_title": "Super Bowl LX Logo.svg",
+  "source_url": "https://en.wikipedia.org/wiki/File:Super_Bowl_LX_Logo.svg",
+  "team": "NFL",
+  "what": "Super Bowl LX logo",
+  "worn": "chest patch (moulded chrome)"
+ },
+ "SB_LXI": {
+  "colors": "#24B4B4 #0C2424 #FCFCFC",
+  "file": "SB_LXI.webp",
+  "license": "Fair use (non-free)",
+  "render": "svg",
+  "size": [
+   1000,
+   782
+  ],
+  "source_title": "Super Bowl LXI Logo.svg",
+  "source_url": "https://en.wikipedia.org/wiki/File:Super_Bowl_LXI_Logo.svg",
+  "team": "NFL",
+  "what": "Super Bowl LXI logo",
+  "worn": "chest patch (moulded chrome)"
+ },
+ "SB_V": {
+  "colors": "#0C549C #E42424 #FC2424",
+  "file": "SB_V.webp",
+  "license": "Public domain [trademarked]",
+  "render": "svg",
+  "size": [
+   1000,
+   148
+  ],
+  "source_title": "Super Bowl V.svg",
+  "source_url": "https://commons.wikimedia.org/wiki/File:Super_Bowl_V.svg",
+  "team": "NFL",
+  "what": "Super Bowl V logo",
+  "worn": "not worn as a patch"
+ },
+ "SB_VI": {
+  "colors": "#6C3C0C #FCE4B4 #FCCC9C",
+  "file": "SB_VI.webp",
+  "license": "Public domain [trademarked]",
+  "render": "thumb.php",
+  "size": [
+   1000,
+   86
+  ],
+  "source_title": "Super Bowl VI Logo.svg",
+  "source_url": "https://commons.wikimedia.org/wiki/File:Super_Bowl_VI_Logo.svg",
+  "team": "NFL",
+  "what": "Super Bowl VI logo",
+  "worn": "not worn as a patch"
+ },
+ "SB_VII": {
+  "colors": "#2484CC #E42424 #0C549C",
+  "file": "SB_VII.webp",
+  "license": "Public domain [trademarked]",
+  "render": "thumb.php",
+  "size": [
+   1000,
+   155
+  ],
+  "source_title": "Super Bowl VII Logo.svg",
+  "source_url": "https://commons.wikimedia.org/wiki/File:Super_Bowl_VII_Logo.svg",
+  "team": "NFL",
+  "what": "Super Bowl VII logo",
+  "worn": "not worn as a patch"
+ },
+ "SB_VIII": {
+  "colors": "#0C0C24 #FCFCFC #6C3C0C",
+  "file": "SB_VIII.webp",
+  "license": "Public domain [trademarked]",
+  "render": "thumb.php",
+  "size": [
+   1000,
+   155
+  ],
+  "source_title": "Super Bowl VIII Logo.svg",
+  "source_url": "https://commons.wikimedia.org/wiki/File:Super_Bowl_VIII_Logo.svg",
+  "team": "NFL",
+  "what": "Super Bowl VIII logo",
+  "worn": "not worn as a patch"
+ },
+ "SB_X": {
+  "colors": "#0C549C #0C54B4",
+  "file": "SB_X.webp",
+  "license": "Public domain [trademarked]",
+  "render": "thumb.php",
+  "size": [
+   1000,
+   356
+  ],
+  "source_title": "Super Bowl X.svg",
+  "source_url": "https://commons.wikimedia.org/wiki/File:Super_Bowl_X.svg",
+  "team": "NFL",
+  "what": "Super Bowl X logo",
+  "worn": "not worn as a patch"
+ },
+ "SB_XI": {
+  "colors": "#0C549C #FCFCFC #E42424",
+  "file": "SB_XI.webp",
+  "license": "Public domain [trademarked]",
+  "render": "thumb.php",
+  "size": [
+   1000,
+   200
+  ],
+  "source_title": "Super Bowl XI Logo.svg",
+  "source_url": "https://commons.wikimedia.org/wiki/File:Super_Bowl_XI_Logo.svg",
+  "team": "NFL",
+  "what": "Super Bowl XI logo",
+  "worn": "not worn as a patch"
+ },
+ "SB_XII": {
+  "colors": "#842484 #FCE40C #FCFCFC",
+  "file": "SB_XII.webp",
+  "license": "Fair use (non-free)",
+  "render": "svg",
+  "size": [
+   1000,
+   386
+  ],
+  "source_title": "Super Bowl XII Logo.svg",
+  "source_url": "https://en.wikipedia.org/wiki/File:Super_Bowl_XII_Logo.svg",
+  "team": "NFL",
+  "what": "Super Bowl XII logo",
+  "worn": "not worn as a patch"
+ },
+ "SB_XIII": {
+  "colors": "#0C549C #E42424 #CC2424",
+  "file": "SB_XIII.webp",
+  "license": "Public domain [trademarked]",
+  "render": "thumb.php",
+  "size": [
+   1000,
+   478
+  ],
+  "source_title": "Super Bowl XIII.svg",
+  "source_url": "https://commons.wikimedia.org/wiki/File:Super_Bowl_XIII.svg",
+  "team": "NFL",
+  "what": "Super Bowl XIII logo",
+  "worn": "not worn as a patch"
+ },
+ "SB_XIV": {
+  "colors": "#FCFCFC #0C549C #E42424",
+  "file": "SB_XIV.webp",
+  "license": "Public domain [trademarked]",
+  "render": "svg",
+  "size": [
+   1000,
+   385
+  ],
+  "source_title": "Super Bowl XIV Logo.svg",
+  "source_url": "https://commons.wikimedia.org/wiki/File:Super_Bowl_XIV_Logo.svg",
+  "team": "NFL",
+  "what": "Super Bowl XIV logo",
+  "worn": "not worn as a patch"
+ },
+ "SB_XIX": {
+  "colors": "#0C3C6C #B4B4CC #9C0C3C",
+  "file": "SB_XIX.webp",
+  "license": "Fair use (non-free)",
+  "render": "thumb.php",
+  "size": [
+   1000,
+   627
+  ],
+  "source_title": "Super Bowl XIX Logo.svg",
+  "source_url": "https://en.wikipedia.org/wiki/File:Super_Bowl_XIX_Logo.svg",
+  "team": "NFL",
+  "what": "Super Bowl XIX logo",
+  "worn": "not worn as a patch"
+ },
+ "SB_XL": {
+  "colors": "#CCCCCC #FCFCFC #0C0C9C",
+  "file": "SB_XL.webp",
+  "license": "Public domain [trademarked]",
+  "render": "thumb.php",
+  "size": [
+   1000,
+   548
+  ],
+  "source_title": "Super Bowl XL.svg",
+  "source_url": "https://commons.wikimedia.org/wiki/File:Super_Bowl_XL.svg",
+  "team": "NFL",
+  "what": "Super Bowl XL logo",
+  "worn": "chest patch (embroidered)"
+ },
+ "SB_XLI": {
+  "colors": "#FCFCFC #FC8424 #0C9CE4",
+  "file": "SB_XLI.webp",
+  "license": "Fair use (non-free)",
+  "render": "svg",
+  "size": [
+   1000,
+   587
+  ],
+  "source_title": "Super Bowl XLI logo.svg",
+  "source_url": "https://en.wikipedia.org/wiki/File:Super_Bowl_XLI_logo.svg",
+  "team": "NFL",
+  "what": "Super Bowl XLI logo",
+  "worn": "chest patch (embroidered)"
+ },
+ "SB_XLII": {
+  "colors": "#840C3C #0CB4E4 #FCFCFC",
+  "file": "SB_XLII.webp",
+  "license": "Fair use (non-free)",
+  "render": "svg",
+  "size": [
+   1000,
+   813
+  ],
+  "source_title": "Super Bowl XLII Logo.svg",
+  "source_url": "https://en.wikipedia.org/wiki/File:Super_Bowl_XLII_Logo.svg",
+  "team": "NFL",
+  "what": "Super Bowl XLII logo",
+  "worn": "chest patch (embroidered)"
+ },
+ "SB_XLIII": {
+  "colors": "#0C3C6C #3CB43C #0C3C84",
+  "file": "SB_XLIII.webp",
+  "license": "Fair use (non-free)",
+  "render": "svg",
+  "size": [
+   1000,
+   574
+  ],
+  "source_title": "Super Bowl XLIII logo.svg",
+  "source_url": "https://en.wikipedia.org/wiki/File:Super_Bowl_XLIII_logo.svg",
+  "team": "NFL",
+  "what": "Super Bowl XLIII logo",
+  "worn": "chest patch (embroidered)"
+ },
+ "SB_XLIV": {
+  "colors": "#FC5424 #242454 #CC2424",
+  "file": "SB_XLIV.webp",
+  "license": "Fair use (non-free)",
+  "render": "svg",
+  "size": [
+   1000,
+   449
+  ],
+  "source_title": "Super Bowl XLIV logo.svg",
+  "source_url": "https://en.wikipedia.org/wiki/File:Super_Bowl_XLIV_logo.svg",
+  "team": "NFL",
+  "what": "Super Bowl XLIV logo",
+  "worn": "chest patch (embroidered)"
+ },
+ "SB_XLIX": {
+  "colors": "#E4E4E4 #CCCCCC #242424",
+  "file": "SB_XLIX.webp",
+  "license": "Fair use (non-free)",
+  "render": "raster",
+  "size": [
+   264,
+   291
+  ],
+  "source_title": "Super Bowl XLIX Logo.png",
+  "source_url": "https://en.wikipedia.org/wiki/File:Super_Bowl_XLIX_Logo.png",
+  "team": "NFL",
+  "what": "Super Bowl XLIX logo",
+  "worn": "chest patch (moulded chrome)"
+ },
+ "SB_XLV": {
+  "colors": "#E4E4E4 #CCCCCC #B4B4B4",
+  "file": "SB_XLV.webp",
+  "license": "Fair use (non-free)",
+  "render": "svg",
+  "size": [
+   750,
+   1000
+  ],
+  "source_title": "Super Bowl XLV Logo.svg",
+  "source_url": "https://en.wikipedia.org/wiki/File:Super_Bowl_XLV_Logo.svg",
+  "team": "NFL",
+  "what": "Super Bowl XLV logo",
+  "worn": "chest patch (moulded chrome)"
+ },
+ "SB_XLVI": {
+  "colors": "#FCFCFC #CCCCCC #3C5454",
+  "file": "SB_XLVI.webp",
+  "license": "Fair use (non-free)",
+  "render": "svg",
+  "size": [
+   884,
+   1000
+  ],
+  "source_title": "Super Bowl XLVI Logo.svg",
+  "source_url": "https://en.wikipedia.org/wiki/File:Super_Bowl_XLVI_Logo.svg",
+  "team": "NFL",
+  "what": "Super Bowl XLVI logo",
+  "worn": "chest patch (moulded chrome)"
+ },
+ "SB_XLVII": {
+  "colors": "#FCFCFC #E4E4E4 #3C546C",
+  "file": "SB_XLVII.webp",
+  "license": "Fair use (non-free)",
+  "render": "svg",
+  "size": [
+   1000,
+   992
+  ],
+  "source_title": "Super Bowl XLVII logo.svg",
+  "source_url": "https://en.wikipedia.org/wiki/File:Super_Bowl_XLVII_logo.svg",
+  "team": "NFL",
+  "what": "Super Bowl XLVII logo",
+  "worn": "chest patch (moulded chrome)"
+ },
+ "SB_XLVIII": {
+  "colors": "#3C5454 #E4E4E4 #CCCCE4",
+  "file": "SB_XLVIII.webp",
+  "license": "Fair use (non-free)",
+  "render": "svg",
+  "size": [
+   1000,
+   920
+  ],
+  "source_title": "Super Bowl XLVIII logo.svg",
+  "source_url": "https://en.wikipedia.org/wiki/File:Super_Bowl_XLVIII_logo.svg",
+  "team": "NFL",
+  "what": "Super Bowl XLVIII logo",
+  "worn": "chest patch (moulded chrome)"
+ },
+ "SB_XV": {
+  "colors": "#CC9C0C #84540C #843C0C",
+  "file": "SB_XV.webp",
+  "license": "Public domain [trademarked]",
+  "render": "thumb.php",
+  "size": [
+   1000,
+   675
+  ],
+  "source_title": "Super Bowl XV Logo.svg",
+  "source_url": "https://commons.wikimedia.org/wiki/File:Super_Bowl_XV_Logo.svg",
+  "team": "NFL",
+  "what": "Super Bowl XV logo",
+  "worn": "not worn as a patch"
+ },
+ "SB_XVI": {
+  "colors": "#FCE49C #242424 #E49C0C",
+  "file": "SB_XVI.webp",
+  "license": "Public domain [trademarked]",
+  "render": "thumb.php",
+  "size": [
+   1000,
+   424
+  ],
+  "source_title": "Super Bowl XVI Logo.svg",
+  "source_url": "https://commons.wikimedia.org/wiki/File:Super_Bowl_XVI_Logo.svg",
+  "team": "NFL",
+  "what": "Super Bowl XVI logo",
+  "worn": "not worn as a patch"
+ },
+ "SB_XVII": {
+  "colors": "#0C549C #E42424 #FCFCFC",
+  "file": "SB_XVII.webp",
+  "license": "Fair use (non-free)",
+  "render": "svg",
+  "size": [
+   1000,
+   431
+  ],
+  "source_title": "Super Bowl XVII Logo.svg",
+  "source_url": "https://en.wikipedia.org/wiki/File:Super_Bowl_XVII_Logo.svg",
+  "team": "NFL",
+  "what": "Super Bowl XVII logo",
+  "worn": "not worn as a patch"
+ },
+ "SB_XVIII": {
+  "colors": "#0C6CB4 #FCFCFC #E40C54",
+  "file": "SB_XVIII.webp",
+  "license": "Fair use (non-free)",
+  "render": "svg",
+  "size": [
+   1000,
+   501
+  ],
+  "source_title": "Super Bowl XVIII Logo.svg",
+  "source_url": "https://en.wikipedia.org/wiki/File:Super_Bowl_XVIII_Logo.svg",
+  "team": "NFL",
+  "what": "Super Bowl XVIII logo",
+  "worn": "not worn as a patch"
+ },
+ "SB_XX": {
+  "colors": "#0C3C6C #FCFCFC #CC0C54",
+  "file": "SB_XX.webp",
+  "license": "Fair use (non-free)",
+  "render": "thumb.php",
+  "size": [
+   1000,
+   627
+  ],
+  "source_title": "Super Bowl XX Logo.svg",
+  "source_url": "https://en.wikipedia.org/wiki/File:Super_Bowl_XX_Logo.svg",
+  "team": "NFL",
+  "what": "Super Bowl XX logo",
+  "worn": "not worn as a patch"
+ },
+ "SB_XXI": {
+  "colors": "#9C0C54 #0C549C #FCFCFC",
+  "file": "SB_XXI.webp",
+  "license": "Fair use (non-free)",
+  "render": "svg",
+  "size": [
+   1000,
+   879
+  ],
+  "source_title": "Super Bowl XXI Logo.svg",
+  "source_url": "https://en.wikipedia.org/wiki/File:Super_Bowl_XXI_Logo.svg",
+  "team": "NFL",
+  "what": "Super Bowl XXI logo",
+  "worn": "not worn as a patch"
+ },
+ "SB_XXII": {
+  "colors": "#FCFCFC #CCE4FC #54B43C",
+  "file": "SB_XXII.webp",
+  "license": "Public domain [trademarked]",
+  "render": "thumb.php",
+  "size": [
+   1000,
+   713
+  ],
+  "source_title": "Super Bowl XXII Logo.svg",
+  "source_url": "https://commons.wikimedia.org/wiki/File:Super_Bowl_XXII_Logo.svg",
+  "team": "NFL",
+  "what": "Super Bowl XXII logo",
+  "worn": "not worn as a patch"
+ },
+ "SB_XXIII": {
+  "colors": "#0C3C6C #E42424 #FCFCFC",
+  "file": "SB_XXIII.webp",
+  "license": "Public domain [trademarked]",
+  "render": "thumb.php",
+  "size": [
+   1000,
+   454
+  ],
+  "source_title": "Super Bowl XXIII Logo.svg",
+  "source_url": "https://en.wikipedia.org/wiki/File:Super_Bowl_XXIII_Logo.svg",
+  "team": "NFL",
+  "what": "Super Bowl XXIII logo",
+  "worn": "not worn as a patch"
+ },
+ "SB_XXIV": {
+  "colors": "#FCFCFC #0C3C6C #E42424",
+  "file": "SB_XXIV.webp",
+  "license": "Public domain [trademarked]",
+  "render": "thumb.php",
+  "size": [
+   1000,
+   949
+  ],
+  "source_title": "Super Bowl XXIV Logo.svg",
+  "source_url": "https://commons.wikimedia.org/wiki/File:Super_Bowl_XXIV_Logo.svg",
+  "team": "NFL",
+  "what": "Super Bowl XXIV logo",
+  "worn": "not worn as a patch"
+ },
+ "SB_XXIX": {
+  "colors": "#5484CC #9C0C54 #FC9C54",
+  "file": "SB_XXIX.webp",
+  "license": "Fair use (non-free)",
+  "render": "svg",
+  "size": [
+   836,
+   1000
+  ],
+  "source_title": "Super Bowl XXIX Logo.svg",
+  "source_url": "https://en.wikipedia.org/wiki/File:Super_Bowl_XXIX_Logo.svg",
+  "team": "NFL",
+  "what": "Super Bowl XXIX logo",
+  "worn": "not worn as a patch"
+ },
+ "SB_XXV": {
+  "colors": "#0C0C84 #CCCCCC #CC240C",
+  "file": "SB_XXV.webp",
+  "license": "Public domain [trademarked]",
+  "render": "thumb.php",
+  "size": [
+   891,
+   1000
+  ],
+  "source_title": "Super Bowl XXV.svg",
+  "source_url": "https://commons.wikimedia.org/wiki/File:Super_Bowl_XXV.svg",
+  "team": "NFL",
+  "what": "Super Bowl XXV logo",
+  "worn": "chest patch (embroidered)"
+ },
+ "SB_XXVI": {
+  "colors": "#0C549C #FCFCFC #E42424",
+  "file": "SB_XXVI.webp",
+  "license": "Fair use (non-free)",
+  "render": "thumb.php",
+  "size": [
+   1000,
+   664
+  ],
+  "source_title": "Super Bowl XXVI logo.svg",
+  "source_url": "https://en.wikipedia.org/wiki/File:Super_Bowl_XXVI_logo.svg",
+  "team": "NFL",
+  "what": "Super Bowl XXVI logo",
+  "worn": "not worn as a patch"
+ },
+ "SB_XXVII": {
+  "colors": "#0C5484 #FCFCFC #9C2454",
+  "file": "SB_XXVII.webp",
+  "license": "Fair use (non-free)",
+  "render": "thumb.php",
+  "size": [
+   974,
+   1000
+  ],
+  "source_title": "Super Bowl XXVII Logo.svg",
+  "source_url": "https://en.wikipedia.org/wiki/File:Super_Bowl_XXVII_Logo.svg",
+  "team": "NFL",
+  "what": "Super Bowl XXVII logo",
+  "worn": "not worn as a patch"
+ },
+ "SB_XXVIII": {
+  "colors": "#240C54 #0C84B4 #FCB43C",
+  "file": "SB_XXVIII.webp",
+  "license": "Fair use (non-free)",
+  "render": "thumb.php",
+  "size": [
+   1000,
+   765
+  ],
+  "source_title": "Super Bowl XXVIII logo.svg",
+  "source_url": "https://en.wikipedia.org/wiki/File:Super_Bowl_XXVIII_logo.svg",
+  "team": "NFL",
+  "what": "Super Bowl XXVIII logo",
+  "worn": "not worn as a patch"
+ },
+ "SB_XXX": {
+  "colors": "#FCFCFC #E49C24 #240C24",
+  "file": "SB_XXX.webp",
+  "license": "Fair use (non-free)",
+  "render": "svg",
+  "size": [
+   1000,
+   511
+  ],
+  "source_title": "Super Bowl XXX logo.svg",
+  "source_url": "https://en.wikipedia.org/wiki/File:Super_Bowl_XXX_logo.svg",
+  "team": "NFL",
+  "what": "Super Bowl XXX logo",
+  "worn": "not worn as a patch"
+ },
+ "SB_XXXI": {
+  "colors": "#0C246C #FCB40C #843C84",
+  "file": "SB_XXXI.webp",
+  "license": "Fair use (non-free)",
+  "render": "svg",
+  "size": [
+   1000,
+   832
+  ],
+  "source_title": "Super Bowl XXXI Logo.svg",
+  "source_url": "https://en.wikipedia.org/wiki/File:Super_Bowl_XXXI_Logo.svg",
+  "team": "NFL",
+  "what": "Super Bowl XXXI logo",
+  "worn": "not worn as a patch"
+ },
+ "SB_XXXII": {
+  "colors": "#0C3C6C #FCB40C #FCFCFC",
+  "file": "SB_XXXII.webp",
+  "license": "Fair use (non-free)",
+  "render": "thumb.php",
+  "size": [
+   1000,
+   748
+  ],
+  "source_title": "Super Bowl XXXII Logo.svg",
+  "source_url": "https://en.wikipedia.org/wiki/File:Super_Bowl_XXXII_Logo.svg",
+  "team": "NFL",
+  "what": "Super Bowl XXXII logo",
+  "worn": "chest patch (embroidered)"
+ },
+ "SB_XXXIII": {
+  "colors": "#0C3C6C #FCFCFC #FCB424",
+  "file": "SB_XXXIII.webp",
+  "license": "Fair use (non-free)",
+  "render": "thumb.php",
+  "size": [
+   1000,
+   657
+  ],
+  "source_title": "Super Bowl XXXIII Logo.svg",
+  "source_url": "https://en.wikipedia.org/wiki/File:Super_Bowl_XXXIII_Logo.svg",
+  "team": "NFL",
+  "what": "Super Bowl XXXIII logo",
+  "worn": "chest patch (embroidered)"
+ },
+ "SB_XXXIV": {
+  "colors": "#0C2454 #FCFCFC #6C3C3C",
+  "file": "SB_XXXIV.webp",
+  "license": "Fair use (non-free)",
+  "render": "thumb.php",
+  "size": [
+   1000,
+   977
+  ],
+  "source_title": "Super Bowl XXXIV Logo.svg",
+  "source_url": "https://en.wikipedia.org/wiki/File:Super_Bowl_XXXIV_Logo.svg",
+  "team": "NFL",
+  "what": "Super Bowl XXXIV logo",
+  "worn": "chest patch (embroidered)"
+ },
+ "SB_XXXIX": {
+  "colors": "#243C6C #FCFCFC #84B4E4",
+  "file": "SB_XXXIX.webp",
+  "license": "Fair use (non-free)",
+  "render": "svg",
+  "size": [
+   1000,
+   696
+  ],
+  "source_title": "Super Bowl XXXIX Logo.svg",
+  "source_url": "https://en.wikipedia.org/wiki/File:Super_Bowl_XXXIX_Logo.svg",
+  "team": "NFL",
+  "what": "Super Bowl XXXIX logo",
+  "worn": "chest patch (embroidered)"
+ },
+ "SB_XXXV": {
+  "colors": "#CCCC9C #0C2454 #E46C0C",
+  "file": "SB_XXXV.webp",
+  "license": "Fair use (non-free)",
+  "render": "thumb.php",
+  "size": [
+   1000,
+   958
+  ],
+  "source_title": "Super Bowl XXXV Logo.svg",
+  "source_url": "https://en.wikipedia.org/wiki/File:Super_Bowl_XXXV_Logo.svg",
+  "team": "NFL",
+  "what": "Super Bowl XXXV logo",
+  "worn": "chest patch (embroidered)"
+ },
+ "SB_XXXVI": {
+  "colors": "#FCFCFC #B4CCCC #0C3C84",
+  "file": "SB_XXXVI.webp",
+  "license": "Fair use (non-free)",
+  "render": "svg",
+  "size": [
+   1000,
+   941
+  ],
+  "source_title": "Super Bowl XXXVI Logo.svg",
+  "source_url": "https://en.wikipedia.org/wiki/File:Super_Bowl_XXXVI_Logo.svg",
+  "team": "NFL",
+  "what": "Super Bowl XXXVI logo",
+  "worn": "chest patch (embroidered)"
+ },
+ "SB_XXXVII": {
+  "colors": "#0C2454 #FCFCFC #FCCC0C",
+  "file": "SB_XXXVII.webp",
+  "license": "Fair use (non-free)",
+  "render": "svg",
+  "size": [
+   1000,
+   770
+  ],
+  "source_title": "Super Bowl XXXVII Logo.svg",
+  "source_url": "https://en.wikipedia.org/wiki/File:Super_Bowl_XXXVII_Logo.svg",
+  "team": "NFL",
+  "what": "Super Bowl XXXVII logo",
+  "worn": "chest patch (embroidered)"
+ },
+ "SB_XXXVIII": {
+  "colors": "#0C243C #FCCC0C #FCFCFC",
+  "file": "SB_XXXVIII.webp",
+  "license": "Fair use (non-free)",
+  "render": "thumb.php",
+  "size": [
+   1000,
+   897
+  ],
+  "source_title": "Super Bowl XXXVIII Logo.svg",
+  "source_url": "https://en.wikipedia.org/wiki/File:Super_Bowl_XXXVIII_Logo.svg",
+  "team": "NFL",
+  "what": "Super Bowl XXXVIII logo",
+  "worn": "chest patch (embroidered)"
+ },
  "SEA": {
   "colors": "#0C243C #FCFCFC #9CB4B4",
   "file": "SEA.png",
