@@ -7,7 +7,8 @@
 //   _        applies to all of the team's jerseys, the others to one jersey id
 //   font     letter set, c = fill (default: the number's fill), o = [outline, outer], w = their widths as
 //            fractions of the letter height (default 0.045 each), h = letter height in metres (default 0.055),
-//            arch, track (extra spacing), text (fixed text instead of the player's name)
+//            arch, track (extra spacing), text (fixed text instead of the player's name), face = fill pattern
+//            (as numPattern in teams.js, its step in letter heights)
 const W = '#FFFFFF', BK = '#0B0B0B';
 export const NAMEPLATES = {
   // ── AFC East ──
@@ -40,7 +41,7 @@ export const NAMEPLATES = {
   // ── NFC North ──
   CHI: { _: { font: 'bearsPlate' }, navy: { o: ['#E64100'], w: [0.045] }, white: { o: ['#E64100'], w: [0.045] }, orange: { o: ['#0B162A'], w: [0.045] },
     throwback: { font: 'blockPlate' }, monsters: { font: 'bearsRivPlate', c: W } },
-  DET: { _: { font: 'lionsPlate' }, black: { c: '#E4E7EA' }, concrete: { c: '#202225' } },
+  DET: { _: { font: 'lionsPlate' }, black: { c: '#E4E7EA' }, concrete: { c: '#202225', face: { t: 'weave', c: '#3E4248', step: 0.065 } } },
   GB: { _: { font: 'packersPlate' }, riv: { font: 'packersRivPlate', c: '#FFB612' } },
   MIN: { _: { font: 'vikingsPlate' }, classic: { font: 'blockPlate' }, riv: { c: '#F1EBD8' } },
   // ── NFC South ──
@@ -60,7 +61,7 @@ export function applyNameplates(teams) {
     const N = NAMEPLATES[t.id];
     if (!N) continue;
     for (const j of t.jerseys) {
-      for (const k of Object.keys(j)) if (/^plate($|Font|Color|Outline|O|Arch|Tracking|ScaleX|H|Bar|Text)$/.test(k)) delete j[k];
+      for (const k of Object.keys(j)) if (/^plate($|Font|Color|Outline|O|Arch|Tracking|ScaleX|H|Bar|Text|Pattern)$/.test(k)) delete j[k];
       const n = { ...N._, ...N[j.id] };
       j.plateFont = n.font;
       if (n.c) j.plateColor = n.c;
@@ -69,6 +70,7 @@ export function applyNameplates(teams) {
       if (n.arch) j.plateArch = n.arch;
       if (n.track) j.plateTracking = n.track;
       if (n.text) j.plateText = n.text;
+      if (n.face) j.platePattern = n.face;
     }
   }
 }

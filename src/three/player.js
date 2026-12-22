@@ -811,7 +811,8 @@ export class Player {
     if (plateName) {
       this.lettering(torso, back((plateTop + plateBot) / 2), plateName.toUpperCase(), plateH,
         [jersey.plateColor || backColors[0], ...(jersey.plateOutline || [])], plate,
-        { tracking: jersey.plateTracking ?? (letterStyle(plate) ? 0 : 0.05), arch, scaleX: jersey.plateScaleX || 1, maxW: jersey.plateMaxW ?? 0.295, o1: plO1, o2: plO2, style: jersey.plateStyle || numStyle,
+        { tracking: jersey.plateTracking ?? (letterStyle(plate) ? 0 : 0.05), arch, scaleX: jersey.plateScaleX || 1, maxW: jersey.plateMaxW ?? 0.295,
+          fillPattern: numeralPattern(jersey.platePattern), patternKey: jersey.platePattern ? JSON.stringify(jersey.platePattern) : null, o1: plO1, o2: plO2, style: jersey.plateStyle || numStyle,
           bar: jersey.plateBar === false || !letterStyle(plate) ? null : jersey.base });
     }
     const numTop = plateBot - plOut - 0.09 * Hout - numOut;
