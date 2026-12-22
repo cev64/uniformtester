@@ -107,7 +107,7 @@ JX = JX - _rad * (0.007 * _in)[:, None]
 _tor = np.zeros(JP.n); _tor[np.unique(JP.Q[JP.panel < 2])] = 1; _tor = _tor[jersey['par']].min(1)
 _dirn = pc.smooth(pc.normals(JX, jersey['NQ']), jersey['NQ'], 12, 0.6); _dirn /= np.linalg.norm(_dirn, axis=1, keepdims=True)
 JX = JX + _dirn * (player_folds.jersey_folds(JX, pg.YC, R.SHZ - 0.112, R.SHZ - 0.17, waist.z0, lambda h: soften(h, jersey['NQ'], 5, -1)) * _tor * ss(3.5, 6, _row))[:, None]
-JX = pg.fair_underarm(JP, JX, jersey['NQ'], jersey['par'], R, col)
+JX = pg.fair_underarm(JP, JX, jersey['NQ'], jersey['par'], R, col, pants_f, waist)
 PX = pc.smooth(pants['X'], pants['NQ'], 3, 0.45, mu=-0.47)
 JN, PN = pc.normals(JX, jersey['NQ']), pc.normals(PX, pants['NQ'])
 BV, BQ, BA = pg.catmull(B['verts'], B['faces'], 1, {k: B[k] for k in ('arm', 'leg', 'head', 'hand')})
@@ -220,7 +220,7 @@ for s in 'LR':
 q2, sc2 = pattern_layout(W, JP.Q, JP.panel, JP.U, vsl, {'sleeve': [2, 3]}, {'sleeve': (sc.mean(), SLEN)})
 uv1 = np.where(torso[:, None, None], q1, q2); meta['pattern'].update(sc1); meta['pattern'].update(sc2)
 FQ = jersey['NQ']; fuv, fuv1 = fine_corners(uv0), fine_corners(uv1); fpan = np.repeat(JP.panel, 4)
-ao = soften(occlusion(JX, JN), FQ, 6) * cavity(JX, JN, FQ, 1.6)
+ao = soften(occlusion(JX, JN), FQ, 6) * cavity(JX, JN, FQ, 2.3)
 colr = np.stack([ao, 0 * ao, 0 * ao], 1)
 for name, sel in (('jersey', fpan < 2), ('sleeve', fpan >= 2)):
     meshes.append(dict(name=name, material=name, **weld(JX, JN, FQ[sel], fuv[sel], fuv1[sel], colr)))

@@ -67,20 +67,20 @@ def jersey_folds(P, yc, z_arm, z_pad, z_waist, even=lambda h: h):
             p0 = (sg * (.205 + j(.006)), z_arm - .012 + .010 * ang)
             p2 = (p0[0] - sg * L * np.cos(ang), p0[1] + L * np.sin(ang))
             p1 = ((p0[0] + p2[0]) / 2, (p0[1] + p2[1]) / 2 - .010 + j(.006))
-            H.add(fold(A, p0, p1, p2, h * (1 + j(.3)), .0055, .010 + j(.002)))
+            H.add(fold(A, p0, p1, p2, 1.45 * h * (1 + j(.3)), .0055, .010 + j(.002)))
         # the same behind, toward the shoulder blade and down the back
         for ang, L, h in ((14, .085, .0034), (-12, .115, .0046), (-38, .140, .0050), (-60, .135, .0042)):
             ang = np.radians(ang + j(5)); L *= 1 + j(.12)
             p0 = (sg * (.330 + j(.006)), z_arm - .014 + .010 * ang)
             p2 = (p0[0] + sg * L * np.cos(ang), p0[1] + L * np.sin(ang))
             p1 = ((p0[0] + p2[0]) / 2, (p0[1] + p2[1]) / 2 - .010 + j(.006))
-            H.add(fold(A, p0, p1, p2, h * (1 + j(.3)), .0055, .010 + j(.002)))
+            H.add(fold(A, p0, p1, p2, 1.45 * h * (1 + j(.3)), .0055, .010 + j(.002)))
         # drag: from the lower edge of the pads down and in toward the waist
         for a0, a1, dz, h in ((.165, .115, .205, .0040), (.130, .070, .190, .0036), (.215, .175, .200, .0036), (.085, .030, .150, .0026),
                               (.375, .420, .200, .0040), (.420, .475, .185, .0036), (.330, .360, .205, .0034)):
             z0 = z_pad - .015 + j(.012)
             p0, p2 = (sg * (a0 + j(.008)), z0), (sg * (a1 + j(.012)), z0 - dz * (1 + j(.1)))
-            H.add(fold(A, p0, (sg * ((a0 + a1) / 2 + .012), z0 - dz * .5), p2, h, .008, .013, attack=.3, release=.4))
+            H.add(fold(A, p0, (sg * ((a0 + a1) / 2 + .012), z0 - dz * .5), p2, 1.45 * h, .008, .013, attack=.3, release=.4))
         # compression: the trunk creases at the side above the waistband. The creases run out of two or three
         # knots, never evenly: long ones that sag toward the belly, short ones between them
         for (dz, tilt, reach, h, w) in (COMP_L if sg > 0 else COMP_R):
@@ -105,4 +105,4 @@ def jersey_folds(P, yc, z_arm, z_pad, z_waist, even=lambda h: h):
     quiet = (1 - ss(.085, .125, f)) * ss(z_pad - .115, z_pad - .085, A[:, 1])
     H *= 1 - .72 * quiet
     # nothing over the deck of the pads
-    return 1.6 * H * (1 - ss(z_arm + .02, z_arm + .075, A[:, 1]))
+    return 1.75 * H * (1 - ss(z_arm + .02, z_arm + .075, A[:, 1]))

@@ -337,7 +337,7 @@ export class Player {
     const accent = L < 0.09 ? '#E9EAEB' : '#101113';
     const G = m.glove.userData.u;
     G.uPalm.value.set(accent);
-    G.uTrim.value.set(light ? shade(glove, -0.12) : shade(glove, 0.12));
+    G.uTrim.value.set(light ? shade(glove, -0.12) : L < 0.02 ? '#26272A' : shade(glove, 0.12));
     G.uTab.value.set(L > 0.6 ? '#101113' : '#F1F1F1');
     const cleat = player.cleats === 'auto'
       ? (luminance(socks.base) > 0.5 ? '#F2F2F2' : '#151515')
