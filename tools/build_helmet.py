@@ -312,8 +312,8 @@ def mir_dent(P, *a):
 _LEDGE = [(.1165, .0450, -.0260), (.1120, .0700, -.0180), (.1000, .0980, -.0100), (.0820, .1230, -.0040), (.0650, .1390, .0005), (.0300, .1570, .0050)]
 CREASES = [
     # the fold that runs on from the tail of the brow vent
-    *mir_crease([(.1010, -.0430, .0660), (.1050, -.0290, .0650), (.1085, -.0150, .0632), (.1115, .0050, .0610)],
-                -1, .0022, .0030, .030, ends=(.30, .62)),
+    *mir_crease([(.1000, -.0460, .0668), (.1050, -.0290, .0655), (.1085, -.0120, .0640), (.1110, .0120, .0620), (.1105, .0380, .0600)],
+                -1, .0030, .0070, .036, ends=(.22, .55)),
     # raised crown band from behind the Flex panel to the rear ledge
     *mir_crease([(.0430, -.0560, .1180), (.0470, -.0300, .1270), (.0500, -.0050, .1290), (.0515, .0200, .1260), (.0530, .0450, .1190), (.0550, .0700, .1070),
                  (.0565, .0920, .0900), (.0575, .1090, .0720), (.0575, .1240, .0500), (.0565, .1340, .0280), (.0550, .1410, .0100)],
@@ -323,7 +323,7 @@ CREASES = [
     # the recessed pocket the facemask frame and its clips sit in
     *mir_crease([(.0790, -.1050, .0330), (.0950, -.0840, .0325), (.1075, -.0610, .0320), (.1165, -.0310, .0308), (.1185, -.0240, .0265), (.1212, -.0185, .0150), (.1215, -.0155, .0030),
                  (.1210, -.0175, -.0095), (.1170, -.0400, -.0195), (.1125, -.0570, -.0310), (.1095, -.0620, -.0450), (.1080, -.0640, -.0600), (.1050, -.0620, -.0800), (.1000, -.0560, -.1050), (.0960, -.0520, -.1250)],
-                1, .0028, .0030, .080, ends=(.10, 0)),
+                1, .0030, .0046, .080, ends=(.10, 0)),
 ]
 # hollows that lead the air into the vents (deepest on the lower lip)
 CREASES += [
@@ -908,7 +908,7 @@ def build_inside(loops):
     hard, soft = [], []
     for z, y0 in zip(zs, fr):
         y1 = y0 + .046
-        xo = shell_x(y0 + .012, z) - .0085
+        xo = min(shell_x(y, z) for y in (y0, y0 + .012, y1 - .008, y1)) - .0085
         xi = max(cheek_x(y0 + .008, z), cheek_x(y1 - .010, z) - .004) + .0025
         mid = xi + (xo - xi) * .24
         hard.append([(x, y, z) for y, x in rrect(y0, y1, mid, xo, .0055)])
@@ -1031,7 +1031,9 @@ def build_hardware(bars):
             return crown(1, .003, .86)(p, d) * (base_h - rib)
 
         patch(out, h, 'clip', 'Clips', r=.0012, spacing=.0022, both_sides=True, step=.0013, seat=-.0024)
-        lathe('Clips', 'clippad', [(.0086, 0), (.0086, .0012), (0, .0012)], P, n, 28)
+        w = reach - .0052
+        pad = on_tangent(fr, [(-.0084, -.0054), (-.0084, .0054), (-.0034, .0094), (w, .0094), (w, -.0094), (-.0034, -.0094)], [.004, .004, .005, .002, .002, .005])
+        patch(pad, lambda p, d: np.full(len(p), .0030), 'clippad', 'Clips', r=.0008, spacing=.006, both_sides=True, step=.0016, seat=-.0024)
         lathe('Clips', 'button', [(.0064, .0048), (.0064, .0064), (.0056, .0073), (.0040, .0073), (.0034, .0062), (.0034, .0062), (0, .0062)], P, n, 32)
         lathe('Clips', 'screw', [(.0020, .0062), (.0020, .0068), (0, .0068)], P, n, 6)
 
@@ -1155,7 +1157,7 @@ def build_chin():
     a, b = cup_point(A(math.radians(52)), A(math.radians(4)), -.0010), A([.1045, -.0745, -.0345])
     free = [a, *[a + (b - a) * t + A([.004, -.006, -.002]) * math.sin(math.pi * t) for t in (.25, .5, .75)], b]
     on = lift([(.1125, -.0600, -.0215), (.1170, -.0450, -.0135), (.1205, -.0290, -.0050)], .0016)
-    on += lift([(.1222, -.0125, .0065), (.1230, .0010, .0155), (.1215, .0150, .0245), (.1200, .0270, .0320)], .0018)
+    on += lift([(.1222, -.0125, .0065), (.1230, .0010, .0155), (.1215, .0130, .0236), (.1205, .0220, .0292)], .0018)
     C = spline(np.vstack([free, on]), .0025)
     nn = []
     L = poly_len(C)
@@ -1163,11 +1165,16 @@ def build_chin():
     for i, p in enumerate(C):
         w = float(S5(L[j] - .030, L[j] + .004, L[i]))
         nn.append(unit(out_n(p) * w + unit(A([p[0], p[1] + .030, 0])) * (1 - w)))
-    ribbon('Straps', 'strap', C, A(nn), .0165, .0016)
+    # rounded free end
+    r_ = .0165 / 2
+    s_ = np.unique(np.r_[L[L < L[-1] - r_], L[-1] - r_ * (1 - np.sin(np.linspace(0, math.pi / 2, 9)))])
+    at = lambda M: np.stack([np.interp(s_, L, M[:, k]) for k in range(3)], 1)
+    w_ = .0165 * np.sqrt(np.clip(1 - np.clip(1 - (L[-1] - s_) / r_, 0, 1) ** 2, .02, 1))
+    ribbon('Straps', 'strap', at(C), at(A(nn)), w_, .0016)
 
     # lower strap: cup → under the jaw → buckle
-    a = cup_point(A(math.radians(52)), A(math.radians(-34)), -.0010)
-    path = [a, a + A([.0150, .0060, -.0040]), (.0740, -.0600, -.1290), (.0900, -.0440, -.1270), (.1000, -.0290, -.1200)] + lift([(.1035, -.0170, -.1090), (.1050, -.0070, -.1010)], .0022)
+    a = cup_point(A(math.radians(38)), A(math.radians(-40)), -.0030)
+    path = [a, a + A([.0220, .0100, .0000]), (.0740, -.0600, -.1290), (.0900, -.0440, -.1270), (.1000, -.0290, -.1200)] + lift([(.1035, -.0170, -.1090), (.1050, -.0070, -.1010)], .0022)
     C = spline(A([np.asarray(p, float) for p in path]), .0025)
     L = poly_len(C); nn = []
     for i, p in enumerate(C):

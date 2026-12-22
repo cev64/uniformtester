@@ -428,7 +428,7 @@ if (uFlake > 0.) {
 #ifdef USE_CLEARCOAT
 if (uPeel > 0.) {
   float k = 1. - smoothstep(.0006, .0018, hPx);
-  if (k > 0.) clearcoatNormal = normalize(clearcoatNormal + hNoise(vShell / .0026) * .009 * uPeel * k);
+  if (k > 0.) clearcoatNormal = normalize(clearcoatNormal + hNoise(vShell / .0024) * .0035 * uPeel * k);
 }
 #endif`);
   };
@@ -510,7 +510,7 @@ export class Helmet {
       // powder-coated steel: even colour under a soft gloss
       mask: phys({ roughness: 0.42, metalness: 0, clearcoat: 0.8, clearcoatRoughness: 0.16 }),
       // quick-release clips: clear polycarbonate over a grey washer, nickel snap
-      clip: phys({ color: '#aab2b9', roughness: 0.1, clearcoat: 1, clearcoatRoughness: 0.06, opacity: 0.62, ...clearPlastic }),
+      clip: phys({ color: '#a7adb3', roughness: 0.1, clearcoat: 1, clearcoatRoughness: 0.06, opacity: 0.7, ...clearPlastic }),
       clippad: std({ color: '#55585c', roughness: 0.7 }),
       button: std({ color: '#d2d5d8', roughness: 0.22, metalness: 1 }),
       screw: std({ color: '#b4b8bc', roughness: 0.28, metalness: 1 }),
@@ -629,7 +629,9 @@ export class Helmet {
       // +x side: seen from outside, the front of the helmet is on the viewer's left
       const facing = sx > 0 ? 'left' : 'right';
       if (img?.image) {
-        const w = logo.size || 0.125, at = this.hitSide(sx, logo.at);
+        // The data's positions were set on an earlier shell; on this one the brow vent, the strap
+        // guide and the strap's tail are a little further back and up.
+        const w = logo.size || 0.125, [up, back] = logo.at || [0.5, 0.08], at = this.hitSide(sx, [up + 0.05, back + 0.08]);
         this.decal(at, w, (w * img.image.height) / img.image.width, img, film, Boolean(logo.faces && logo.faces !== facing));
         if (logo.spear) this.decal(at, w * 1.5, w * 0.75, this.canvasDecalTexture(spearCanvas(logo.spear, facing)), film);
       } else if (logo.t && logo.t !== 'none') {
