@@ -211,6 +211,13 @@ function loadModel() {
   return modelPromise;
 }
 
+// the image mirrored left to right
+function flipped(img) {
+  const c = document.createElement('canvas'); c.width = img.width; c.height = img.height;
+  const g = c.getContext('2d'); g.translate(c.width, 0); g.scale(-1, 1); g.drawImage(img, 0, 0);
+  return c;
+}
+
 export class Player {
   constructor(renderer) {
     this.aniso = Math.min(8, renderer.capabilities.getMaxAnisotropy());
@@ -451,8 +458,8 @@ export class Player {
     const style = opts.style || 'embroidered';
     const a = img.width / img.height;
     const wM = opts.heightM ? opts.heightM * a : widthM, hM = wM / a;
-    const key = `img|${texture.uuid}|${style}|${Math.round(wM * 1000)}`;
-    const built = cached(key, () => imageApplique(img, { style, pxPerMm: img.width / (wM * 1000), maxPx: wM > 0.12 ? 1024 : 512 }));
+    const key = `img|${texture.uuid}|${style}|${Math.round(wM * 1000)}${opts.mirror ? '|m' : ''}`;
+    const built = cached(key, () => imageApplique(opts.mirror ? flipped(img) : img, { style, pxPerMm: img.width / (wM * 1000), maxPx: wM > 0.12 ? 1024 : 512 }));
     const { map, normal } = this.appliqueTextures(built);
     const [px, py] = built.padFrac;
     this.decal(meshes, hit, wM / (1 - 2 * px), hM / (1 - 2 * py), map, { ...opts, finish: style, normal });
@@ -729,20 +736,23 @@ export class Player {
     const tag = tags.find((q) => !q.at && q.on !== 'collar'), tagOut = !!tag;
     // Back collar tags (one, or a list). Default: on the outside just under the seam (real only for BUF, LAR, WAS, HOU);
     // at: 'inside' prints it on the inner back neck (most phrase tags); at: 'hidden' leaves it off.
+    // on: 'collar' sews a tag (text or logo) on the band itself
+    const onCollar = () => this.raycast(collar, new THREE.Vector3(0, (seam + collarTop) / 2, -0.6), new THREE.Vector3(0, 0, 1));
     for (const q of tags) {
       if (q.at === 'hidden') continue;
       if (q.img && !q.at) {
         // a logo tag (e.g. the Bills' buffalo): an image key, w = width in metres (default 0.05); with bg it sits on a
         // label of that colour
-        const t = logos[logoKey(q.img)], tw = q.w || 0.05;
+        const t = logos[logoKey(q.img)], tw = q.w || 0.05, onC = q.on === 'collar', meshes = onC ? collar : torso;
+        const place = (h) => (onC ? onCollar() : back(seam - 0.006 - h / 2));
         if (t?.image && q.bg) {
           const c = tagCanvas(t.image, q);
-          this.canvasDecal(torso, back(seam - 0.006 - (tw * c.height / c.width) / 2), tw, c, { style: q.style || 'embroidered', key: JSON.stringify(q) });
-        } else if (t?.image) this.image(torso, back(seam - 0.006 - (tw * t.image.height / t.image.width) / 2), tw, t, { style: q.style || 'embroidered' });
+          this.canvasDecal(meshes, place(tw * c.height / c.width), tw, c, { style: q.style || 'embroidered', key: JSON.stringify(q) });
+        } else if (t?.image) this.image(meshes, place(tw * t.image.height / t.image.width), tw, t, { style: q.style || 'embroidered' });
       } else if (q.s) {
         const th = q.h || (q.s.length > 12 ? 0.012 : 0.016);
         const lopts = { tracking: q.tracking ?? 0.08, bg: q.bg || null, border: q.border || null, bgW: q.w ? q.w / th : 0, bgH: q.stripH ? q.stripH / th : 0, bgR: q.round ?? 0.18, style: q.style || 'pressed' };
-        if (!q.at && q.on === 'collar') this.lettering(collar, this.raycast(collar, new THREE.Vector3(0, (seam + collarTop) / 2, -0.6), new THREE.Vector3(0, 0, 1)), q.s, th, [q.c], q.font || 'block', lopts);
+        if (!q.at && q.on === 'collar') this.lettering(collar, onCollar(), q.s, th, [q.c], q.font || 'block', lopts);
         else if (!q.at) this.lettering(torso, back(seam - 0.006 - (q.stripH || th) / 2), q.s, th, [q.c], q.font || 'block', lopts);
         else if (q.at === 'inside') {
           // aim from inside the neck at the inner face of the back, reading from the front
@@ -781,6 +791,7 @@ export class Player {
 
     // TV numbers: on top of the shoulders, or on the outside of the sleeves
     // tvNum: their own [fill, outline, outer]; tvO: outline widths; tvPattern: fill pattern (false = plain);
+    // tvAt: [outward, forward] in metres from the default place on the shoulder (negative = toward the neck / back)
     // tvH: height (m); sleeve numbers: tvUp = cm of cloth between the hem and the foot of the figures
     const tvColors = jersey.tvNum || colors.slice(0, 2);
     const tvPat = jersey.tvPattern === undefined ? jersey.numPattern : jersey.tvPattern || null;
@@ -797,7 +808,8 @@ export class Player {
       if (jersey.tv === 'shoulder') {
         // on the crown of the pad cap, which slopes down and out from the neck: aim from above and outside
         const d = new THREE.Vector3(sx * 0.45, 1, 0).normalize();
-        const crown = sh.clone().add(new THREE.Vector3(sx * 0.005, 0.07, 0));
+        const [tvOut, tvFwd] = jersey.tvAt || [0, 0];
+        const crown = sh.clone().add(new THREE.Vector3(sx * (0.005 + tvOut), 0.07, tvFwd));
         const hit = this.raycast([...sleeves, ...torso], crown.clone().add(d.clone().multiplyScalar(0.6)), d.clone().negate());
         this.lettering([...sleeves, ...torso], hit, num, jersey.tvH || 0.085, tvColors, font, { ...tvOpts, up: new THREE.Vector3(0, 0, -1), minDot: 0.2 });
       } else if (jersey.tv === 'sleeve') {
@@ -852,7 +864,10 @@ export class Player {
         if (c) this.canvasDecal(sleeves, hit, 0.075, c, { key: JSON.stringify(jersey.sleevePatch) + sx });
       }
       if (jersey.sleeveLogo) {
-        this.image(sleeves, sleeveAt(jersey.sleeveLogoAt, 0.18), jersey.sleeveLogoSize || 0.075, logos[logoKey(jersey.sleeveLogo)]);
+        // sleeveLogoFaces: which way the artwork points; it is mirrored on the arm where it would point backwards
+        // (seen from outside, forward is to the left on the player's left arm and to the right on his right arm)
+        const mirror = jersey.sleeveLogoFaces === (sx > 0 ? 'right' : 'left');
+        this.image(sleeves, sleeveAt(jersey.sleeveLogoAt, 0.18), jersey.sleeveLogoSize || 0.075, logos[logoKey(jersey.sleeveLogo)], { mirror });
       }
       // Nike swoosh on each sleeve, pointing forward on both sides
       if (jersey.swoosh !== false) {
