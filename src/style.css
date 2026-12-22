@@ -453,6 +453,15 @@ dialog { color: inherit; border: 0; padding: 0; background: var(--bg); }
   .board { display: grid; grid-template-columns: 1fr 1fr; gap: 0 32px; }
 }
 
+/* phones, two players: leave the height to them */
+@media (max-width: 699px) and (min-height: 500px) {
+  [data-mode="matchup"] .side .status { display: none; }
+}
+@media (max-width: 699px) and (min-height: 500px) and (max-height: 740px) {
+  [data-mode="matchup"] .crest { display: none; }
+  [data-mode="matchup"] .side { --name: 36px; }
+}
+
 /* phone on its side: the dock becomes a panel on the right */
 @media (max-height: 499px) {
   :root { --panel: min(46vw, 400px); --free: calc(100vw - var(--panel)); --shot: 128px; }

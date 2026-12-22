@@ -103,9 +103,10 @@ or look announced but not yet worn.
 - **Helmets** (`helmets[]`: `id, name, tag, shell, finish, mask, stripe, logo`):
   `finish` is `gloss | matte | satin | metallic | chrome`; `mask` is the facemask
   colour (`null` = no mask) and `maskStyle` picks `2BD | 2EG | 3BD`. `logo` is a
-  real mark `{ img, faces: 'left' | 'right' }` or a drawn one (`t: 'horn' |
-  'ramhorn' | 'wing' | 'bullhorn' | 'text' | ...`), with `size` (m) and `at`
-  (`[up, back]` on the shell). Also `chinstrap`, `cup`, `numbers`/`numAt`,
+  real mark `{ img, faces: 'left' | 'right' }`, with `size` (m) and `at`
+  (`[up, back]` on the shell); `left` names separate artwork for the player's
+  left side, for marks with a letter in them (Ravens). `t: 'none'` leaves the
+  shell bare. Also `chinstrap`, `cup`, `numbers`/`numAt`,
   `pattern`, and `nameplate: { bg, fg, text }` for the front bumper (documented
   in the header of `src/three/helmet.js`). Stripe entries may carry a third
   value, a grout colour for tiled stripes.
@@ -114,7 +115,7 @@ or look announced but not yet worn.
   print`), `collar` bands, `tv` (TV numbers on the `shoulder` or `sleeve`),
   `sleeve` (cap, top colour with optional halftone fade, `stripes`, `from`,
   `pattern`), `loop`/`loopPattern`/`loopAt` arm-top stripes, `panels`
-  (`yoke, sides, vstripes, wing`), `sweep` (raglan, horn and bullhorn
+  (`yoke, sides, neck, vbars, wing, shapes`), `sweep` (raglan, horn and bullhorn
   graphics across the sleeve seam), `collarFeathers`, `fade`, `swoosh`,
   `jockTag`, and chest graphics: `word` (text or `img` wordmark),
   `chestLogo`/`chestLogoAt`/`chestLogoSize`, `sleeveLogo`/`sleeveLogoSize`,
@@ -132,8 +133,9 @@ or look announced but not yet worn.
   polygons `{ shapes, out, lift }`.
 - **Pants** (`pants[]`): `base`, `stripe` (plus `stripeStart`, `stripeTaper`),
   `hipLogo`, `hipStyle`, `swoosh`, `fade`, `pattern`. **Socks**
-  (`socks[]`): `base`, `stripes` with `stripesFrom` (cm from the foot), and
-  `lower` (`[colour, cm]` foot colour). Both take `tag` and `debut`.
+  (`socks[]`): `base`, `stripes` with `stripesFrom` (cm from the top of the sock;
+  the first 6 cm or so sit under the pants), and
+  `lower` (`[colour, cm]`: the colour from there down). Both take `tag` and `debut`.
 - **Looks** (`looks[]`): `{ name, h, j, p, s }` reference a helmet, jersey,
   pants and socks `id`; plus `status` (`'worn'` or omitted) or a `debut` date,
   and a free-text `note`. Combinations that match no look are labelled

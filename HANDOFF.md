@@ -49,3 +49,21 @@ Superseded from earlier rounds: the "accepted" helmet and player, the turf, the 
 
 ## 5. Open
 
+**Artwork nobody could source** (never draw it: ask the user for a file, then add it to `public/logos`)
+- TB pirate ship; SEA 1983 throwback head; NO 60th, SF 80th and HOU 25th season patches; LAR Thanksgiving patch.
+- JAX Prowler cat, GB and NE monograms (NE Nor'easter sleeves use slab letters), TEN "WE" tag, IND "C".
+- `PHI_tb` is cut off at its right edge; BAL's sleeve crest is a drawn stand-in with a square top.
+
+**Known gaps**
+- DEN "5280" on the pants stripe, GB ear-hole stitching, one-game and captain patches are not modelled.
+- MIN Rivalries wordmark and the script bumpers (JAX "Duuuval") use a similar font.
+- BUF collar bands end square; photos show a nearly vertical cut.
+- PIT 1933 front number sits slightly high (height is set in `player.js`).
+- A digit-only text tag in a number font loses its background: give it `font: 'plate'`.
+
+**Not proven by a photo:** HOU H-Town pants and bumper, DEN navy pants, MIN winter look, DET throwback details,
+MIA Dark Water pants stripe width, the exact NYJ Gotham cloth colour, NYJ Stealth helmet logo colours, plain white
+bumpers on some alternates, some rear helmet number colours, and the far ends of the traced MIN horn, PHI wing and
+BUF streak, which the source sheets hide.
+
+**Not tested here:** frame rate on a real GPU, a real phone, Safari, Firefox, a screen reader.

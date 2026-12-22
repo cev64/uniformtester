@@ -615,7 +615,9 @@ export function paintPantsTex(pants, meta) {
 
 // ─── socks ─────────────────────────────────────────────────────────────
 
-export function paintSocksTex(socks, meta) {
+// under: the pants' colour, for the part of the sock inside the pants, so no light or dark
+// pixel of it can show along the outline of the knee
+export function paintSocksTex(socks, meta, under = null) {
   const W = 512, H = 512;
   const c = makeCanvas(W, H);
   const ctx = c.getContext('2d');
@@ -637,6 +639,7 @@ export function paintSocksTex(socks, meta) {
     if (col) { ctx.fillStyle = col; ctx.fillRect(0, y, W, h); }
     y += h;
   }
+  if (under) { ctx.fillStyle = under; ctx.fillRect(0, 0, W, 4.2 * pxPerCmY); }
   ctx.save();
   ctx.globalAlpha = 0.07;
   ctx.fillStyle = '#000';

@@ -329,7 +329,7 @@ export class Player {
     m.jersey.map = T(paintTorso(jersey, meta, this.surface));
     m.sleeve.map = T(paintSleeveTex(jersey, meta, this.surface, logos));
     m.pants.map = T(paintPantsTex(pants, meta));
-    m.socks.map = T(paintSocksTex(socks, meta));
+    m.socks.map = T(paintSocksTex(socks, meta, pants.base));
     {
       const metallic = isMetallicPants(pants), f = PANTS_FINISH[metallic ? 'metallic' : 'cloth'];
       for (const k of ['roughness', 'specularIntensity', 'sheen', 'sheenRoughness']) m.pants[k] = f[k];
