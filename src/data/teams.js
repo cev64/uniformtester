@@ -1190,43 +1190,48 @@ export const TEAMS = [
   (() => {
     const R = '#A71930', BK = '#0B0B0C', SIL = '#A5ACAF';
     // 2026 stripe: silver | white | black | red | black | white | silver (red + black from the 1966 original, silver added)
-    const stripe26 = [[SIL, 0.8], [W, 0.5], [BK, 1.1], [R, 1.1], [BK, 1.1], [W, 0.5], [SIL, 0.8]];
+    // (proportions from the club's macro photo of the stripe, uniforms.atlantafalcons.com)
+    const stripe26 = [[SIL, 0.85], [W, 0.7], [BK, 1.4], [R, 1.4], [BK, 1.4], [W, 0.7], [SIL, 0.85]];
+    // throwback red (helmet shell, number edges): a brighter, warmer red than the 2026 jersey cloth in the Dec 6 game photos
+    const TR = '#BE1220', TG = '#C9B074';
     return {
       id: 'ATL', city: 'Atlanta', name: 'Falcons', conf: 'NFC', div: 'South',
       colors: [R, BK, SIL], font: 'falcons',
       helmets: [
         // low-gloss black shell, plain silver facemask (replaces the satin black / brushed nickel of 2020-25)
         { id: 'black', nameplate: { bg: W, fg: '#000000', text: 'ATL', rear: { bg: W, fg: '#000000', text: 'FALCONS' } }, name: 'Black', tag: 'Primary', shell: BK, finish: 'matte', mask: SIL, stripe: null, logo: { img: 'ATL', faces: 'right', size: 0.15, at: [0.46, 0.22] } },
-        // 1966 throwback: red shell, black centre stripe edged in white, silver mask
-        { id: 'red', name: '1966 Red', tag: 'Throwback', shell: R, finish: 'gloss', mask: SIL, stripe: sym([W, 0.5], [BK, 3.0]), logo: { img: 'ATL_tb', faces: 'left', size: 0.11, at: [0.46, 0.24] } },
+        // 1966 throwback: red shell, black centre stripe flanked by white then old gold, silver mask, blank white bumpers
+        { id: 'red', nameplate: { bg: W, fg: '#000000', text: ' ', rear: { bg: W, fg: '#000000', text: ' ' } }, name: '1966 Red', tag: 'Throwback', shell: TR, finish: 'gloss', mask: SIL, stripe: sym([TG, 0.8], [W, 1.3], [BK, 2.6]), logo: { img: 'ATL_tb', faces: 'left', size: 0.11, at: [0.46, 0.24] } },
       ],
       jerseys: [
         { id: 'red', name: 'Red', tag: 'Home · New 2026', base: R, num: [W, BK], numO: [0.025, 0], tv: 'shoulder',
           numStyle: 'twill', word: { s: 'FALCONS', c: W, font: 'squareBlock', h: 0.023, tracking: 0.18 },
           neckTag: { s: 'DIRTY BIRDS', c: W, font: 'squareBlock', at: 'inside' }, sleeveLogo: 'ATL', swoosh: W,
-          plateFont: 'falconsPlate', plateTracking: 0.04, plateOutline: [BK] },
+          plateFont: 'falconsPlate', plateTracking: 0.04 },
         { id: 'white', name: 'White', tag: 'Road · New 2026', base: W, num: [R, BK], numO: [0.025, 0], tv: 'shoulder',
           numStyle: 'twill', word: { s: 'ATLANTA', c: BK, font: 'squareBlock', h: 0.023, tracking: 0.18 },
           neckTag: { s: 'DIRTY BIRDS', c: R, font: 'squareBlock', at: 'inside' }, sleeveLogo: 'ATL', swoosh: R,
-          plateFont: 'falconsPlate', plateTracking: 0.04, plateOutline: [BK] },
-        { id: 'y1966', name: '1966 Black', tag: 'Throwback', base: BK, num: [W, R], numO: [0.03, 0], font: 'block', numStyle: 'twill', tv: 'shoulder', sleeveLogo: 'ATL_tb', swoosh: W },
+          plateFont: 'falconsPlate', plateTracking: 0.04 },
+        { id: 'y1966', name: '1966 Black', tag: 'Throwback', base: BK, num: [W, TR], numO: [0.035, 0], font: 'block', numStyle: 'twill', tv: 'shoulder', plateOutline: [TR], sleeveLogo: 'ATL_tb', swoosh: W },
       ],
       pants: [
         { id: 'white', name: 'White', tag: 'New 2026', base: W, stripe: stripe26, swoosh: R },
         { id: 'black', name: 'Black', tag: 'New 2026', base: BK, stripe: stripe26, swoosh: W },
-        { id: 'tb', name: '1966 White', tag: 'Throwback', base: W, stripe: [[R, 1], [BK, 0.7]], swoosh: BK },
+        { id: 'tb', name: '1966 White', tag: 'Throwback', base: W, stripe: sym([BK, 1], [TR, 3.1]), swoosh: BK },
       ],
       socks: [
         { id: 'red', name: 'Red', base: R },
         { id: 'white', name: 'White', base: W },
-        // 1966 throwback socks per the 2026 uniform sheet: white, with a black / white / black-red-black band set below the knee
-        { id: 'tb', name: 'Throwback', base: W, stripes: [[BK, 2.2], [W, 1], [BK, 1], [R, 3.6], [BK, 1], [W, 1], [BK, 2.2]], stripesFrom: 9 },
+        { id: 'black', name: 'Black', base: BK },
+        // 1966 throwback socks as worn Oct 25 and Dec 6: black, with a white / black / red band just above the ankle over a white foot
+        { id: 'tb', name: 'Throwback', base: BK, stripes: [[W, 1.3], [BK, 0.9], [TR, 3]], stripesFrom: 31, lower: [W, 36.2] },
       ],
       looks: [
-        { name: 'Home', h: 'black', j: 'red', p: 'white', s: 'red', status: 'worn' },
-        { name: 'Road', h: 'black', j: 'white', p: 'black', s: 'white', status: 'worn' },
-        { name: 'Road (White Pants)', h: 'black', j: 'white', p: 'white', s: 'white', status: 'worn' },
-        { name: '1966 Throwback', h: 'red', j: 'y1966', p: 'tb', s: 'tb', debut: '2026-10-25', note: 'vs SF, then Dec 6 vs DET' },
+        { name: 'Home', h: 'black', j: 'red', p: 'white', s: 'red', status: 'worn', sAlt: ['white', 'black'], note: 'Sep 20 vs CAR, Oct 5 at NO, Nov 1 at TB; white socks Oct 18 vs CHI, black socks Nov 8 vs CIN in Madrid' },
+        { name: 'Red Over Black', h: 'black', j: 'red', p: 'black', s: 'red', status: 'worn', sAlt: ['black'], note: 'Nov 15 vs KC; black socks Oct 11 vs BAL' },
+        { name: 'Road', h: 'black', j: 'white', p: 'black', s: 'white', status: 'worn', sAlt: ['black'], note: 'Sep 24 at GB, Dec 13 at CLE; black socks Dec 20 at WAS' },
+        { name: 'Road (White Pants)', h: 'black', j: 'white', p: 'white', s: 'white', status: 'worn', sAlt: ['black'], note: 'Sep 13 at PIT; black socks Nov 29 at MIN' },
+        { name: '1966 Throwback', h: 'red', j: 'y1966', p: 'tb', s: 'tb', status: 'worn', note: 'Oct 25 vs SF, Dec 6 vs DET' },
       ],
     };
   })(),
@@ -1234,79 +1239,100 @@ export const TEAMS = [
   (() => {
     const BLUE = '#0085CA', BK = '#101820', SIL = '#BFC0BF';
     const logo = { img: 'CAR', faces: 'right', size: 0.15, at: [0.36, 0.2] };
+    // helmet: a pair of stripes either side of a shell-coloured gap (Dec 13 and Dec 20 2026 game photos);
+    // on the real shell they flare apart into points on the back vents
+    const pair = (...s) => [...s, [null, 1.6], ...[...s].reverse()];
+    // pants stripe: wide at the hip, narrowing to about half at the knee, thin edges
+    const side = (c, edge) => ({ stripe: sym([edge, 0.55], [c, 6.4]), stripeTaper: [1.1, 0.55] });
     return {
       id: 'CAR', city: 'Carolina', name: 'Panthers', conf: 'NFC', div: 'South',
       colors: [BLUE, BK, SIL], font: 'panthers',
       helmets: [
-        // metallic silver shell; thin process-blue centre stripe edged in black, black mask
-        { id: 'silver', nameplate: { bg: W, fg: '#0085CA', text: 'CAROLINA', rear: { bg: W, fg: '#0085CA', text: 'PANTHERS' } }, name: 'Silver', tag: 'Primary', shell: '#C4C6C8', finish: 'metallic', mask: BK, stripe: sym([BK, 0.6], [BLUE, 1.5]), logo },
-        { id: 'black', nameplate: { bg: W, fg: '#0085CA', text: 'CAROLINA', rear: { bg: W, fg: '#0085CA', text: 'PANTHERS' } }, name: 'Black', tag: 'Alternate', shell: BK, finish: 'gloss', mask: BK, stripe: [[BLUE, 1.2]], logo },
+        // metallic silver flake shell; two black stripes with process-blue edges, black mask
+        { id: 'silver', nameplate: { bg: W, fg: '#0085CA', text: 'CAROLINA', rear: { bg: W, fg: '#0085CA', text: 'PANTHERS' } }, name: 'Silver', tag: 'Primary', shell: '#C4C6C8', finish: 'metallic', mask: BK, stripe: pair([BLUE, 0.25], [BK, 1.6], [BLUE, 0.25]), logo },
+        // satin black shell, two plain process-blue stripes
+        { id: 'black', nameplate: { bg: W, fg: '#0085CA', text: 'CAROLINA', rear: { bg: W, fg: '#0085CA', text: 'PANTHERS' } }, name: 'Black', tag: 'Alternate', shell: BK, finish: 'matte', mask: BK, stripe: pair([BLUE, 1.9]), logo },
       ],
       jerseys: [
-        { id: 'black', name: 'Black', tag: 'Home', base: BK, num: [W, BLUE], numO: [0.025, 0], numStyle: 'twill', tv: 'shoulder', collar: [[BLUE, 4.2]], neckTag: { s: 'KEEP POUNDING', c: W, at: 'inside' }, plateArch: 0.1, plateOutline: [BLUE], sleeveLogo: 'CAR', swoosh: W,
+        { id: 'black', name: 'Black', tag: 'Home', base: BK, num: [W, BLUE], numO: [0.025, 0], numStyle: 'twill', tv: 'shoulder', collar: [[BLUE, 4.2]], neckTag: { s: 'KEEP POUNDING', c: BK, at: 'inside' }, plateBar: true, plateOutline: [BLUE], sleeveLogo: 'CAR', swoosh: W,
           sweep: { t: 'raglan', c: BLUE, edge: SIL }, sleeve: { cap: BK } },
-        { id: 'white', name: 'White', tag: 'Road', base: W, num: [BK, BLUE], numO: [0.025, 0], numStyle: 'twill', tv: 'shoulder', collar: [[BK, 4.2]], neckTag: { s: 'KEEP POUNDING', c: BK, at: 'inside' }, plateArch: 0.1, plateOutline: [BLUE], sleeveLogo: 'CAR', swoosh: BK,
+        { id: 'white', name: 'White', tag: 'Road', base: W, num: [BK, BLUE], numO: [0.025, 0], numStyle: 'twill', tv: 'shoulder', collar: [[BK, 4.2]], neckTag: { s: 'KEEP POUNDING', c: BLUE, at: 'inside' }, plateBar: true, plateOutline: [BLUE], sleeveLogo: 'CAR', swoosh: BK,
           sweep: { t: 'raglan', c: BLUE, edge: BK } },
-        { id: 'blue', name: 'Process Blue', tag: 'Alternate', base: BLUE, num: [W, BK], numO: [0.025, 0], numStyle: 'twill', tv: 'shoulder', collar: [[BK, 4.2]], neckTag: { s: 'KEEP POUNDING', c: W, at: 'inside' }, plateArch: 0.1, plateOutline: [BK], sleeveLogo: 'CAR', swoosh: W,
+        { id: 'blue', name: 'Process Blue', tag: 'Alternate', base: BLUE, num: [W, BK], numO: [0.025, 0], numStyle: 'twill', tv: 'shoulder', collar: [[BK, 4.2]], neckTag: { s: 'KEEP POUNDING', c: BLUE, at: 'inside' }, plateBar: true, plateOutline: [BK], sleeveLogo: 'CAR', swoosh: W,
           sweep: { t: 'raglan', c: BK, edge: SIL } },
       ],
       pants: [
-        { id: 'white', name: 'White', base: W, stripe: [[BLUE, 1.4], [BK, 0.6]], swoosh: BK },
-        { id: 'silver', name: 'Silver', base: '#C9CACB', stripe: [[BLUE, 1.4], [BK, 0.6]], swoosh: BK },
-        { id: 'blue', name: 'Process Blue', base: BLUE, stripe: [[BK, 1.4], [SIL, 0.5]], swoosh: W },
-        { id: 'black', name: 'Black', base: BK, stripe: [[SIL, 0.5], [BLUE, 1.4]], swoosh: W },
+        { id: 'white', name: 'White', base: W, ...side(BLUE, BK), swoosh: BK },
+        // light grey stretch cloth, not a metallic knit
+        { id: 'silver', name: 'Silver', base: '#CDCFD0', finish: 'cloth', ...side(BLUE, BK), swoosh: BK },
+        { id: 'blue', name: 'Process Blue', base: BLUE, ...side(BK, SIL), swoosh: W },
+        { id: 'black', name: 'Black', base: BK, ...side(BLUE, SIL), swoosh: W },
       ],
       socks: [
         { id: 'black', name: 'Black', base: BK },
+        { id: 'white', name: 'White', base: W },
+        { id: 'blue', name: 'Process Blue', base: BLUE },
       ],
       looks: [
-        { name: 'Home', h: 'silver', j: 'black', p: 'white', s: 'black', status: 'worn', note: 'Black jerseys: Weeks 4, 9, 11, 15, 17, 18' },
-        { name: 'Road', h: 'silver', j: 'white', p: 'silver', s: 'black', status: 'worn', note: 'All eight road games; no white at home in 2026' },
-        { name: 'All Black', h: 'black', j: 'black', p: 'black', s: 'black', status: 'worn' },
-        { name: 'Process Blue', h: 'silver', j: 'blue', p: 'blue', s: 'black', status: 'worn', note: 'Blue jerseys: Weeks 1, 7, 14' },
-        { name: 'Process Blue (Black Helmet)', h: 'black', j: 'blue', p: 'black', s: 'black', status: 'worn', note: 'Sep 13 vs CHI: blue jersey, black pants, black socks, black helmet' },
+        { name: 'Home', h: 'silver', j: 'black', p: 'silver', s: 'black', status: 'worn', note: 'Nov 22 vs BAL, Dec 20 vs CIN' },
+        { name: 'Road', h: 'silver', j: 'white', p: 'white', s: 'black', status: 'worn', sAlt: ['white', 'blue'], note: 'Sep 20 at ATL; blue socks Oct 29 at GB, white socks Nov 15 at NO' },
+        { name: 'White Over Black', h: 'silver', j: 'white', p: 'black', s: 'black', status: 'worn', note: 'Oct 18 at PHI, Dec 6 at MIN' },
+        { name: 'White Over Blue', h: 'silver', j: 'white', p: 'blue', s: 'white', status: 'worn', note: 'Sep 27 at CLE' },
+        { name: 'All White (Black Helmet)', h: 'black', j: 'white', p: 'white', s: 'white', status: 'worn', note: 'Nov 30 at TB' },
+        { name: 'All Black', h: 'black', j: 'black', p: 'black', s: 'black', status: 'worn', note: 'Oct 4 vs DET' },
+        { name: 'Black (Silver Helmet)', h: 'silver', j: 'black', p: 'black', s: 'black', status: 'worn', note: 'Nov 8 vs DEN' },
+        { name: 'Blue Over Black', h: 'black', j: 'blue', p: 'black', s: 'black', status: 'worn', note: 'Sep 13 vs CHI, Oct 25 vs TB' },
+        { name: 'All Process Blue', h: 'black', j: 'blue', p: 'blue', s: 'black', status: 'worn', note: 'Dec 13 vs NO' },
       ],
     };
   })(),
 
   (() => {
-    const GOLD = '#D3BC8D', BK = '#101820', RG = '#C2A418';
-    const fleurGold = 'NO@#D3BC8D', fleurBlack = 'NO@#101820';
-    // plate arch: BREES 9 (white), OLAVE 12 (black) and YIADOM 27 (Color Rush) are all nearly straight (<= 0.05); the old 0.3 was a misread
-    const saintsPlate = { plateFont: 'clarendon', plateArch: 0.04 };
+    // GOLD: helmet and trim; CLOTH: the paler gold of the jersey, pants and number cloth; RG: the deep Color Rush gold
+    const GOLD = '#D3BC8D', CLOTH = '#DDCB9A', BK = '#101820', RG = '#B5892B';
+    const fleurBlack = 'NO@#101820';
+    // names are straight, tightly condensed heavy letters with a thin edge in the number's outline colour (RATTLER, OLAVE, RUMPH II, Dec 2026)
+    const saintsPlate = { plateFont: 'saintsPlate', plateBar: true };
+    const bumper = { bg: W, fg: '#101820', text: 'SAINTS', rear: { bg: W, fg: '#101820', text: 'NEW ORLEANS' } };
     return {
       id: 'NO', city: 'New Orleans', name: 'Saints', conf: 'NFC', div: 'South',
       colors: [GOLD, BK, W], font: 'saints',
       helmets: [
-        // metallic old gold, black fleur-de-lis; black centre stripe edged in white
-        { id: 'gold', nameplate: { bg: W, fg: '#101820', text: 'SAINTS', rear: { bg: W, fg: '#101820', text: 'NEW ORLEANS' } }, name: 'Old Gold', tag: 'Primary', shell: GOLD, finish: 'metallic', mask: BK, stripe: sym([W, 0.4], [BK, 3.0]), logo: { img: 'NO', size: 0.11, at: [0.5, 0.2] } },
-        // black shell with gold dots thickening toward the back, gold fleur
-        { id: 'black', name: 'Black', tag: 'Alternate', shell: BK, finish: 'gloss', mask: BK, stripe: null, pattern: { t: 'halftone', c: GOLD }, logo: { img: fleurGold, size: 0.11, at: [0.5, 0.2] } },
-        // 2025 Color Rush white shell: gold facemask, gold-edged centre stripe, gold fleur
-        { id: 'white', name: 'White', tag: 'Color Rush', shell: W, finish: 'gloss', mask: RG, stripe: sym([BK, 0.35], [RG, 2.4]), logo: { img: 'NO@#CDB46A', size: 0.11, at: [0.5, 0.2] } },
+        // metallic old gold, black fleur-de-lis; white centre stripe between two black ones
+        { id: 'gold', nameplate: bumper, name: 'Old Gold', tag: 'Primary', shell: '#C6AE7C', finish: 'metallic', mask: BK, stripe: sym([BK, 1.5], [W, 1.9]), logo: { img: fleurBlack, size: 0.11, at: [0.5, 0.2] } },
+        // gloss black shell with a band of gold dots over the crown, gold fleur edged in white
+        { id: 'black', nameplate: bumper, name: 'Black', tag: 'Alternate', shell: BK, finish: 'gloss', mask: BK, stripe: null, pattern: { t: 'halftone', c: GOLD }, logo: { img: 'NO', size: 0.11, at: [0.5, 0.2] } },
+        // Color Rush white shell: gold facemask, broad gold centre stripe set off from its black edges by white
+        { id: 'white', nameplate: bumper, name: 'White', tag: 'Color Rush', shell: W, finish: 'gloss', mask: '#A9843A', stripe: sym([BK, 0.9], [null, 0.35], ['#C9AC68', 3.3]), logo: { img: 'NO', size: 0.11, at: [0.5, 0.2] } },
       ],
       jerseys: [
-        { id: 'black', name: 'Black', tag: 'Home', base: BK, num: [GOLD, W], numO: [0.022, 0], numStyle: 'twill', tv: 'shoulder', collar: [[GOLD, 3.2]], ...saintsPlate, sleeveLogo: fleurGold, swoosh: GOLD },
-        { id: 'white', name: 'White', tag: 'Road', base: W, num: [BK, GOLD], plateColor: BK, numO: [0.022, 0], numStyle: 'twill', tv: 'shoulder', collar: [[BK, 3.2]], ...saintsPlate, sleeveLogo: 'NO', swoosh: BK },
-        { id: 'gold', name: 'Gold', tag: 'Alternate', base: GOLD, num: [BK, W], numO: [0.025, 0], numStyle: 'twill', tv: 'shoulder', collar: [[BK, 3.2]], ...saintsPlate, sleeveLogo: fleurBlack, swoosh: BK },
-        // Color Rush: gold numbers edged in black, black / gold diagonal bars on the sleeves, plain white collar
-        { id: 'rush', name: 'Color Rush White', tag: 'Color Rush', base: W, num: [RG, BK], numO: [0.04, 0], numStyle: 'twill', tv: 'shoulder', swoosh: BK, ...saintsPlate,
-          sleeve: { stripes: [[BK, 0.9], [RG, 0.9], [BK, 0.9], [RG, 0.9], [BK, 0.9]], from: 5 } },
+        { id: 'black', name: 'Black', tag: 'Home', base: BK, num: [CLOTH, W], numO: [0.022, 0], numStyle: 'twill', tv: 'shoulder', collar: [[CLOTH, 3.6]], ...saintsPlate, plateOutline: [W], sleeveLogo: 'NO', swoosh: W },
+        { id: 'white', name: 'White', tag: 'Road', base: W, num: [BK, GOLD], numO: [0.025, 0], numStyle: 'twill', tv: 'shoulder', collar: [[BK, 3.6]], ...saintsPlate, plateOutline: [GOLD], sleeveLogo: fleurBlack, swoosh: BK },
+        { id: 'gold', name: 'Gold', tag: 'Alternate', base: CLOTH, num: [BK, W], numO: [0.025, 0], numStyle: 'twill', tv: 'shoulder', collar: [[BK, 3.6]], ...saintsPlate, plateOutline: [W], sleeveLogo: fleurBlack, swoosh: BK,
+          sleeve: { stripes: [[BK, 1.2]], from: 0 } },
+        // Color Rush: gold numbers edged in black, five broad black / gold bars under the swoosh, plain white collar
+        { id: 'rush', name: 'Color Rush White', tag: 'Color Rush', base: W, num: [RG, BK], numO: [0.04, 0], numStyle: 'twill', tv: 'shoulder', swoosh: BK, ...saintsPlate, plateColor: BK, plateOutline: [],
+          sleeve: { stripes: [[BK, 1.6], [RG, 1.6], [BK, 1.6], [RG, 1.6], [BK, 1.6]], from: 1.5 } },
       ],
       pants: [
-        { id: 'black', name: 'Black', base: BK, hipLogo: fleurGold, swoosh: GOLD },
-        { id: 'gold', name: 'Old Gold', base: GOLD, stripe: [[BK, 3.2]], hipLogo: 'NO', swoosh: BK },
-        { id: 'white', name: 'Color Rush White', tag: 'Color Rush', base: W, stripe: sym([BK, 0.3], [RG, 1]), swoosh: BK },
+        { id: 'black', name: 'Black', base: BK, hipLogo: 'NO', swoosh: CLOTH },
+        { id: 'gold', name: 'Old Gold', base: CLOTH, stripe: [[BK, 6.5]], hipLogo: 'NO', swoosh: BK },
+        { id: 'plain', name: 'White', base: W, hipLogo: fleurBlack, swoosh: BK },
+        { id: 'white', name: 'Color Rush White', tag: 'Color Rush', base: W, stripe: [[BK, 2.2], [RG, 2.1], [BK, 2.2]], hipLogo: 'NO', swoosh: BK },
       ],
       socks: [
         { id: 'black', name: 'Black', base: BK },
         { id: 'white', name: 'White', base: W },
       ],
       looks: [
-        { name: 'Home', h: 'gold', j: 'black', p: 'black', s: 'black', status: 'worn' },
-        { name: 'Road', h: 'gold', j: 'white', p: 'gold', s: 'black', status: 'worn' },
-        { name: 'Gold Alternate', h: 'black', j: 'gold', p: 'black', s: 'black', debut: '2026-11-08', note: 'Black helmet with gold jersey vs CLE' },
-        { name: 'Color Rush', h: 'white', j: 'rush', p: 'white', s: 'white', status: 'worn', note: 'Oct 18, Nov 29, Dec 27' },
+        { name: 'Home', h: 'gold', j: 'black', p: 'black', s: 'black', status: 'worn', note: 'Sep 20 at BAL, Sep 27 vs LV, Oct 11 vs MIN, Dec 6 vs GB' },
+        { name: 'Black Over Gold', h: 'gold', j: 'black', p: 'gold', s: 'black', status: 'worn', note: 'Oct 25 vs PIT in Paris' },
+        { name: 'Road', h: 'gold', j: 'white', p: 'gold', s: 'black', status: 'worn', note: 'Oct 5 vs ATL, Dec 20 at TB' },
+        { name: 'White Over Black', h: 'gold', j: 'white', p: 'black', s: 'black', status: 'worn', note: 'Sep 13 at DET, Dec 13 at CAR' },
+        { name: 'All White', h: 'gold', j: 'white', p: 'plain', s: 'white', status: 'worn', note: 'Nov 22 at CHI' },
+        { name: 'All Gold', h: 'black', j: 'gold', p: 'gold', s: 'black', status: 'worn', note: 'Nov 8 vs CLE' },
+        { name: 'All Black', h: 'black', j: 'black', p: 'black', s: 'black', status: 'worn', note: 'Nov 15 vs CAR' },
+        { name: 'Color Rush', h: 'white', j: 'rush', p: 'white', s: 'white', status: 'worn', note: 'Oct 18 at NYG, Nov 29 at CIN; next Dec 27 vs ARI' },
       ],
     };
   })(),
