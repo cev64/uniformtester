@@ -7,7 +7,7 @@
 //   - two tiling MICRO normal maps (e.g. the Vapor body knit and the
 //     laser-perforated mesh) repeated at their real size in cm, blended by
 //   - a ZONE map in the same UV space: R = second micro weave (perforated
-//     panels), G = ambient occlusion (seams, under the collar), B = smooth
+//     panels), G = ambient occlusion (seams), B = smooth
 //     stretch panels (micro relief turned down, a little more sheen).
 // Micro maps carry a cavity term in alpha that darkens the pores/holes.
 //
@@ -593,18 +593,12 @@ export function torsoZones(meta, aniso = 8) {
     ctx.closePath(); ctx.fill();
   }
   ctx.globalCompositeOperation = 'source-over';
-  // G: occlusion along seams and under the collar
+  // G: occlusion along seams. The shade under the collar is baked into the mesh: painted here in
+  // the flat pattern it would miss the neckline, which the drape pulls off the pattern's middle.
   ctx.globalCompositeOperation = 'multiply';
   ctx.strokeStyle = 'rgb(255,200,255)';
   ctx.lineWidth = 0.6 * pxPerCm;
   for (const [pts] of L.seams) { ctx.beginPath(); polyPath(pts)(ctx); ctx.stroke(); }
-  if (meta.collar?.front_uv) {
-    ctx.strokeStyle = 'rgb(255,170,255)';
-    ctx.lineWidth = 1.6 * pxPerCm;
-    ctx.beginPath();
-    meta.collar.front_uv.forEach(([u, v], i) => (i ? ctx.lineTo(u * W, (1 - v) * H) : ctx.moveTo(u * W, (1 - v) * H)));
-    ctx.stroke();
-  }
   ctx.globalCompositeOperation = 'source-over';
   return zoneTex(c, aniso);
 }
