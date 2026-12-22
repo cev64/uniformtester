@@ -122,6 +122,25 @@ export function paintTorso(jersey, meta, surf = null) {
     }
   }
   if (jersey.pattern?.t === 'spots') spots(ctx, W, H, jersey.pattern.c, 11);
+  if (p.neck && meta.collar?.front_uv) {
+    // cloth in the collar colour carried on round the front of the collar band and down to a point
+    // under the V, where the shield sits (Jets, Bills Nickel City): [colour, cm at the side, cm below the V]
+    const [col, wCm, dCm = wCm * 1.8] = p.neck;
+    const cmU = (v) => circAt(R, Math.min(v, 0.74)) * 100, pts = meta.collar.front_uv;
+    const n = pts.length, mid = (n - 1) / 2, px = ([u, v]) => [u * W, (1 - v) * H];
+    const outer = pts.map(([u, v], i) => {
+      const [ua, va] = pts[Math.max(0, i - 1)], [ub, vb] = pts[Math.min(n - 1, i + 1)], L = R.length * 100;
+      let tx = (ub - ua) * cmU(v), ty = (vb - va) * L;
+      const l = Math.hypot(tx, ty) || 1; tx /= l; ty /= l;
+      // offset away from the neck; the point of the V is set on its own, and the panel closes up toward the back
+      const k = Math.min(1, (mid - Math.abs(i - mid)) / (mid * 0.3));
+      return i === mid ? [u, v - dCm / L] : Math.abs(i - mid) < 5 ? null : [u + (ty * wCm * k) / cmU(v), v - (tx * wCm * k) / L];
+    }).filter(Boolean);
+    ctx.fillStyle = col;
+    ctx.beginPath();
+    [...pts.map(([u, v]) => [u, v + 0.04]), ...outer.reverse()].forEach((q, i) => (i ? ctx.lineTo(...px(q)) : ctx.moveTo(...px(q))));
+    ctx.fill();
+  }
   if (jersey.feathers && meta.collar?.front_uv) {
     // feathers fanning out from both sides of the V-neck (Ravens "wings" collar)
     const pts = meta.collar.front_uv.map(([u, v]) => [u * W, (1 - v) * H]);
@@ -221,18 +240,19 @@ export function paintSleeveTex(jersey, meta, surf = null) {
     }
   }
   if (sl.pattern?.t === 'diamondplate') {
-    // raised diamond-plate steel texture (Jets Gotham City FC sleeves)
-    ctx.strokeStyle = sl.pattern.c;
-    ctx.lineWidth = 0.28 * pxPerCmY;
-    ctx.lineCap = 'round';
-    const step = 1.3 * pxPerCmY;
-    for (let y = 0, row = 0; y < H + step; y += step / 2, row++) {
-      for (let x = (row % 2) * step / 2; x < W + step; x += step) {
-        const d = row % 2 ? 1 : -1;
-        ctx.beginPath();
-        ctx.moveTo(x - step * 0.22, y - d * step * 0.1);
-        ctx.lineTo(x + step * 0.22, y + d * step * 0.1);
-        ctx.stroke();
+    // basket weave of paired dashes, each pair turned a quarter from its neighbours
+    // (Jets Gotham City FC sleeves); cell = cm per pair
+    const { c: col, cell = 2.1 } = sl.pattern;
+    const circ = circAt(R, 0.4) * 100, n = 2 * Math.round(circ / cell / 2), cw = W / n, ch = cell * pxPerCmY;
+    ctx.fillStyle = col;
+    const dash = (x, y, w, h) => { ctx.beginPath(); ctx.roundRect(x - w / 2, y - h / 2, w, h, Math.min(w, h) * 0.3); ctx.fill(); };
+    for (let j = 0; j * ch < H + ch; j++) {
+      for (let i = 0; i < n; i++) {
+        const x = (i + 0.5) * cw, y = H - (j + 0.5) * ch;
+        for (const k of [-0.24, 0.24]) {
+          if ((i + j) % 2) dash(x + k * cw, y, cw * 0.22, ch * 0.84);
+          else dash(x, y + k * ch, cw * 0.84, ch * 0.22);
+        }
       }
     }
   }
