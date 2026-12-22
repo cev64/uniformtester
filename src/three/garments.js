@@ -23,6 +23,64 @@ const circAt = (region, v) => {
 
 // ─── jersey torso ──────────────────────────────────────────────────────
 
+// Cloth in the collar colour carried on round the front of the collar band and down to a point under the V,
+// where the shield sits (Jets, Bills Nickel City): [colour, cm at the side, cm below the V]
+function neckPanel(ctx, W, H, surf, uv, [c, w, d = w * 2]) {
+  const pos = surf.positions('jersey', W, H), yV = surf.frame().yV;
+  const rgb = [1, 3, 5].map((k) => parseInt(c.slice(k, k + 2), 16)), soft = 0.05;
+  // the collar's outer edge on the cloth, in cm: one half, the other is its mirror image (from 2 cm above the V:
+  // lower down the edge runs along the cut in the cloth)
+  const E = uv.slice(0, uv.length >> 1).map(([u, v]) => {
+    const i = Math.round((1 - v) * (H - 1)) * W + Math.min(W - 1, Math.round(u * W));
+    return [Math.abs(pos[i * 3]) * 100, pos[i * 3 + 1] * 100, pos[i * 3 + 2] * 100];
+  }).filter((p) => p[1] > yV * 100 + 2);
+  // the collar's outer edge climbs 1.26 per run beside the V; the point's sides meet the offset edge 7 cm out
+  const X = 7, s = (1.26 * X - Math.hypot(1, 1.26) * w + d) / X, zBack = Math.min(...E.map((p) => p[2]));
+  paintTexels(ctx, W, H, (i) => {
+    const x = Math.abs(pos[i * 3]) * 100, py = pos[i * 3 + 1] * 100, pz = pos[i * 3 + 2] * 100, y = py - yV * 100;
+    if (Number.isNaN(x) || y < -d - 1 || x > 16 || pz < zBack - w) return null;
+    let q = pz > 0 && x < X ? (y + d - s * x) / Math.hypot(1, s) : -1;       // cm inside the edge
+    if (q < soft) {
+      let m = Infinity;
+      for (let j = 1; j < E.length; j++) {
+        const a = E[j - 1], b = E[j], bx = b[0] - a[0], by = b[1] - a[1], bz = b[2] - a[2], l = bx * bx + by * by + bz * bz;
+        const t = l ? Math.min(1, Math.max(0, ((x - a[0]) * bx + (py - a[1]) * by + (pz - a[2]) * bz) / l)) : 0;
+        m = Math.min(m, (x - a[0] - t * bx) ** 2 + (py - a[1] - t * by) ** 2 + (pz - a[2] - t * bz) ** 2);
+      }
+      // closing up toward the back of the neck
+      q = Math.max(q, w * Math.min(1, Math.max(0, (pz - zBack) / 3)) - Math.sqrt(m));
+    }
+    return q > -soft ? [...rgb, Math.min(1, (q + soft) / soft / 2)] : null;
+  });
+}
+
+// Steelers 1933: a wide V from the shoulders to a point under the collar, vertical bars hanging from it down to a
+// level line, and a block across the top of each shoulder. The back is plain. Laid out in the player's space.
+//   { c, v: [cm from the collar's V to the inside of the point, rise per run of the arms, width of the arms, cm],
+//     bars: [[inner edge, outer edge, top] cm from the centre line; top = cm below the collar's V (default: from the V band)],
+//     end: cm below the collar's V where the bars stop, block: [inner, outer, front, back] cm from the centre / the shoulder ridge }
+function vbars(ctx, W, H, pos, f, circ, { c, v: [dv, rise, vw], bars, end, block }) {
+  const rgb = [1, 3, 5].map((k) => parseInt(c.slice(k, k + 2), 16)), k = Math.hypot(1, rise), soft = 0.06;
+  const cover = (d) => Math.min(1, Math.max(0, d / soft / 2 + 0.5));            // d: cm inside the edge
+  paintTexels(ctx, W, H, (i) => {
+    const X = pos[i * 3], z = pos[i * 3 + 2] * 100;
+    if (Number.isNaN(X)) return null;
+    const x = Math.abs(X) * 100, down = (f.yV - pos[i * 3 + 1]) * 100;             // cm below the collar's V
+    let a = 0;
+    if (block && down < -2) a = Math.min(cover(x - block[0]), cover(block[1] - x), cover(block[2] - z), cover(z + block[3]));
+    const u = (i % W) / W;
+    if (u > 0.25 && u < 0.75 && z > (block ? block[2] - 0.6 : 0)) {
+      const inner = (down - (dv - rise * x)) / k, arm = Math.min(cover(inner), cover(vw - inner));
+      a = Math.max(a, arm);
+      const s = Math.abs(u - 0.5) * circ;
+      for (const [b0, b1, top] of bars) {
+        a = Math.max(a, Math.min(cover(s - b0), cover(b1 - s), cover(end - down), top == null ? cover(inner - vw / 2) : cover(down - top)));
+      }
+    }
+    return a > 0 ? [...rgb, a] : null;
+  });
+}
+
 // surf (all jersey painters): the model's Surface (surface.js), for graphics that follow the body
 export function paintTorso(jersey, meta, surf = null) {
   const W = 2048, H = 1024;
@@ -36,34 +94,7 @@ export function paintTorso(jersey, meta, surf = null) {
   if (jersey.heather) heather(ctx, W, H, jersey.heather, cmX, cmY);
 
   const p = jersey.panels || {};
-  // frontOnly: the bars and the V band stay on the front half (the PIT 1933 back is plain)
-  if (p.frontOnly) { ctx.save(); ctx.beginPath(); ctx.rect(W * 0.25, 0, W * 0.5, H); ctx.clip(); }
-  if (p.vstripes) {
-    // e.g. the Steelers 1933 throwback: vertical bars across the body
-    const [col, wCm, gapCm] = p.vstripes;
-    const circ = circAt(R, 0.4) * 100;
-    for (let x = 0; x < circ; x += wCm + gapCm) {
-      ctx.fillStyle = col;
-      ctx.fillRect((x / circ) * W, 0, (wCm / circ) * W, H);
-    }
-  }
-  if (p.vband) {
-    // a V-shaped band from the shoulders to a point on the chest and back
-    // (Steelers 1933); anything that was painted above it goes back to base
-    const [col, wCm, depthCm, halfU = 0.14] = p.vband;
-    const y = depthCm * pxPerCmY;
-    for (const cu of p.frontOnly ? [0.5] : [0.5, 0, 1]) {
-      ctx.fillStyle = jersey.base;
-      ctx.beginPath();
-      ctx.moveTo((cu - halfU) * W, 0); ctx.lineTo(cu * W, y); ctx.lineTo((cu + halfU) * W, 0);
-      ctx.fill();
-      ctx.strokeStyle = col; ctx.lineWidth = wCm * pxPerCmY; ctx.lineJoin = 'miter';
-      ctx.beginPath();
-      ctx.moveTo((cu - halfU - 0.03) * W, -wCm * pxPerCmY); ctx.lineTo(cu * W, y); ctx.lineTo((cu + halfU + 0.03) * W, -wCm * pxPerCmY);
-      ctx.stroke();
-    }
-  }
-  if (p.frontOnly) ctx.restore();
+  if (p.vbars && surf) vbars(ctx, W, H, surf.positions('jersey', W, H), surf.frame(), circAt(R, 0.45) * 100, p.vbars);
   if (p.yoke) {
     // shoulder yoke: colour everything above a line across the chest and back
     // [colour, cm from the top, cm the centre front drops below that, 'v' | 'curve', cm from the top on the back]:
@@ -123,35 +154,8 @@ export function paintTorso(jersey, meta, surf = null) {
     }
   }
   if (jersey.pattern?.t === 'spots') spots(ctx, W, H, jersey.pattern.c, 11);
+  if (p.neck && surf && meta.collar?.front_uv) neckPanel(ctx, W, H, surf, meta.collar.front_uv, p.neck);
   if (jersey.pattern?.t === 'speckle') speckle(ctx, W, H, jersey.pattern, cmX, cmY, 11);
-  if (jersey.feathers && meta.collar?.front_uv) {
-    // feathers fanning out from both sides of the V-neck (Ravens "wings" collar)
-    const pts = meta.collar.front_uv.map(([u, v]) => [u * W, (1 - v) * H]);
-    const n = pts.length, mid = (n - 1) / 2;
-    ctx.fillStyle = jersey.feathers;
-    const lenPx = 6 * pxPerCmY, wPx = 1.0 * pxPerCmY;
-    for (let i = 1; i < n - 1; i += 1) {
-      const k = Math.abs(i - mid) / mid;          // 0 at the V point, 1 at the shoulders
-      if (k < 0.04 || k > 0.62) continue;
-      const [x, y] = pts[i];
-      const side = i < mid ? -1 : 1;              // viewer's left / right of the V
-      const [xa, ya] = pts[Math.max(0, i - 1)], [xb, yb] = pts[Math.min(n - 1, i + 1)];
-      // outward normal to the neckline, then swept up toward the shoulder
-      let nx = yb - ya, ny = -(xb - xa);
-      const l = Math.hypot(nx, ny) || 1; nx /= l; ny /= l;
-      if (nx * side < 0) { nx = -nx; ny = -ny; }
-      const ang = Math.atan2(ny, nx) - side * 0.35;
-      const L = lenPx * (0.55 + 0.6 * Math.sin(Math.min(1, k / 0.5) * Math.PI * 0.6));
-      const tipX = x + Math.cos(ang) * L, tipY = y + Math.sin(ang) * L;
-      const px = -Math.sin(ang) * wPx, py = Math.cos(ang) * wPx;
-      ctx.beginPath();
-      ctx.moveTo(x - px, y - py);
-      ctx.quadraticCurveTo((x + tipX) / 2 + px * 0.6, (y + tipY) / 2 + py * 0.6, tipX, tipY);
-      ctx.lineTo(x + px, y + py);
-      ctx.closePath();
-      ctx.fill();
-    }
-  }
   if (jersey.fade) {
     // colour fading down from the shoulders (e.g. Bills Cold Front)
     const g = ctx.createLinearGradient(0, 0, 0, jersey.fade.cm * pxPerCmY);
@@ -235,41 +239,39 @@ export function paintSleeveTex(jersey, meta, surf = null, logos = {}) {
     }
   }
   if (sl.pattern?.t === 'diamondplate') {
-    // raised diamond-plate steel texture (Jets Gotham City FC sleeves)
-    ctx.strokeStyle = sl.pattern.c;
-    ctx.lineWidth = 0.28 * pxPerCmY;
-    ctx.lineCap = 'round';
-    const step = 1.3 * pxPerCmY;
-    for (let y = 0, row = 0; y < H + step; y += step / 2, row++) {
-      for (let x = (row % 2) * step / 2; x < W + step; x += step) {
-        const d = row % 2 ? 1 : -1;
-        ctx.beginPath();
-        ctx.moveTo(x - step * 0.22, y - d * step * 0.1);
-        ctx.lineTo(x + step * 0.22, y + d * step * 0.1);
-        ctx.stroke();
+    // basket weave of paired dashes, each pair turned a quarter from its neighbours
+    // (Jets Gotham City FC sleeves); cell = cm per pair
+    const { c: col, cell = 2.1 } = sl.pattern;
+    const circ = circAt(R, 0.4) * 100, n = 2 * Math.round(circ / cell / 2), cw = W / n, ch = cell * pxPerCmY;
+    ctx.fillStyle = col;
+    const dash = (x, y, w, h) => { ctx.beginPath(); ctx.roundRect(x - w / 2, y - h / 2, w, h, Math.min(w, h) * 0.3); ctx.fill(); };
+    for (let j = 0; j * ch < H + ch; j++) {
+      for (let i = 0; i < n; i++) {
+        const x = (i + 0.5) * cw, y = H - (j + 0.5) * ch;
+        for (const k of [-0.24, 0.24]) {
+          if ((i + j) % 2) dash(x + k * cw, y, cw * 0.22, ch * 0.84);
+          else dash(x, y + k * ch, cw * 0.84, ch * 0.22);
+        }
       }
     }
   }
   if (sl.fin) {
-    // a fin-shaped panel on the outside of the sleeve rising from the hem toward the back
-    // (Dolphins Dark Water), with an accent stripe inside it
-    const { c: col, stripe } = sl.fin;
-    const fin = (inset) => {
-      ctx.beginPath();
-      ctx.moveTo(W * (0.36 + inset), H);
-      ctx.bezierCurveTo(W * 0.46, H * (0.62 + inset), W * 0.58, H * (0.42 + inset * 2), W * (0.74 - inset), H * (0.3 + inset * 2));
-      ctx.lineTo(W * (0.72 - inset), H * (0.55 + inset));
-      ctx.bezierCurveTo(W * 0.62, H * 0.72, W * 0.56, H * 0.86, W * (0.58 - inset), H);
-      ctx.closePath();
+    // a fin on the outside and back of the sleeve (Dolphins Dark Water): level round the back, its top edge
+    // curving down to the hem at the front, with an accent stripe that runs to a point on the front of the arm.
+    // { c, top: colour above the stripe, stripe, h: [fin, stripe centre, stripe width], from } in cm above the hem
+    const { c: col, top = col, stripe, h: [fh, sh, sw] = [8.4, 5.4, 1.3], from: f0 = 1 } = sl.fin;
+    const arc = (h, a) => (u) => (u <= 0.5 ? h : h * Math.sqrt(Math.max(0, 1 - ((u - 0.5) / a) ** 2)));
+    const body = arc(fh - f0, 0.37), mid = arc(sh - f0, 0.33);
+    const half = (u) => (sw / 2) * Math.min(1, Math.max(0, (0.72 - u) / 0.2));
+    const fill = (color, hi, lo, u1) => {
+      ctx.fillStyle = color; ctx.beginPath();
+      for (let i = 0; i <= 120; i++) { const u = (u1 * i) / 120; ctx.lineTo(u * W, rowCm(f0 + hi(u))); }
+      for (let i = 120; i >= 0; i--) { const u = (u1 * i) / 120; ctx.lineTo(u * W, rowCm(f0 + lo(u))); }
+      ctx.fill();
     };
-    ctx.fillStyle = col; fin(0); ctx.fill();
-    if (stripe) {
-      ctx.strokeStyle = stripe; ctx.lineWidth = 0.7 * pxPerCmY;
-      ctx.beginPath();
-      ctx.moveTo(W * 0.47, H * 0.98);
-      ctx.bezierCurveTo(W * 0.52, H * 0.74, W * 0.6, H * 0.56, W * 0.72, H * 0.44);
-      ctx.stroke();
-    }
+    fill(top, body, () => 0, 0.87);
+    fill(col, mid, () => 0, 0.83);
+    if (stripe) fill(stripe, (u) => mid(u) + half(u), (u) => mid(u) - half(u), 0.72);
   }
 
   if (sl.knot) {
@@ -418,6 +420,17 @@ export function paintSleeveTex(jersey, meta, surf = null, logos = {}) {
 
 // ─── pants ─────────────────────────────────────────────────────────────
 
+// Claws of the Bengals pants panel. Each is a closed outline of smooth runs with corners between them;
+// x 0 (back edge) to 78 (front edge), y 0 (top) to 331 (hem).
+const PANTS_CLAWS = [
+  [[19, 6, 30, 8, 40, 13, 55, 21, 65, 25, 78, 28], [78, 51, 70, 48, 60, 42, 50, 34, 40, 26, 30, 17, 19, 6]],
+  [[0, 0, 13, 16, 25, 28, 38, 41, 50, 54, 62, 65, 78, 78], [78, 102, 60, 91, 38, 80, 12, 69, 0, 66], [0, 47, 10, 50, 20, 55, 32, 61], [32, 61, 27, 53, 20, 46, 10, 36, 0, 28]],
+  [[0, 79, 15, 90, 35, 107, 55, 127, 70, 145, 78, 154], [78, 187, 60, 175, 45, 158, 30, 138, 15, 116, 0, 104]],
+  [[0, 133, 10, 141, 25, 156, 40, 171, 60, 189, 78, 199], [78, 215, 60, 206, 47, 197, 39, 190], [39, 190, 43, 202, 50, 217, 62, 230, 78, 242], [78, 255, 60, 243, 40, 226, 25, 206, 14, 186, 0, 173]],
+  [[0, 192, 10, 210, 25, 227, 45, 243, 63, 257, 72, 266, 78, 276], [78, 298, 60, 282, 40, 263, 22, 244, 8, 221, 0, 192]],
+  [[21, 263, 28, 274, 40, 284, 55, 293, 78, 303], [78, 331, 60, 320, 42, 304, 30, 286, 21, 263]],
+];
+
 // Chargers bolt, outer edge: [cm from the side seam (+ toward the front), v up the leg]. Teeth on the back edge point up,
 // teeth on the front edge point down, and both ends run out to a long point
 const BOLT = [[-0.5, 0.95], [1.35, 0.585], [0.6, 0.615], [1.75, 0.43], [0.8, 0.465], [0.35, 0.09],
@@ -454,28 +467,30 @@ export function paintPantsTex(pants, meta) {
   if (pat === 'spots') spots(ctx, W, H, pants.pattern.c, 17);
   if (pat === 'speckle') speckle(ctx, W, H, pants.pattern, cmX, 1 / pxPerCmY, 17);
   if (pat === 'tiger') {
-    // Bengals: a straight-sided panel down the outside of the leg filled with interlocking claws, one set
-    // growing from the back edge and one from the front, each falling toward the front to a point. o: outline
-    const { c: col, o: line, w: pw = 11, pitch = 9.4 } = pants.pattern, h = pw / 2;
-    const P = (x, y) => { const v = 1 - y / Lcm; return [leg.X(x, v), y * pxPerCmY]; };
-    const blade = (x0, a0, a1, x1, y1) => {
-      const at = (p, k, q, t) => (1 - t) * (1 - t) * p + 2 * t * (1 - t) * k + t * t * q, path = [];
-      const dy = y1 - (a0 + a1) / 2, s = Math.sign(dy);
-      for (let i = 0; i <= 20; i++) { const t = i / 20; path.push(P(x0 + (x1 - x0) * t, at(a0, a0 + (s > 0 ? 0.35 : 0.75) * (y1 - a0), y1, t))); }
-      for (let i = 20; i >= 0; i--) { const t = i / 20; path.push(P(x0 + (x1 - x0) * t, at(a1, a1 + (s > 0 ? 0.75 : 0.35) * (y1 - a1), y1, t))); }
-      ctx.beginPath(); path.forEach(([x, y]) => ctx.lineTo(x, y)); ctx.closePath();
+    // Bengals: a straight-sided panel down the outside of the leg, from below the waistband to the hem, filled
+    // with claws that sweep down toward the front and run off its edges. o: outline
+    const { c: col, o: line, w: pw = 11, from = 5 } = pants.pattern, h = pw / 2, ky = (Lcm - from - 1.2) / 331;
+    const P = (x, y) => { const c = from + y * ky, v = 1 - c / Lcm; return [leg.X((x / 78 - 0.5) * pw, v), c * pxPerCmY]; };
+    const claw = (runs) => {
+      ctx.beginPath();
+      for (const run of runs) {
+        const q = []; for (let i = 0; i < run.length; i += 2) q.push([run[i], run[i + 1]]);
+        for (let i = 0; i < q.length - 1; i++) {
+          const [p0, p1, p2, p3] = [q[i - 1] || q[i], q[i], q[i + 1], q[i + 2] || q[i + 1]];
+          for (let n = 0; n <= 8; n++) {
+            const t = n / 8, t2 = t * t, t3 = t2 * t;
+            const at = (k) => 0.5 * (2 * p1[k] + (p2[k] - p0[k]) * t + (2 * p0[k] - 5 * p1[k] + 4 * p2[k] - p3[k]) * t2 + (3 * p1[k] - p0[k] - 3 * p2[k] + p3[k]) * t3);
+            ctx.lineTo(...P(at(0), at(1)));
+          }
+        }
+      }
+      ctx.closePath();
     };
     ctx.save();
-    ctx.beginPath();
-    for (let y = 0; y <= Lcm; y += 2) ctx.lineTo(...P(-h - 0.2, y));
-    for (let y = Lcm; y >= 0; y -= 2) ctx.lineTo(...P(h + 0.2, y));
-    ctx.clip();
-    for (const pass of line ? [true, false] : [false]) for (let y = -pitch; y < Lcm + pitch; y += pitch) {
-      for (const args of [[-h, y, y + 4.2, h - 0.6, y + 6.6], [h, y + 8.7, y + 12.7, -h + 0.8, y + 6.7]]) {
-        blade(...args);
-        if (pass) { ctx.strokeStyle = line; ctx.lineWidth = 0.5 * pxPerCmY; ctx.lineJoin = 'round'; ctx.stroke(); }
-        else { ctx.fillStyle = col; ctx.fill(); }
-      }
+    ctx.lineJoin = 'round';
+    for (const runs of PANTS_CLAWS) {
+      claw(runs); ctx.fillStyle = col; ctx.fill();
+      if (line) { ctx.strokeStyle = line; ctx.lineWidth = 0.32 * pxPerCmY; ctx.stroke(); }
     }
     ctx.restore();
   } else if (pat === 'bolt') {
@@ -892,7 +907,7 @@ export function paintCollar(jersey, meta) {
   const total = Math.max(wCm, bands.reduce((a, [, w]) => a + w, 0));
   const yAt = (cm) => H - (v0 + (cm / total) * (v1 - v0)) * H;
   // anything past the last band is jersey colour; the rolled neck edge continues the first band
-  ctx.fillStyle = jersey.base;
+  ctx.fillStyle = jersey.panels?.neck?.[0] || jersey.base;
   ctx.fillRect(0, 0, W, H);
   ctx.fillStyle = bands[0][0] || jersey.base;
   ctx.fillRect(0, yAt(0), W, H - yAt(0));
@@ -919,6 +934,31 @@ export function paintCollar(jersey, meta) {
       ctx.beginPath();
       ctx.moveTo(u * W - (d - cut / 2) * px, H); ctx.lineTo(u * W + (d - cut / 2) * px, H);
       ctx.lineTo(u * W + (d + cut / 2) * px, 0); ctx.lineTo(u * W - (d + cut / 2) * px, 0);
+      ctx.fill();
+    }
+  }
+  if (jersey.feathers) {
+    // Ravens collar: the back half solid, breaking up at the front into slashes that root on the band's outer
+    // edge and point down to the V: { c } or a colour
+    const col = jersey.feathers.c || jersey.feathers, n = 5, pitch = 2.3, s0 = 5.4;
+    const per = (meta.collar?.perimeter || 0.7081) * 100, vu = meta.collar?.v_point_u ?? 0.5;
+    ctx.fillStyle = col;
+    for (const side of [-1, 1]) {
+      const P = (sCm, d) => [(vu + (side * sCm) / per) * W, yAt(d)], out = wCm + 0.2;
+      for (let k = 0; k < n; k++) {
+        const s = s0 + k * pitch, tip = 1.25 - k * 0.14, len = 3 + k * 0.45;
+        ctx.beginPath();
+        ctx.moveTo(...P(s, tip));
+        ctx.quadraticCurveTo(...P(s + len * 0.5, tip + (out - tip) * 0.35), ...P(s + len, out));
+        ctx.lineTo(...P(s + len + 1.95, out));
+        ctx.quadraticCurveTo(...P(s + len * 0.8, tip + (out - tip) * 0.25), ...P(s, tip));
+        ctx.fill();
+      }
+      const s = s0 + n * pitch;
+      ctx.beginPath();
+      ctx.moveTo(...P(s, 0.55)); ctx.quadraticCurveTo(...P(s + 2.6, 1.1), ...P(s + 5.2, out));
+      ctx.lineTo(...P(per / 2 + 0.2, out)); ctx.lineTo((vu + (side * (per / 2 + 0.2)) / per) * W, H); ctx.lineTo((vu + (side * (s + 3)) / per) * W, H);
+      ctx.quadraticCurveTo(...P(s + 1.5, 0.35), ...P(s, 0.55));
       ctx.fill();
     }
   }
