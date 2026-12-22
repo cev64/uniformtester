@@ -247,31 +247,6 @@ export function wingBand(ctx, W, H, pos, f, [band, accent], match = null) {
   });
 }
 
-// The flat front panel sewn under the knit collar band, coming to a point below the V where the NFL shield
-// sits on it (Panthers, Saints).
-//   spec: { c, w: [cm at the V, cm at the shoulders] (2.4, 1.2) }
-//   field: Surface.neckField of the same region (cm from the collar, angle round the neck)
-export function collarPanel(ctx, W, H, pos, field, spec) {
-  const C = hex(spec.c), [w0, w1] = spec.w || [2.4, 1.2], soft = 0.05;
-  // the collar's edge on the cloth: its lowest point and how fast it opens above that
-  let y0 = Infinity, sx = 0, n = 0;
-  const edge = (i) => field[i * 3] < 0.4 && pos[i * 3 + 2] > 0;
-  for (let i = 0; i < W * H; i++) if (edge(i) && pos[i * 3 + 1] < y0) y0 = pos[i * 3 + 1];
-  for (let i = 0; i < W * H; i++) if (edge(i) && Math.abs(pos[i * 3 + 1] - y0 - 0.045) < 0.003) { sx += Math.abs(pos[i * 3]); n++; }
-  if (!n) return;
-  const k = sx / n / 0.045, q = Math.hypot(1, k);
-  paintTexels(ctx, W, H, (i) => {
-    const a = Math.abs(field[i * 3 + 1]);
-    if (!(field[i * 3] < w0 * 2.5) || a > 104 || pos[i * 3 + 2] < -0.04) return null;
-    const up = pos[i * 3 + 1] - y0, t = clamp01((up - 0.02) / 0.03);
-    // near the V the edges run on as straight lines, so they meet in a point instead of an arc
-    const line = ((Math.abs(pos[i * 3]) - k * up) / q) * 100;
-    const s = line + (field[i * 3] - line) * t;
-    const w = (w0 + (w1 - w0) * clamp01(a / 80)) * clamp01((104 - a) / 14);
-    return [C[0], C[1], C[2], clamp01((w - s) / soft / 2 + 0.5)];
-  });
-}
-
 // Flat shapes on the front of the shoulders, laid out as seen from the front so they cross the armhole seam unbroken
 // and run on over the top of the shoulder (Lions Rivalries slashes).
 //   spec: { shapes: [[colour, [[x, y], ...], weave], ...], back }

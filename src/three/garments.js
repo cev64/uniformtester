@@ -9,10 +9,11 @@
 
 import { makeCanvas, rng, stripeTotal, strokeStripes, drawLettering, wedge, spots, grain, shade, luminance } from './paint.js';
 import { paintTorsoConstruction } from './fabric.js';
+import { collarSpec } from './collar.js';
 import { NUMBER_FONTS, fontCss } from './fonts.js';
 import { signedDistance, grow, cpuCanvas, alphaOf, maskCanvas } from './sdf.js';
 import { logoKey } from './logos.js';
-import { seamBands, seamArt, hornBand, shoulderClaws, wingBand, collarPanel, shoulderShapes, neckFlecks, braid, fxStrip, hasFx, weave, legPiece, heather, frost, speckle, paintTexels } from './graphics.js';
+import { seamBands, seamArt, hornBand, shoulderClaws, wingBand, shoulderShapes, neckFlecks, braid, fxStrip, hasFx, weave, legPiece, heather, frost, speckle, paintTexels } from './graphics.js';
 
 const circAt = (region, v) => {
   const c = region.circumference;
@@ -22,37 +23,6 @@ const circAt = (region, v) => {
 };
 
 // ─── jersey torso ──────────────────────────────────────────────────────
-
-// Cloth in the collar colour carried on round the front of the collar band and down to a point under the V,
-// where the shield sits (Jets, Bills Nickel City): [colour, cm at the side, cm below the V]
-function neckPanel(ctx, W, H, surf, uv, [c, w, d = w * 2]) {
-  const pos = surf.positions('jersey', W, H), yV = surf.frame().yV;
-  const rgb = [1, 3, 5].map((k) => parseInt(c.slice(k, k + 2), 16)), soft = 0.05;
-  // the collar's outer edge on the cloth, in cm: one half, the other is its mirror image (from 2 cm above the V:
-  // lower down the edge runs along the cut in the cloth)
-  const E = uv.slice(0, uv.length >> 1).map(([u, v]) => {
-    const i = Math.round((1 - v) * (H - 1)) * W + Math.min(W - 1, Math.round(u * W));
-    return [Math.abs(pos[i * 3]) * 100, pos[i * 3 + 1] * 100, pos[i * 3 + 2] * 100];
-  }).filter((p) => p[1] > yV * 100 + 2);
-  // the collar's outer edge climbs 1.26 per run beside the V; the point's sides meet the offset edge 7 cm out
-  const X = 7, s = (1.26 * X - Math.hypot(1, 1.26) * w + d) / X, zBack = Math.min(...E.map((p) => p[2]));
-  paintTexels(ctx, W, H, (i) => {
-    const x = Math.abs(pos[i * 3]) * 100, py = pos[i * 3 + 1] * 100, pz = pos[i * 3 + 2] * 100, y = py - yV * 100;
-    if (Number.isNaN(x) || y < -d - 1 || x > 16 || pz < zBack - w) return null;
-    let q = pz > 0 && x < X ? (y + d - s * x) / Math.hypot(1, s) : -1;       // cm inside the edge
-    if (q < soft) {
-      let m = Infinity;
-      for (let j = 1; j < E.length; j++) {
-        const a = E[j - 1], b = E[j], bx = b[0] - a[0], by = b[1] - a[1], bz = b[2] - a[2], l = bx * bx + by * by + bz * bz;
-        const t = l ? Math.min(1, Math.max(0, ((x - a[0]) * bx + (py - a[1]) * by + (pz - a[2]) * bz) / l)) : 0;
-        m = Math.min(m, (x - a[0] - t * bx) ** 2 + (py - a[1] - t * by) ** 2 + (pz - a[2] - t * bz) ** 2);
-      }
-      // closing up toward the back of the neck
-      q = Math.max(q, w * Math.min(1, Math.max(0, (pz - zBack) / 3)) - Math.sqrt(m));
-    }
-    return q > -soft ? [...rgb, Math.min(1, (q + soft) / soft / 2)] : null;
-  });
-}
 
 // Steelers 1933: a wide V from the shoulders to a point under the collar, vertical bars hanging from it down to a
 // level line, and a block across the top of each shoulder. The back is plain. Laid out in the player's space.
@@ -154,7 +124,6 @@ export function paintTorso(jersey, meta, surf = null) {
     }
   }
   if (jersey.pattern?.t === 'spots') spots(ctx, W, H, jersey.pattern.c, 11);
-  if (p.neck && surf && meta.collar?.front_uv) neckPanel(ctx, W, H, surf, meta.collar.front_uv, p.neck);
   if (jersey.pattern?.t === 'speckle') speckle(ctx, W, H, jersey.pattern, cmX, cmY, 11);
   if (jersey.fade) {
     // colour fading down from the shoulders (e.g. Bills Cold Front)
@@ -171,19 +140,9 @@ export function paintTorso(jersey, meta, surf = null) {
   if (jersey.flecks && surf) neckFlecks(ctx, W, H, surf.neckField('jersey', W, H), jersey.flecks);
   if (jersey.sleeve?.pattern?.t === 'tiger' && surf) shoulderClaws(ctx, W, H, surf.sleeveField(W, H, 'jersey'), jersey.sleeve.pattern);
   if (p.wing && surf) wingBand(ctx, W, H, surf.positions('jersey', W, H), surf.frame(), p.wing, (q) => surf.matchLeft(q));
-  if (jersey.collarPanel && surf) {
-    collarPanel(ctx, W, H, surf.positions('jersey', W, H), surf.neckField('jersey', W, H),
-      { c: [].concat(jersey.collar || []).at(-1)?.[0] || jersey.base, ...jersey.collarPanel });
-  }
   if (p.shapes && surf) shoulderShapes(ctx, W, H, surf.positions('jersey', W, H), surf.frame(), p, (q) => surf.matchLeft(q));
-  if (jersey.collarInsert && surf) {
-    // the triangular mesh insert under the V in its own colour, the shield sewn on it (Eagles, Packers Rivalries):
-    // colour | [colour, cm its point is below the V]
-    const [col, down = 4.7] = [].concat(jersey.collarInsert);
-    shoulderShapes(ctx, W, H, surf.positions('jersey', W, H), surf.frame(), { back: 99, shapes: [[col, [[-1, -down], [0, -down], [4.9, 2.3], [4.6, 6.6], [-1, 6.6]]]] });
-  }
-  // seams, cover stitching and the mesh insert under the collar
-  paintTorsoConstruction(ctx, meta, W, H, jersey.base, shade, luminance(jersey.base));
+  // seams and cover stitching
+  paintTorsoConstruction(ctx, meta, W, H, jersey.base, shade, luminance(jersey.base), collarSpec(jersey).type === 'fuse');
   grain(ctx, W, H, 0.03, 3);
   return c;
 }
@@ -891,128 +850,6 @@ export function jockTagCanvas(shieldImg, { size = null, bg = '#121314', fg = '#D
   // satin weave
   ctx.globalAlpha = 0.1; ctx.fillStyle = '#000';
   for (let y = 0; y < H; y += 2) ctx.fillRect(0, y, W, 1);
-  ctx.globalAlpha = 1;
-  return c;
-}
-
-// ─── knit collar band ─────────────────────────────────────────────────
-// u runs around the neckline, v across the band (0 = rolled neck edge, 1 = outer edge).
-export function paintCollar(jersey, meta) {
-  const W = 1024, H = 64;
-  const c = makeCanvas(W, H);
-  const ctx = c.getContext('2d');
-  const wCm = (meta.collar?.width || 0.03) * 100;
-  const bands = Array.isArray(jersey.collar) ? jersey.collar
-    : [[jersey.collar || jersey.base, wCm]];
-  // Bands are listed from the neck edge outward. On the collar mesh the canvas's top row is the
-  // OUTER edge (tools/build_player.py), so distances from the neck are measured from the bottom.
-  const v0 = 0.05, v1 = 0.92;
-  const total = Math.max(wCm, bands.reduce((a, [, w]) => a + w, 0));
-  const yAt = (cm) => H - (v0 + (cm / total) * (v1 - v0)) * H;
-  // anything past the last band is jersey colour; the rolled neck edge continues the first band
-  ctx.fillStyle = jersey.panels?.neck?.[0] || jersey.base;
-  ctx.fillRect(0, 0, W, H);
-  ctx.fillStyle = bands[0][0] || jersey.base;
-  ctx.fillRect(0, yAt(0), W, H - yAt(0));
-  let acc = 0;
-  for (const [col, w] of bands) {
-    ctx.fillStyle = col || jersey.base;
-    ctx.fillRect(0, yAt(acc + w), W, yAt(acc) - yAt(acc + w) + 0.5);
-    acc += w;
-  }
-  // a collar insert is sewn straight to the band, so no jersey colour shows between them
-  if (jersey.collarInsert) {
-    ctx.fillStyle = bands[bands.length - 1][0] || jersey.base;
-    ctx.fillRect(0, 0, W, yAt(acc) + 0.5);
-  }
-  if (jersey.collarStop) {
-    // the bands end short of the V (and of the centre back): { v: cm, back: cm, c, cut }, the gap filled with the
-    // jersey colour or c; the cut leans `cut` cm across the band (default 0.8)
-    const { v = 0, back = 0, c: fill = jersey.base, cut = 0.8 } = jersey.collarStop;
-    const per = (meta.collar?.perimeter || 0.7455) * 100, vu = meta.collar?.v_point_u ?? 0.5, px = W / per;
-    ctx.fillStyle = fill;
-    for (const [u, d] of [[vu, v], [vu + 0.5, back], [vu - 0.5, back]]) {
-      if (!d) continue;
-      // bottom of the canvas = neck edge
-      ctx.beginPath();
-      ctx.moveTo(u * W - (d - cut / 2) * px, H); ctx.lineTo(u * W + (d - cut / 2) * px, H);
-      ctx.lineTo(u * W + (d + cut / 2) * px, 0); ctx.lineTo(u * W - (d + cut / 2) * px, 0);
-      ctx.fill();
-    }
-  }
-  if (jersey.feathers) {
-    // Ravens collar: the back half solid, breaking up at the front into slashes that root on the band's outer
-    // edge and point down to the V: { c } or a colour
-    const col = jersey.feathers.c || jersey.feathers, n = 6, pitch = 2.35, s0 = 3;
-    const per = (meta.collar?.perimeter || 0.7081) * 100, vu = meta.collar?.v_point_u ?? 0.5;
-    ctx.fillStyle = col;
-    for (const side of [-1, 1]) {
-      const P = (sCm, d) => [(vu + (side * sCm) / per) * W, yAt(d)], out = wCm + 0.2;
-      for (let k = 0; k < n; k++) {
-        const s = s0 + k * pitch, tip = 1.2 - k * 0.12, len = 2.8 + k * 0.4;
-        ctx.beginPath();
-        ctx.moveTo(...P(s, tip));
-        ctx.quadraticCurveTo(...P(s + len * 0.5, tip + (out - tip) * 0.35), ...P(s + len, out));
-        ctx.lineTo(...P(s + len + 1.95, out));
-        ctx.quadraticCurveTo(...P(s + len * 0.8, tip + (out - tip) * 0.25), ...P(s, tip));
-        ctx.fill();
-      }
-      const s = s0 + n * pitch;
-      ctx.beginPath();
-      ctx.moveTo(...P(s, 0.55)); ctx.quadraticCurveTo(...P(s + 2.6, 1.1), ...P(s + 5.2, out));
-      ctx.lineTo(...P(per / 2 + 0.2, out)); ctx.lineTo((vu + (side * (per / 2 + 0.2)) / per) * W, H); ctx.lineTo((vu + (side * (s + 3)) / per) * W, H);
-      ctx.quadraticCurveTo(...P(s + 1.5, 0.35), ...P(s, 0.55));
-      ctx.fill();
-    }
-  }
-  if (jersey.collarStars) {
-    // small stars set into the front of the collar either side of the V (Patriots Nor'easter)
-    const { c: col, n = 3 } = jersey.collarStars;
-    const vu = meta.collar?.v_point_u ?? 0.5;
-    ctx.fillStyle = col;
-    for (const side of [-1, 1]) {
-      for (let k = 0; k < n; k++) {
-        const u = vu + side * (0.05 + k * 0.065);
-        const x = u * W, y = H * 0.52, R = H * 0.3;
-        ctx.beginPath();
-        for (let i = 0; i < 10; i++) {
-          const a = -Math.PI / 2 + (i * Math.PI) / 5, r = i % 2 ? R * 0.42 : R;
-          i ? ctx.lineTo(x + Math.cos(a) * r, y + Math.sin(a) * r) : ctx.moveTo(x + Math.cos(a) * r, y + Math.sin(a) * r);
-        }
-        ctx.fill();
-      }
-    }
-  }
-  if (jersey.collarFeathers) {
-    // small feathers set into the front of the collar either side of the V, in
-    // pairs that form chevrons pointing down to the V (Seahawks: 12 a side)
-    const { c: col, n = 6 } = jersey.collarFeathers;
-    const vu = meta.collar?.v_point_u ?? 0.5;
-    const per = (meta.collar?.perimeter || 0.77) * 100;
-    const pu = W / per, pv = H / wCm;                 // px per cm along / across the band
-    ctx.fillStyle = col;
-    for (const side of [-1, 1]) {
-      for (let k = 0; k < n; k++) {
-        const ax = (vu + side * (2.4 + k * 1.2) / per) * W, ay = H * 0.52;   // chevron point, nearest the V
-        for (const s of [-1, 1]) {
-          // one feather: a slim leaf from the point back and out toward the band edge
-          const tx = ax + side * 1.05 * pu, ty = ay + s * 0.72 * pv;
-          const mx = (ax + tx) / 2, my = (ay + ty) / 2;
-          const dx = (tx - ax) / pu, dy = (ty - ay) / pv, l = Math.hypot(dx, dy);
-          const nx = (-dy / l) * 0.21 * pu, ny = (dx / l) * 0.21 * pv;   // half-width 2 mm
-          ctx.beginPath();
-          ctx.moveTo(ax, ay);
-          ctx.quadraticCurveTo(mx + nx, my + ny, tx, ty);
-          ctx.quadraticCurveTo(mx - nx, my - ny, ax, ay);
-          ctx.fill();
-        }
-      }
-    }
-  }
-  // knit ribs
-  ctx.globalAlpha = 0.08;
-  ctx.fillStyle = '#000';
-  for (let x = 0; x < W; x += 4) ctx.fillRect(x, 0, 1.5, H);
   ctx.globalAlpha = 1;
   return c;
 }
