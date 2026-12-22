@@ -1,28 +1,24 @@
 # Uniform Lab
 
-A 3D NFL uniform builder. Pick any of the 32 teams, then mix and match their
-2026 helmets, jerseys, pants and socks on a rotating player. Matchup mode puts
-two teams side by side.
+A 3D NFL uniform picker, in the spirit of the team-select screen before a
+kickoff. Pick any of the 32 teams, then their 2026 helmets, jerseys, pants and
+socks, on a player under stadium lights.
 
 ## What it does
 
-- **Locker Room**: one player, every uniform piece a team has for 2026, including
-  throwbacks, Color Rush sets, the Nike "Rivalries" alternates and this year's
-  redesigns (Titans, Ravens, Falcons, Commanders, Rams).
-- **Game-day looks**: one-tap presets for the documented combinations (home,
-  road, alternates) with notes on when they're scheduled.
-- **Combo status**: every combination is labelled
-  - **Worn**: it's in the game-day records,
-  - **Announced**: it (or one of its pieces) has been revealed but hasn't
-    debuted yet. The label flips automatically once the debut date passes,
-  - **Fantasy**: every piece is real, but the combination hasn't been worn.
-- **Matchup**: away team (defaults to road whites) vs. home team, each with
-  its own camera. Tap a side to edit it; swap flips home and away.
-- Custom number and name on the back, skin tone, glove and cleat colors,
-  camera presets (front, ¾, side, back, helmet close-up) and a turntable.
-- Camera: drag to orbit, scroll / pinch to zoom toward the point under the
-  cursor (down to about 35 cm), right-drag / two-finger drag to pan. The view
-  stays on the player; a preset button resets it.
+- **Matchup**: away against home, side by side on one stage. Each team keeps its
+  own column; *Swap sides* flips home and away, *Shuffle* deals a new pairing.
+- **Single team**: one player and every uniform piece that team has for 2026,
+  including throwbacks and the Nike "Rivalries" alternates.
+- **Uniform first, pieces second**: step through whole documented looks, or
+  change helmet, jersey, pants and socks one by one. The strip along the bottom
+  shows a rendered picture of every option.
+- **Combo status**: *Worn* (with the games), *Announced* (flips by itself once
+  the debut date passes) or *Fantasy* (real pieces, never worn together).
+- Own number and name, skin tone, glove and cleat colours, camera angles and a
+  turntable. Drag to orbit, scroll or pinch to zoom.
+- Works with mouse, touch, keyboard and gamepad. *Save image* exports the
+  screen, *Share* copies a link to exactly this matchup.
 
 ## Running it
 
@@ -32,6 +28,7 @@ npm run dev          # local dev server
 npm run build        # static site in dist/ (deploy anywhere); run before every push
 npm run build:single # one self-contained HTML file in dist-single/
 npm run build:model  # regenerate the player and helmet (see "Model pipeline")
+node tools/thumbs.mjs # re-shoot the option pictures after changing data, models or painters
 ```
 
 GitHub Pages can serve the repository as-is (no build step): `index.html`
@@ -45,33 +42,34 @@ Plain JavaScript + [three.js](https://threejs.org), bundled with Vite.
 | --- | --- |
 | `src/data/teams.js` | The uniform database: colors, stripes, number fonts, logos and documented looks for all 32 teams |
 | `src/data/status.js` | Worn / announced / fantasy logic |
-| `src/three/garments.js`, `src/three/paint.js` | Canvas painters for jerseys, sleeves, pants, socks, helmet shells and drawn marks |
-| `src/three/numerals.js` | Twill-style number shapes and per-team numeral styles |
-| `src/three/fabric.js` | Cloth material (knit / twill / rib micro-weaves, seam and panel maps in each garment's UV space) |
-| `src/three/applique.js`, `src/three/sdf.js` | Builds numbers, letters and logos as twill, pressed film or embroidery (colour + relief maps, stitching) |
-| `src/three/fonts.js` | Lettering fonts for wordmarks, nameplates and tags |
-| `src/three/player.js` | Loads the player, paints the garments and places number/name/logo decals |
-| `src/three/helmet.js` | Loads the helmet and applies shell paint, finish and logo decals |
-| `src/three/stage.js` | Renderer, lighting, turf, camera and controls |
-| `src/main.js` | UI state, panel, team picker, matchup mode |
+| `src/main.js` | Wires the interface to the stage |
+| `src/ui/` | The interface: `state` (selection, saved and shareable), `side` (team column), `dock` (option strip), `picker` (team select), `controls` (keyboard, gamepad), `share`, `color` (team colours that stay readable on black), `thumbs` and `booth` (option pictures) |
+| `src/three/stage.js` | Renderer, cameras, controls, matchup rendering |
+| `src/three/stage-{set,env,post,quality}.js` | The stadium set, the light the player reflects, ambient occlusion / bloom / film finish, and automatic quality levels |
+| `src/three/player.js` | Loads the player, dresses him and places numbers, names and logos |
+| `src/three/project.js` | Decals cut from the garment's own mesh, so they follow every fold |
+| `src/three/body.js`, `src/three/fabric.js` | Materials: skin, gloves, cleats; knit, twill and rib cloth |
+| `src/three/garments.js`, `src/three/graphics.js`, `src/three/paint.js` | Painters for jerseys, sleeves, collars, pants, socks and drawn marks |
+| `src/three/surface.js` | Where each texel of a garment sits on the body (stripes at true height) |
+| `src/three/numerals.js`, `src/three/fonts.js` | Per-team numeral styles; lettering fonts |
+| `src/three/applique.js`, `src/three/sdf.js` | Numbers, letters and logos as twill, pressed film or embroidery |
+| `src/three/helmet.js` | The helmet: paint, finish, stripes, vinyl decals, bumpers |
+| `src/three/logos.js` | Loads and recolours team marks |
 | `tools/`, `research/` | Model pipeline, screenshot script, logo and reference tooling (below) |
 
 - **Player**: an athletic body built in Blender from
   [MakeHuman](https://github.com/makehumancommunity/makehuman) assets (CC0),
-  proportioned after a modern NFL quarterback (6'5", 237 lb). The shoulder
-  pads are a blended signed-distance shell (chest and back plates plus
-  epaulet arches) that the jersey is stretched over; the pants sit at the hip
-  bones with thigh, knee, hip and tailbone pads under them; the knit collar
-  follows the real neckline; the cleats are Nike Vapor-style subdivision
-  cages traced from product photos (sculpted upper, sole plate with heel cup
-  and lip, molded studs, knit sock collar, pull loops, criss-crossed laces).
-- **Helmet**: a Riddell SpeedFlex modelled from product photography: the
-  hexagonal Flex panel cut into the shell (with a real gap along its free
-  edges), brow, crown, rear, jaw and lower-back vents, jaw extensions, the
-  flared rear with its rubber bumper, the Riddell nameplate, rubber edge trim,
-  SpeedFlex facemasks (`maskStyle` in the helmet data: `2BD`, `2EG`, `3BD`) on
-  four clear quick-release clips, a 4-point chin strap with hard cup, and the
-  liner and pads inside. Stripes are painted at true width.
+  with slim modern shoulder pads under a tucked jersey. The jersey's folds
+  (armpit tension, drag lines, gathers at the waist) are modelled, not painted;
+  the collar is a real knit band; gloves, wristbands and Nike Vapor-style cleats
+  are separate meshes. About 155k triangles.
+- **Helmet**: a Riddell SpeedFlex modelled from product photography: flex panel,
+  vents, bumpers, SpeedFlex facemasks (`maskStyle`: `2BD`, `2EG`, `3BD`) on clear
+  clips, chin strap, liner and pads. Paint comes as gloss, matte, satin, metallic
+  or chrome under a clear coat; logos and numbers are vinyl that wraps the shell.
+- **Stage**: a dark stadium lit by floods and ribbon boards in the team's
+  colours, with a polished floor. Quality steps down by itself on slow devices,
+  and the picture stops redrawing when nothing moves.
 - **Numbers**: `src/three/numerals.js` draws jersey numbers as tackle-twill
   shapes rather than typing them in a font. Each team has a style (pro block,
   octagonal footed, round, Bears condensed, Steelers italic rounds, Vikings,
@@ -87,7 +85,7 @@ Plain JavaScript + [three.js](https://threejs.org), bundled with Vite.
   seams, back nameplate yoke, side vents, mesh insert under the collar) as
   sewn seams with cover stitching, a fine double knit with laser-perforated
   vent panels and smooth stretch shoulders, all at true scale; pants are
-  glossy stretch twill with a stitched waistband (the belt is modelled but off by default, since the bloused jersey hides it in real photos); socks and
+  stretch twill with a stitched waistband under the bloused jersey; socks and
   collar are rib knit. Numbers, names and wordmarks are built as tackle
   twill (stacked cloth layers with zig-zag stitched edges) or heat-pressed
   film (`numStyle`), the shield and swooshes as embroidery, plus the woven
@@ -103,7 +101,7 @@ socks, looks }`. Stripe lists are `[color, widthInCm]` pairs from edge to edge
 or look announced but not yet worn.
 
 - **Helmets** (`helmets[]`: `id, name, tag, shell, finish, mask, stripe, logo`):
-  `finish` is `gloss | matte | metallic | chrome`; `mask` is the facemask
+  `finish` is `gloss | matte | satin | metallic | chrome`; `mask` is the facemask
   colour (`null` = no mask) and `maskStyle` picks `2BD | 2EG | 3BD`. `logo` is a
   real mark `{ img, faces: 'left' | 'right' }` or a drawn one (`t: 'horn' |
   'ramhorn' | 'wing' | 'bullhorn' | 'text' | ...`), with `size` (m) and `at`
@@ -133,7 +131,7 @@ or look announced but not yet worn.
   `along`, `lift`, `minDot`); `backShoulder` is the same seen from behind, as
   polygons `{ shapes, out, lift }`.
 - **Pants** (`pants[]`): `base`, `stripe` (plus `stripeStart`, `stripeTaper`),
-  `hipLogo`, `hipStyle`, `swoosh`, `belt` (colour, used only when the belt accessory is on), `fade`, `pattern`. **Socks**
+  `hipLogo`, `hipStyle`, `swoosh`, `fade`, `pattern`. **Socks**
   (`socks[]`): `base`, `stripes` with `stripesFrom` (cm from the foot), and
   `lower` (`[colour, cm]` foot colour). Both take `tag` and `debut`.
 - **Looks** (`looks[]`): `{ name, h, j, p, s }` reference a helmet, jersey,
@@ -163,6 +161,7 @@ node tools/shoot.mjs --team PIT --sel white,black,gold,black --number 7 --name S
 | `--number`, `--name` | Back number and name (default `12`, `PLAYER`) |
 | `--skin` | Skin tone index 0 to 3 (default 0) |
 | `--url` | Use an already running dev server (for example `http://localhost:5173/`) |
+| `--bare 1` | Helmet off, to see collars |
 | `--patch` | JS run against `window.__teams` before dressing, to try data changes without editing files, e.g. `--patch "__teams.NYJ.jerseys[0].plateArch = 0.3"` |
 | `--out` | Output folder (default `shots/`, git-ignored) |
 
@@ -176,8 +175,13 @@ Views (the `VIEWS` table in the script):
 | --- | --- |
 | Body | `front`, `three`, `side`, `back` |
 | Helmet | `helmet`, `helmetside`, `helmetsideR` (player's right), `helmetfront`, `helmetback` |
-| Upper body | `chest`, `backtop`, `shoulder`, `numclose`, `neck`, `sleeve`, `sleeveR`, `backclose`, `side3`, `shouldertop` |
-| Lower body | `pants`, `hip`, `feet`, `cleatside`, `cleatsideR`, `cleat34`, `towel` |
+| Upper body | `chest`, `backtop`, `shoulder`, `numclose`, `neck`, `sleeve`, `sleeveR`, `backclose`, `side3`, `sideL`, `sideR`, `shouldertop`, `neckback`, `neckin` |
+| Lower body | `pants`, `hip`, `feet`, `cleatside`, `cleatsideR`, `cleat34` |
+
+## Data check: `tools/check.mjs`
+
+`node tools/check.mjs` confirms that every look refers to existing pieces and
+that every logo key has a file. Run it with `npm run build` before a push.
 
 ## Model pipeline
 
@@ -202,12 +206,14 @@ MAKEHUMAN_DATA=<dir>/makehuman/data npm run build:model
 2. `tools/build_helmet.py --out /tmp/uniformlab-model`: the SpeedFlex shell,
    facemasks, chin strap and interior; exports `helmet.glb`, `helmet.json` and
    `helmet_detail.png`.
-3. `gltf-transform meshopt` on both `.glb` files into `public/models/`
+3. `tools/simplify_player.mjs`: reduces the player to about 155k triangles.
+4. `gltf-transform meshopt` on both `.glb` files into `public/models/`
    (the app loads them with the meshopt decoder).
-4. Copies `player.json`, `helmet.json` and `helmet_detail.png` to `public/models/`.
+5. Copies `player.json`, `helmet.json` and `helmet_detail.png` to `public/models/`.
 
 Helpers that are not part of that script:
 
+- `tools/player_{body,garments,cloth,folds,parts}.py`: the stages of `build_player.py`.
 - `tools/cleat.py`: the Nike Vapor-style football cleat (subdivision cage,
   sole plate, studs, knit collar, laces). Imported by `build_player.py`.
 - `tools/fix_skin.py in.jpg out.jpg`: evens out the baked lighting and the
