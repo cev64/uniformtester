@@ -107,7 +107,10 @@ try {
   const errors = [];
   page.on('pageerror', (e) => errors.push(String(e)));
   page.on('console', (m) => { if (m.type() === 'error') errors.push(m.text()); });
-  await page.goto(url + '?debug', { waitUntil: 'networkidle', timeout: 180000 });
+  await page.goto(url + '?debug', { waitUntil: 'load', timeout: 180000 });
+  // stop the live loop right away: under software GL it starves the page while models load
+  await page.waitForFunction(() => window.__stage0, null, { timeout: 120000, polling: 100 });
+  await page.evaluate(() => { window.__stage0.running = false; });
   // show only the stage, whatever the page layout is: the canvas container moves to <body> and fills the window
   await page.waitForSelector('#stage-0', { state: 'attached' });
   await page.evaluate(() => {
@@ -116,7 +119,7 @@ try {
     for (const c of document.body.children) if (c !== el) c.style.setProperty('display', 'none', 'important');
     el.style.cssText = 'display:block!important;position:fixed!important;inset:0!important;width:100vw!important;height:100vh!important;z-index:2147483647;background:#0b0e0d';
   });
-  await page.waitForFunction(() => window.__stage0?.player?.loaded && window.__stage0.player.helmet.loaded, null, { timeout: 120000 });
+  await page.waitForFunction(() => window.__stage0?.player?.loaded && window.__stage0.player.helmet.loaded, null, { timeout: 120000, polling: 200 });
 
   // --patch 'js': run against window.__teams before dressing, to try out data
   // changes without editing teams.js, e.g. --patch "__teams.NYJ.jerseys[0].plateArch = 0.3"
