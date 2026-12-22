@@ -12,6 +12,7 @@ import { loadLogo, logoKey } from './logos.js';
 import { Surface } from './surface.js';
 import { numeralLayers, numeralStyle, numeralPattern } from './numerals.js';
 import { letterFont } from './fonts.js';
+import { addPatch, chestMarks, loadPatchArt, patchSize } from './patch.js';
 import { asset, loadGLB, loadJSON } from '../assets.js';
 
 // The player: a sculpted athlete (tools/build_player.py → public/models/player.glb)
@@ -226,6 +227,7 @@ function flipped(img) {
 
 export class Player {
   constructor(renderer) {
+    this.renderer = renderer;
     this.aniso = Math.min(8, renderer.capabilities.getMaxAnisotropy());
     this.group = new THREE.Group();
     this.textures = [];
@@ -317,6 +319,8 @@ export class Player {
     const logoKeys = [jersey.chestLogo, jersey.sleeveLogo, jersey.centerLogo, jersey.shoulder?.img, jersey.seamArt?.img, jersey.word?.img, pants.hipLogo, 'NFL_shield',
       ...[jersey.neckTag, jersey.chestPatches].flat().map((q) => q?.img)].map(logoKey).filter(Boolean);
     const logos = Object.fromEntries(await Promise.all(logoKeys.map(async (k) => [k, await loadLogo(k)])));
+    // the chosen Super Bowl patch: { id, side: 'left' | 'right' } (the player's own side) or null
+    const patchArt = player.patch ? await loadPatchArt(player.patch.id) : null;
     await skinTexture((SKIN[player.skin ?? 0] || SKIN[0]).tex, this.aniso).userData.ready;
     if (token !== this.token) return;
 
@@ -374,7 +378,7 @@ export class Player {
       m[k].sheenColor.set(cleat).lerp(new THREE.Color(1, 1, 1), dark ? 0.06 : 0);
     }
 
-    this.placeDecals(team, jersey, pants, player, logos, cleat);
+    this.placeDecals(team, jersey, pants, player, logos, cleat, patchArt);
     // resolves once the helmet is painted too (after its own model has loaded)
     await this.helmet.ready;
     if (token !== this.token) return;
@@ -633,7 +637,7 @@ export class Player {
     }
   }
 
-  placeDecals(team, jersey, pants, player, logos, cleatColor) {
+  placeDecals(team, jersey, pants, player, logos, cleatColor, patchArt = null) {
     this.group.updateMatrixWorld(true);
     const torso = this.meshes.jersey || [];
     const sleeves = this.meshes.sleeve || [];
@@ -709,6 +713,12 @@ export class Player {
     if (logos.NFL_shield) {
       const sw = 0.034, a = logos.NFL_shield.image.width / logos.NFL_shield.image.height;
       this.image([...torso, ...collar], front(yV - (sw / a) * 0.38), sw, logos.NFL_shield, { style: 'embroidered', depth: 0.06 });
+    }
+    // the Super Bowl patch: beside the shield, clear of the number below it
+    if (patchArt) {
+      const s = player.patch.side === 'right' ? -1 : 1, [pw, ph] = patchSize(patchArt.width / patchArt.height);
+      const y = Math.max(yV - 0.028, numY + numHalf + 0.01 + ph / 2);
+      addPatch(this, torso, front(y, s * 0.115), player.patch.id, patchArt, pw);
     }
     // chest patch sits on the player's left chest (viewer's right)
     // chestLogoAt: [across toward the player's left, down from neckY] in metres; chestLogoSize: width

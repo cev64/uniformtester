@@ -54,6 +54,9 @@ const VIEWS = {
   towel: { theta: -0.35, phi: 1.5, r: 1.1, target: [-0.08, 0.88, 0] },
   // close-ups for cloth, stitching and branding detail
   numclose: { theta: 0.25, phi: 1.5, r: 0.9, target: [0.04, 1.32, 0] },
+  // the Super Bowl patch, by side (the player's)
+  patchL: { theta: 0.2, phi: 1.5, r: 0.36, target: [0.115, 1.435, 0.1] },
+  patchR: { theta: -0.2, phi: 1.5, r: 0.36, target: [-0.115, 1.435, 0.1] },
   neck: { theta: 0.1, phi: 1.4, r: 0.75, target: [0, 1.56, 0] },
   sleeve: { theta: 1.15, phi: 1.45, r: 1.0, target: [0.25, 1.48, 0] },
   sleeveR: { theta: -1.15, phi: 1.45, r: 1.0, target: [-0.25, 1.48, 0] },
@@ -142,7 +145,10 @@ try {
 
   // --patch 'js': run against window.__teams before dressing, to try out data
   // changes without editing teams.js, e.g. --patch "__teams.NYJ.jerseys[0].plateArch = 0.3"
-  if (args.patch) await page.evaluate((code) => new Function(code)(), String(args.patch));
+  // --patch LX:left: the patch of that Super Bowl on the player's left (or right) chest (add ':woven' for cloth)
+  const [, sbId, sbSide, sbFinish] = String(args.patch || '').match(/^(50|[IVXL]+):(left|right)(?::(\w+))?$/) || [];
+  const patch = sbId ? { id: sbId, side: sbSide, ...(sbFinish && { finish: sbFinish }) } : null;
+  if (args.patch && !patch) await page.evaluate((code) => new Function(code)(), String(args.patch));
   const teams = String(args.team || 'BUF').split(',');
   for (const spec of teams) {
     const [, teamId, lookArg, viewArg] = spec.match(/^([^:@]+)(?::([^@]+))?(?:@(.+))?$/);
@@ -152,7 +158,7 @@ try {
     const wanted = args.sel ? ['custom'] : look === 'all' ? looks : [look || looks[0]];
     const teamViews = viewArg ? viewArg.split('+') : views;
     for (const lookName of wanted) {
-      await page.evaluate(async ([id, lookName, sel, number, name, skin, bare]) => {
+      await page.evaluate(async ([id, lookName, sel, number, name, skin, bare, patch]) => {
         const team = window.__teams[id];
         const st = window.__stage0;
         st.setAutoRotate(false);
@@ -163,11 +169,11 @@ try {
           const l = team.looks.find((x) => x.name === lookName) || team.looks[0];
           s = { h: l.h, j: l.j, p: l.p, s: l.s };
         }
-        await st.player.setUniform(team, s, { number, name, skin: Number(skin), gloves: 'jersey', cleats: 'auto' });
+        await st.player.setUniform(team, s, { number, name, skin: Number(skin), gloves: 'jersey', cleats: 'auto', patch });
         await st.player.helmet.ready;
         st.player.group.visible = true;
         st.player.helmet.group.visible = !bare;
-      }, [teamId, lookName, args.sel || null, String(args.number ?? '12'), String(args.name ?? 'PLAYER'), args.skin ?? 0, !!args.bare]);   // --bare 1: helmet off, for collars
+      }, [teamId, lookName, args.sel || null, String(args.number ?? '12'), String(args.name ?? 'PLAYER'), args.skin ?? 0, !!args.bare, patch]);   // --bare 1: helmet off, for collars
       await page.waitForTimeout(Number(args.settle || 1200));
       for (const v of teamViews) {
         const view = VIEWS[v];
