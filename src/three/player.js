@@ -82,7 +82,6 @@ function skinNormal() {
   ctx.putImageData(img, 0, 0);
   skinNormalTex = new THREE.CanvasTexture(c);
   skinNormalTex.wrapS = skinNormalTex.wrapT = THREE.RepeatWrapping;
-  skinNormalTex.repeat.set(40, 40);
   skinNormalTex.flipY = false;
   return skinNormalTex;
 }
@@ -320,10 +319,9 @@ export class Player {
       const metallic = isMetallicPants(pants), f = PANTS_FINISH[metallic ? 'metallic' : 'cloth'];
       for (const k of ['roughness', 'specularIntensity', 'sheen', 'sheenRoughness']) m.pants[k] = f[k];
       setFabric(m.pants, f);
-      // dyed yarn: the sheen takes the colour of the cloth, lifted toward white
-      // (a fixed grey sheen washed dark pants out and looked like a coating)
+      // neutral here: the shader dyes the sheen with the colour of the cloth at each point (fabric.js)
       const base = new THREE.Color(pants.base);
-      m.pants.sheenColor.copy(base).lerp(new THREE.Color(1, 1, 1), metallic ? 0.55 : 0.3).multiplyScalar(metallic ? 0.7 : 0.5);
+      m.pants.sheenColor.setScalar(metallic ? 0.6 : 0.4 * Math.max(0.35, base.r, base.g, base.b));
     }
     // cloth never reflects all the light: keep whites a touch below 1 so shading reads on them
     for (const k of ['jersey', 'sleeve', 'pants', 'socks']) { m[k].color.set(ALBEDO); m[k].needsUpdate = true; }
@@ -338,10 +336,13 @@ export class Player {
     m.skin.needsUpdate = true;
     const glove = player.gloves === 'white' ? '#F4F4F4' : player.gloves === 'black' ? '#141414' : jersey.base;
     m.glove.color.set(glove);
-    // contrast palm: black under light gloves, the team's light trim or grey under dark ones
-    const lightGlove = luminance(glove) > 0.35;
-    m.glove.userData.u.uPalm.value.set(lightGlove ? '#1b1c1e' : '#8d9096');
-    m.glove.userData.u.uTrim.value.set(lightGlove ? shade(glove, -0.55) : shade(glove, 0.35));
+    // white palm on dark gloves, black on light and bright ones; the pull tab and stitching match it
+    const L = luminance(glove), light = L > 0.35;
+    const accent = L < 0.09 ? '#E9EAEB' : '#101113';
+    const G = m.glove.userData.u;
+    G.uPalm.value.set(accent);
+    G.uTrim.value.set(light ? shade(glove, -0.12) : L < 0.02 ? '#26272A' : shade(glove, 0.12));
+    G.uTab.value.set(L > 0.6 ? '#101113' : '#F1F1F1');
     const cleat = player.cleats === 'auto'
       ? (luminance(socks.base) > 0.5 ? '#F2F2F2' : '#151515')
       : player.cleats === 'white' ? '#F2F2F2' : player.cleats === 'black' ? '#151515' : team.colors[0];
@@ -378,7 +379,7 @@ export class Player {
   // `axis` projects along a fixed world direction instead of the hit face's normal; `order` is the renderOrder.
   // `inside` draws on the inner face of the cloth (seen through the neck opening): the decal is
   // oriented along `axis` but kept on triangles facing the other way, and rendered back-side.
-  decal(meshes, hit, width, height, texture, { up = new THREE.Vector3(0, 1, 0), depth = 0.18, rough = 0.6, minDot = 0.35, finish = null, normal = null, axis = null, order = 2, inside = false, cut = null } = {}) {
+  decal(meshes, hit, width, height, texture, { up = new THREE.Vector3(0, 1, 0), depth = 0.18, rough = 0.6, minDot = 0.35, finish = null, normal = null, axis = null, order = 2, inside = false, cut = null, wrap = 0 } = {}) {
     if (!hit || !texture) return;
     // aimed along the cloth's mean direction under the decal, not one fold's
     const n = axis ? axis.clone().normalize() : patchNormal(meshes, this.group, hit, Math.max(0.02, Math.min(width, height) * 0.5));
@@ -392,7 +393,7 @@ export class Player {
       : new THREE.MeshPhysicalMaterial({ ...common, roughness: rough, sheen: 0.2, side: inside ? THREE.BackSide : THREE.FrontSide });
     let used = false;
     for (const mesh of meshes) {
-      const geo = projectDecal(mesh, this.group, hit.point, X, Y, n, new THREE.Vector3(width, height, depth), inside ? n.clone().negate() : n, minDot, cut);
+      const geo = projectDecal(mesh, this.group, hit.point, X, Y, n, new THREE.Vector3(width, height, depth), inside ? n.clone().negate() : n, minDot, cut, wrap);
       if (!geo) continue;
       const d = new THREE.Mesh(geo, mat);
       used = true;
@@ -572,8 +573,9 @@ export class Player {
       const c = document.createElement('canvas'); c.width = W; c.height = H;
       const ctx = c.getContext('2d');
       // seen from behind the decal's +u runs toward world -x: the left shoulder's outer end is at u = 0
-      const P = ([x, y]) => [(sx > 0 ? x1 - x * reach : x * reach - x0) * ppm, (yT - sh.y - y) * ppm];
-      if (stripes) stripeGroup(ctx, P, stripes.back || [0.205, 0.17, -0.03], yT - sh.y, stripes.bands, stripes.cut);
+      const at = (k) => ([x, y]) => [(sx > 0 ? x1 - x * k : x * k - x0) * ppm, (yT - sh.y - y) * ppm], P = at(reach);
+      // stripes stay in true metres, as their front half does, or the two would not meet on the pad top
+      if (stripes) stripeGroup(ctx, at(1), stripes.back || [0.205, 0.17, -0.03], yT - sh.y, stripes.bands, stripes.cut);
       for (const [col, pts, r = 0] of spec.shapes) {
         ctx.fillStyle = col;
         ctx.beginPath();
@@ -680,6 +682,17 @@ export class Player {
       // drawn patch on the player's left chest (e.g. the Browns' 1946 football)
       const c = paintLogo(jersey.chestPatch, 'right');
       if (c) this.canvasDecal(torso, front(neckY - cly, clx), jersey.chestLogoSize || 0.075, c, { key: JSON.stringify(jersey.chestPatch) });
+    }
+    // swoosh on the back of each glove, reading up the hand from the fingers
+    for (const side of ['L', 'R']) {
+      const h = meta.hands?.[side], glove = this.meshes.glove || [];
+      if (!h || !glove.length) continue;
+      const n = B2T(h.out), f = B2T(h.fingers), at = B2T(h.back);
+      const hit = this.raycast(glove, at.clone().addScaledVector(n, 0.12), n.clone().negate());
+      if (!hit) continue;
+      const c = '#' + this.mats.glove.userData.u.uTab.value.getHexString();
+      const up = new THREE.Vector3().crossVectors(f, n).multiplyScalar(side === 'L' ? 1 : -1);
+      this.canvasDecal(glove, hit, 0.040, swooshCanvas(c, 256, { mirror: side === 'R' }), { style: 'print', up, depth: 0.04, minDot: 0.2, key: `gsw${c}${side}` });
     }
     // chestPatches: any number of further patches, each { img | drawn mark (t: ...), at: [across, down], size }
     for (const q of jersey.chestPatches || []) {
@@ -819,7 +832,7 @@ export class Player {
         const meshes = [...sleeves, ...torso];
         const hit = this.raycast(meshes, at.clone().add(dir.clone().multiplyScalar(0.6)), dir.clone().negate());
         const size = sp.size || 0.1;
-        const opts = { depth: where === 'top' ? 0.2 : 0.14, style: patchStyle, up, minDot: sp.minDot ?? 0.2 };
+        const opts = { depth: where === 'top' ? 0.2 : where === 'outer' ? 0.26 : 0.14, style: patchStyle, up, minDot: sp.minDot ?? 0.2, wrap: sp.t === 'sleevehorn' ? 0.095 : 0 };
         if (sp.img && logos[logoKey(sp.img)]) this.image(meshes, hit, size, logos[logoKey(sp.img)], opts);
         else {
           const c = paintLogo(sp, facing);

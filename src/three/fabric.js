@@ -300,6 +300,32 @@ export function partShader(shader, pattern = false) {
     .replace('#include <aomap_fragment>', FRAG_AO);
 }
 
+// A team black such as #101820 is black cloth: on a screen patch its blue is a hint, over a whole jersey
+// under cool light it reads navy. Real navies are several times bluer and stay as they are.
+export const GLSL_BLACK = /* glsl */`	{
+		float bk = max( diffuseColor.r, max( diffuseColor.g, diffuseColor.b ) );
+		vec3 bl = vec3( 0.8 * dot( diffuseColor.rgb, vec3( 0.2126, 0.7152, 0.0722 ) ) );
+		diffuseColor.rgb = mix( diffuseColor.rgb, bl, 0.8 * ( 1.0 - smoothstep( 0.013, 0.024, bk ) ) );
+	}
+`;
+
+// Dyed yarn: the fuzz of the cloth has the colour of the cloth at that spot. One sheen colour for a whole
+// garment turned black stripes on gold pants brown and lifted black jerseys to charcoal. Dark dye also
+// takes most of the surface reflection.
+const FRAG_DYE = /* glsl */`
+	float dyeL = dot( diffuseColor.rgb, vec3( 0.2126, 0.7152, 0.0722 ) );
+	float dyeK = smoothstep( 0.0, 0.22, dyeL );
+${GLSL_BLACK}	// black cloth shows its folds by what little it reflects, so that reflection is kept tight
+	roughnessFactor = clamp( roughnessFactor - 0.08 * ( 1.0 - dyeK ), 0.04, 1.0 );
+#include <lights_physical_fragment>
+#ifdef USE_SHEEN
+	material.sheenColor *= mix( diffuseColor.rgb / max( max( diffuseColor.r, max( diffuseColor.g, diffuseColor.b ) ), 0.02 ), vec3( 1.0 ), 0.35 ) * mix( 0.10, 1.0, dyeK );
+#endif
+	material.specularColor *= mix( 0.62, 1.0, dyeK );
+	material.specularColorBlended *= mix( 0.62, 1.0, dyeK );
+	material.specularF90 *= mix( 0.40, 1.0, dyeK );
+`;
+
 const FRAG_MAPS = /* glsl */`
 #ifdef USE_NORMALMAP_TANGENTSPACE
 	vec3 mapN = texture2D( normalMap, vNormalMapUv ).xyz * 2.0 - 1.0;
@@ -357,13 +383,14 @@ export function fabricMaterial({
     Object.assign(shader.uniforms, U);
     partShader(shader, !!pattern);
     shader.fragmentShader = shader.fragmentShader
+      .replace('#include <lights_physical_fragment>', FRAG_DYE)
       .replace('#include <normalmap_pars_fragment>', `#include <normalmap_pars_fragment>
 uniform sampler2D uMicroA; uniform sampler2D uMicroB; uniform sampler2D uZone;
 uniform vec2 uCm; uniform vec2 uTile;
 uniform float uMicro; uniform float uCavity; uniform float uAO; uniform float uSmooth; uniform float uSmoothGloss; uniform float uPerfRough;`)
       .replace('#include <normal_fragment_maps>', FRAG_MAPS);
   };
-  mat.customProgramCacheKey = () => (pattern ? 'fabric2p' : 'fabric2');
+  mat.customProgramCacheKey = () => (pattern ? 'fabric5p' : 'fabric5');
   return mat;
 }
 
@@ -464,8 +491,7 @@ function zoneTex(c, aniso) {
 //
 // The jersey is cut like the Nike game jersey: a clean one-piece front and
 // back, stretch side panels under the arms whose seams curve down from the
-// armholes to the hem, set-in sleeves, a small mesh insert at the point of the
-// collar. The uv columns are the pattern's own threads, so the armhole is the
+// armholes to the hem, set-in sleeves. The uv columns are the pattern's own threads, so the armhole is the
 // straight line u = 0.5 +- armU (front) / +- armU round 0 (back).
 // Returns canvas-space polylines for a W x H map (row = (1 - v) * H).
 export function torsoLayout(meta, W, H) {
@@ -504,11 +530,7 @@ export function torsoLayout(meta, W, H) {
     seams.push([f, 2], [b, 2]);
     sides.push([f, b]);
   }
-  // the mesh insert under the collar point: a small V between the collar's edges
-  const f = meta.collar?.front_uv, mid = f ? (f.length - 1) / 2 : 0;
-  const q = f ? [f[mid - 1], f[mid + 1]] : [[0.47, vV + 0.03], [0.53, vV + 0.03]];
-  const insert = [P(q[0][0], q[0][1]), P(0.5, vV - 0.028), P(q[1][0], q[1][1]), P(0.5, vV)];
-  return { V, armU, armpit, seams, sides, insert, vV, P };
+  return { V, armU, armpit, seams, sides, vV, P };
 }
 
 export function torsoDetail(meta, aniso = 8) {
@@ -526,33 +548,16 @@ export function torsoDetail(meta, aniso = 8) {
     ctx.strokeStyle = 'rgba(0,0,0,0.6)'; ctx.lineWidth = 0.08 * pxPerCm;
     ctx.beginPath(); ctx.moveTo(0, H - cm * pxPerCm); ctx.lineTo(W, H - cm * pxPerCm); ctx.stroke(); ctx.restore();
   }
-  // mesh insert under the collar point: a slightly sunken panel
-  ctx.fillStyle = 'rgba(0,0,0,0.18)';
-  ctx.beginPath(); L.insert.forEach((p, i) => (i ? ctx.lineTo(...p) : ctx.moveTo(...p))); ctx.closePath(); ctx.fill();
   return finish(hc, W, H, 2.4, aniso, 1);
 }
 
 // Thread and panel colour on the jersey's colour map: the cover stitching
-// shows as fine lines a shade off the cloth, the mesh insert is darker.
+// shows as fine lines a shade off the cloth.
 export function paintTorsoConstruction(ctx, meta, W, H, base, shadeFn, lum) {
   const R = meta.regions.jersey;
   const pxPerCm = H / (R.length * 100);
   const L = torsoLayout(meta, W, H);
   const thread = shadeFn(base, lum > 0.55 ? -0.2 : 0.3);
-  ctx.save();
-  // mesh insert: darker, with a fine diamond mesh
-  ctx.beginPath(); L.insert.forEach((p, i) => (i ? ctx.lineTo(...p) : ctx.moveTo(...p))); ctx.closePath();
-  ctx.fillStyle = shadeFn(base, lum > 0.55 ? -0.1 : -0.35);
-  ctx.fill();
-  ctx.clip();
-  ctx.strokeStyle = shadeFn(base, lum > 0.55 ? -0.25 : 0.12); ctx.lineWidth = Math.max(1, 0.06 * pxPerCm);
-  const step = 0.35 * pxPerCm;
-  const [x0, y0] = L.insert[0], [x1] = L.insert[2], y1 = L.insert[1][1];
-  for (let x = x0 - (y1 - y0); x < x1 + (y1 - y0); x += step) {
-    ctx.beginPath(); ctx.moveTo(x, y0 - 2); ctx.lineTo(x + (y1 - y0) + 4, y1 + 2); ctx.stroke();
-    ctx.beginPath(); ctx.moveTo(x, y0 - 2); ctx.lineTo(x - (y1 - y0) - 4, y1 + 2); ctx.stroke();
-  }
-  ctx.restore();
   // stitching
   ctx.save();
   ctx.strokeStyle = thread; ctx.globalAlpha = 0.4;
@@ -584,8 +589,6 @@ export function torsoZones(meta, aniso = 8) {
     [...b].reverse().forEach(([x, y]) => ctx.lineTo(x, y));
     ctx.closePath(); ctx.fill();
   }
-  // the mesh insert under the collar point
-  ctx.beginPath(); L.insert.forEach((p, i) => (i ? ctx.lineTo(...p) : ctx.moveTo(...p))); ctx.closePath(); ctx.fill();
   ctx.globalCompositeOperation = 'source-over';
   // G: occlusion along seams and under the collar
   ctx.globalCompositeOperation = 'multiply';

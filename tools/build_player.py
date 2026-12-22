@@ -31,7 +31,7 @@ import bpy
 from mathutils import Vector
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-import player_body, player_cloth as pc, player_garments as pg, player_parts as pp, cleat as cleat_mod
+import player_body, player_cloth as pc, player_garments as pg, player_parts as pp, cleat as cleat_mod, player_folds
 from player_cloth import ss
 from glb import write_glb, mesh_arrays
 
@@ -86,14 +86,28 @@ log('drapes')
 meshes = []          # dicts: name, material, P, N, uv, uv1, color, T
 meta = {'regions': {}, 'pattern': {}}
 
+def soften(a, Q, it=3, lo=0.42):
+    """even out occlusion over the surface; the sharp end of the range belongs to real contact"""
+    ptr, adj = pc.neighbours(Q, len(a)); row = np.repeat(np.arange(len(a)), np.diff(ptr))
+    a = np.clip(a, lo, 1)
+    for _ in range(it):
+        a = 0.4 * a + 0.6 * np.bincount(row, a[adj], len(a)) / np.maximum(np.diff(ptr), 1)
+    return a
+
+
 # ─── occlusion field of the dressed body ──────────────────────────────
 JX = pc.smooth(jersey['X3'], jersey['NQ'], 4, 0.45, mu=-0.47, fixed=np.where(np.bincount(jersey['NQ'].ravel(), minlength=len(jersey['X3'])) < 4)[0])
 # the blouse: iron out creases finer than the cloth would hold and keep the tucked layer behind the outer one
 _row = np.full(JP.n, 99.0); _row[JP.low.ravel()] = np.repeat(np.arange(JP.JA + 1), JP.NC); _row = _row[jersey['par']].mean(1)
 _free = (_row > 4.2) & (_row < 17)
-JX = np.where(_free[:, None], pc.smooth(JX, jersey['NQ'], 7, 0.5, fixed=np.where(~_free)[0]), JX)
+JX = np.where(_free[:, None], pc.smooth(JX, jersey['NQ'], 2, 0.5, fixed=np.where(~_free)[0]), JX)
 _in = 1 - ss(3.2, 4.6, _row); _rad = JX - [0, pg.YC, 0]; _rad[:, 2] = 0; _rad /= np.linalg.norm(_rad, axis=1, keepdims=True)
-JX = JX - _rad * (0.005 * _in)[:, None]
+JX = JX - _rad * (0.007 * _in)[:, None]
+# directed folds on the body, on top of what the solver found
+_tor = np.zeros(JP.n); _tor[np.unique(JP.Q[JP.panel < 2])] = 1; _tor = _tor[jersey['par']].min(1)
+_dirn = pc.smooth(pc.normals(JX, jersey['NQ']), jersey['NQ'], 12, 0.6); _dirn /= np.linalg.norm(_dirn, axis=1, keepdims=True)
+JX = JX + _dirn * (player_folds.jersey_folds(JX, pg.YC, R.SHZ - 0.112, R.SHZ - 0.17, waist.z0, lambda h: soften(h, jersey['NQ'], 5, -1)) * _tor * ss(3.5, 6, _row))[:, None]
+JX = pg.fair_underarm(JP, JX, jersey['NQ'], jersey['par'], R, col, pants_f, waist)
 PX = pc.smooth(pants['X'], pants['NQ'], 3, 0.45, mu=-0.47)
 JN, PN = pc.normals(JX, jersey['NQ']), pc.normals(PX, pants['NQ'])
 BV, BQ, BA = pg.catmull(B['verts'], B['faces'], 1, {k: B[k] for k in ('arm', 'leg', 'head', 'hand')})
@@ -118,15 +132,6 @@ def cavity(P, N, Q, k=1.0):
     for _ in range(2):
         c = 0.5 * c + 0.5 * np.bincount(row, c[adj], len(P)) / np.maximum(np.diff(ptr), 1)
     return np.clip(1 - k * np.clip(c, 0, 1), 0.35, 1)
-
-
-def soften(a, Q, it=3, lo=0.42):
-    """even out occlusion over the surface; the sharp end of the range belongs to real contact"""
-    ptr, adj = pc.neighbours(Q, len(a)); row = np.repeat(np.arange(len(a)), np.diff(ptr))
-    a = np.clip(a, lo, 1)
-    for _ in range(it):
-        a = 0.4 * a + 0.6 * np.bincount(row, a[adj], len(a)) / np.maximum(np.diff(ptr), 1)
-    return a
 
 
 def fine_corners(U):
@@ -185,9 +190,23 @@ for s in 'LR':
     up = np.concatenate([np.cumsum(d[::-1], 0)[::-1], np.zeros((1, g.shape[1]))])      # distance from the hem
     LS[s] = up; 
 SLEN = max(LS[s][0].max() for s in 'LR')
+# v is the distance from the hem. The sleeve is much shorter under the arm than over the shoulder: there the
+# scale is drawn in smoothly, so a stripe set higher than that length closes round the arm instead of being cut
+for s in 'LR':
+    k = np.maximum(1, 0.80 * SLEN / LS[s][0]); f = np.fft.rfft(k); f *= np.exp(-(np.arange(len(f)) / 7.0) ** 2)
+    LS[s] = np.minimum(LS[s] * np.maximum(np.fft.irfft(f, len(k)), 1), SLEN)
+    print('  sleeve', s, 'length under the arm', round(float((LS[s][0] / k).min()), 4), 'over', round(float(SLEN), 4))
 corner_v = np.zeros((len(JP.Q), 4))
 torso = JP.panel < 2
 corner_v[torso] = vz[JP.Q[torso]]
+# the back panel runs over the crest of the shoulder to its seam on the front slope: by height alone that strip
+# would share its texels with the back just behind the crest, so v runs on past the crest by the cloth's length
+_vb = vz.copy()
+for _k in np.where(np.abs(np.arange(2 * JP.H + 1) - JP.H) >= JP.KN)[0]:
+    _c = JP.back[:, _k]; _t = int(vz[_c].argmax())
+    _vb[_c[_t:]] = vz[_c[_t]] + np.concatenate([[0], np.cumsum(seg(W[_c[_t:]]))]) / (z1 - z0)
+corner_v[JP.panel == 1] = _vb[JP.Q[JP.panel == 1]]
+print('  highest v on the back panel', round(float(corner_v[JP.panel == 1].max()), 3))
 for s, p in (('L', 2), ('R', 3)):
     vv = np.zeros(JP.n); vv[JP.sleeve[s].ravel()] = (LS[s] / SLEN).ravel()
     corner_v[JP.panel == p] = vv[JP.Q[JP.panel == p]]
@@ -209,14 +228,14 @@ for s in 'LR':
 q2, sc2 = pattern_layout(W, JP.Q, JP.panel, JP.U, vsl, {'sleeve': [2, 3]}, {'sleeve': (sc.mean(), SLEN)})
 uv1 = np.where(torso[:, None, None], q1, q2); meta['pattern'].update(sc1); meta['pattern'].update(sc2)
 FQ = jersey['NQ']; fuv, fuv1 = fine_corners(uv0), fine_corners(uv1); fpan = np.repeat(JP.panel, 4)
-ao = soften(occlusion(JX, JN), FQ, 6) * cavity(JX, JN, FQ, 1.6)
+ao = soften(occlusion(JX, JN), FQ, 6) * cavity(JX, JN, FQ, 2.3)
 colr = np.stack([ao, 0 * ao, 0 * ao], 1)
 for name, sel in (('jersey', fpan < 2), ('sleeve', fpan >= 2)):
     meshes.append(dict(name=name, material=name, **weld(JX, JN, FQ[sel], fuv[sel], fuv1[sel], colr)))
 # the turned-up hem inside each sleeve
 for s in 'LR':
     g = JP.sleeve[s]
-    meshes.append(pp.hem_facing('sleeve', JX, JN, FQ, g[-1], g[-2], uv_v=0.0))
+    meshes.append(pp.hem_facing('sleeve', JX, JN, FQ, g[-1], g[-2], uv_v=0.0, depth=0.008))
 log('jersey', len(JX))
 
 # ─── collar ───────────────────────────────────────────────────────────
@@ -260,6 +279,8 @@ meshes.append(dict(name='pants', material='pants', **weld(PX, PN, FQ, fine_corne
 for s in 'LR':
     g = PP.leg[s]
     meshes.append(pp.hem_facing('pants', PX, PN, FQ, g[-1], g[-2], uv_v=0.0, depth=0.007))
+wr = PP.waist_ring()
+meshes.append(pp.hem_facing('pants', PX, PN, FQ, wr[0], wr[1], uv_v=0.985, depth=0.006))
 log('pants', len(PX))
 
 # ─── socks ────────────────────────────────────────────────────────────
@@ -318,6 +339,8 @@ meta['ground_shift'] = -GROUND_Z
 meta['head_tail'] = r4(R.J['head']['tail'])
 meta['joints'] = {k: r4(R.J[k]['head']) for k in ('neck01', 'head', 'upperarm01.L', 'upperarm01.R', 'lowerarm01.L', 'lowerarm01.R', 'wrist.L', 'wrist.R',
                   'upperleg01.L', 'upperleg01.R', 'lowerleg01.L', 'lowerleg01.R', 'foot.L', 'foot.R', 'eye.L', 'eye.R', 'spine01', 'spine03')}
+_d = lambda v: [round(float(x), 4) for x in v]
+meta['hands'] = {s: {'back': r4(h[0]), 'out': _d(h[1]), 'fingers': _d(h[2])} for s in 'LR' for h in [pp.hand_back(R, B, s)]}
 meta['constants'] = {'sleeve_len': pg.SLEEVE_LEN, 'jersey_bottom': round(z0 - GROUND_Z, 4), 'waist': round(waist.z0 - GROUND_Z, 4), 'neck_z': round(float(R.NECK[2]) - GROUND_Z, 4)}
 json.dump(meta, open(os.path.join(args.out, 'player.json'), 'w'), indent=1, default=float)
 for o in out:

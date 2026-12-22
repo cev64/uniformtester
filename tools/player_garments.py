@@ -435,7 +435,7 @@ class Waist:
 
 
 def jersey_drape(R, P, hull, col, body, waist, pants_field, log=print):
-    V, outer = jersey_embed(R, P, hull, waist.z0, 0.045, 0.004, (waist.sx, waist.sy))
+    V, outer = jersey_embed(R, P, hull, waist.z0, 0.018, 0.004, (waist.sx, waist.sy))
     NC = P.NC
     kind_low = np.zeros(P.n, bool); kind_low[P.low.ravel()] = True
     rowof = -np.ones(P.n, int); rowof[P.low.ravel()] = np.repeat(np.arange(P.JA + 1), NC)
@@ -462,7 +462,7 @@ def jersey_drape(R, P, hull, col, body, waist, pants_field, log=print):
     hem = W[P.low[0]].copy()
     d = hem - [0, YC, 0]; d[:, 2] = 0; d /= np.linalg.norm(d, axis=1, keepdims=True)
     for _ in range(3):
-        hem[:, 2] = waist.z(hem[:, 0], hem[:, 1]) + 0.004
+        hem[:, 2] = waist.z(hem[:, 0], hem[:, 1]) - 0.012      # tucked: it ends out of sight behind the band
         r = _ray(body, np.stack([0 * hem[:, 0], 0 * hem[:, 0] + YC, hem[:, 2]], 1), d, 0.0035, 0.3)
         hem[:, :2] = [0, YC] + d[:, :2] * r[:, None]
     # turned a little with the hips, so the pull runs diagonally across the front
@@ -476,6 +476,16 @@ def jersey_drape(R, P, hull, col, body, waist, pants_field, log=print):
     # the blouse: the tucked end lies against the pants, the cloth above it hangs outside that layer
     rows = np.where(rowof >= 0, rowof, 40)
     loff = 0.002 + 0.0045 * ss(4.0, 7.5, rows)
+    # tucked in by hand: uneven slack round the waist, and more cloth than the band has room for, so it gathers
+    th_ = np.arctan2(W[:, 0], -(W[:, 1] - YC))
+    uneven = 0.40 * np.sin(3 * th_ + 0.6) + 0.34 * np.sin(5 * th_ + 2.1) + 0.30 * np.sin(8 * th_ + 4.0) + 0.24 * np.sin(13 * th_ + 1.0) + 0.28 * (np.abs(np.sin(th_)) - 0.45)
+    uneven = uneven + 1.3 * np.exp(-((np.pi - np.abs(th_)) / 0.75) ** 2)            # the seat pulls the band down, the shirt stays
+    def tuck(W_, idx_, rw, un):
+        r = (rw[idx_[:, 0]] + rw[idx_[:, 1]]) / 2; u = (un[idx_[:, 0]] + un[idx_[:, 1]]) / 2
+        dv = W_[idx_[:, 0]] - W_[idx_[:, 1]]; f = (dv[:, 2] / np.maximum(np.linalg.norm(dv, axis=1), 1e-9)) ** 2
+        near = 1 - ss(9, 22, r)
+        return 1 + near * (f * (0.0 + 0.05 * u) + (1 - f) * 0.07)
+    rest = rest * tuck(W, idx, rows, uneven)
     # the turned hem of the sleeves is double: it keeps its shape
     hemk = np.zeros(P.n)
     for s in 'LR':
@@ -497,6 +507,7 @@ def jersey_drape(R, P, hull, col, body, waist, pants_field, log=print):
     pt = full[par].mean(1)[pf]
     idx2, rest2, k2, kind2 = pc.cloth_constraints(NQ, W2, bend=0.03)
     rest2 = rest2 * _ease(W2, idx2, slv[par].sum(1), R, z_pl, 0.014)
+    rest2 = rest2 * tuck(W2, idx2, rows[par].mean(1), uneven[par].mean(1))
     X2[pf] = pt
     h2 = hemk[par].min(1); stiff = (h2[idx2[:, 0]] + h2[idx2[:, 1]]) == 2
     rest2 = np.where(stiff, np.linalg.norm(W2[idx2[:, 0]] - W2[idx2[:, 1]], axis=1) * 1.004, rest2); k2 = np.where(stiff & (kind2 == 2), 0.4, k2)
@@ -504,6 +515,45 @@ def jersey_drape(R, P, hull, col, body, waist, pants_field, log=print):
     X3 = pc.drape(X2, idx2, rest2, k2, kind2, col, CLOTH, pins=pf, steps=170, iters=26, dt=1 / 120, gravity=2.5, damp=0.05,
                   friction=0.25, second=(ledge, loff[par].mean(1), _mask(len(X2), pf)), squash=0.85)
     return dict(W=W, X1=X1, NQ=NQ, par=par, X3=X3, W2=W2, outer=outer, ledge=ledge, hem=hem, slv=slv, z_pl=z_pl)
+
+
+def fair_underarm(P, X, NQ, par, R, col, pants, waist):
+    """the few centimetres of cloth caught between the arm and the chest: the solver crumples them into
+    creases smaller than the mesh. Iron them into a clean gusset, and the sleeve hem into an even ring."""
+    w = np.zeros(len(X))
+    for s in 'LR':
+        d = np.linalg.norm(X - X[P.loop[s][0]], axis=1); w = np.maximum(w, 1 - ss(0.035, 0.080, d))
+        r = np.zeros(P.n); r[P.sleeve[s].ravel()] = np.repeat(np.arange(P.MS + 1), P.sleeve[s].shape[1])
+        w = np.maximum(w, 0.5 * ss(P.MS - 3.5, P.MS - 1, r[par].mean(1)))
+    # and the strip below, where the arm rubs along the ribs
+    ang = np.abs(np.abs(np.arctan2(X[:, 0], -(X[:, 1] - YC))) - np.pi / 2); z = X[:, 2] - (R.SHZ - 0.112)
+    w = np.maximum(w, 0.9 * (1 - ss(0.35, 0.75, ang)) * ss(-0.25, -0.15, z) * (1 - ss(0.0, 0.02, z)) * (np.abs(X[:, 0]) < 0.25))
+    # and the blouse at the centre back, where slack from both sides meets and knots
+    lo = np.full(P.n, 99.0); lo[P.low.ravel()] = np.repeat(np.arange(P.low.shape[0]), P.low.shape[1]); lo = lo[par].mean(1)
+    w = np.maximum(w, 0.7 * ss(0.4, 1.5, lo) * (1 - ss(9, 14, lo)) * (1 - ss(0.025, 0.07, np.abs(X[:, 0]))) * (X[:, 1] > YC))
+    ptr, adj = pc.neighbours(NQ, len(X)); row = np.repeat(np.arange(len(X)), np.diff(ptr))
+    # an edge of the cloth is evened out along itself only
+    edge = np.bincount(NQ.ravel(), minlength=len(X)) < 3
+    ew = np.where(edge[row] & ~edge[adj], 0.0, 1.0); ds = np.maximum(np.bincount(row, ew, len(X)), 1)[:, None]
+    X = X.copy(); cnt = np.maximum(np.diff(ptr), 1)[:, None]
+    avg = lambda a: np.stack([np.bincount(row, a[adj, k], len(X)) for k in range(3)], 1) / cnt
+    # the seat dips behind, and the shirt hangs down over the band there instead of riding up with it
+    X[:, 2] -= 0.020 * ss(2.5, 5, lo) * (1 - ss(12, 34, lo)) * (1 - ss(0.03, 0.125, np.abs(X[:, 0]))) * (X[:, 1] > YC)
+    seat = (lo > 3) & (lo < 34) & (X[:, 1] > YC) & (np.abs(X[:, 0]) < 0.16)
+    for it in range(60):
+        A = np.stack([np.bincount(row, X[adj, k] * ew, len(X)) for k in range(3)], 1) / ds
+        X += (A - X) * (0.6 * w)[:, None]
+        d, g = col.grad(X)
+        # pushed off the body and the pants; the push is spread over the cloth around, or it leaves teeth
+        push = np.zeros_like(X); m = (w > 0) & (d < 0.0022)
+        push[m] = g[m] * np.minimum(0.0022 - d[m], 0.003)[:, None]
+        d2, g2 = pants.grad(X); m = seat & (d2 < 0.0045) & (X[:, 2] < waist.z(X[:, 0], X[:, 1]) - 0.003)
+        push[m] += g2[m] * np.minimum(0.0045 - d2[m], 0.003)[:, None]
+        q = push
+        for _ in range(3 if it < 45 else 10):
+            q = avg(q)
+        X += (0.5 * push if it < 45 else 0) + q
+    return X
 
 
 def _ease(W, idx, sl, R, z_pl, extra=0.0):
@@ -601,6 +651,10 @@ class PantsPattern:
                     q = (uu(i) + o, uu(i) + o, uu(i + 1) + o, uu(i + 1) + o); U.append(q if s == 'L' else q[::-1])
         self.U = np.array(U)
         self.waist = np.concatenate([self.up['L'][0], self.up['R'][0][1:-1]])
+
+    def waist_ring(self):
+        """the top edge as a closed loop, and the row below it"""
+        return [np.concatenate([self.up['L'][j], self.up['R'][j][1:-1][::-1]]) for j in (0, 1)]
 
 
 def pants_embed(R, P, hull, waist, offset):
