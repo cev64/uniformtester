@@ -4,7 +4,8 @@ from PIL import Image
 HERE = os.path.dirname(os.path.abspath(__file__))
 man = json.load(open(os.path.join(HERE, 'logos_manifest.json')))
 D = os.path.join(HERE, '..', 'public', 'logos')
-files = sorted(f[:-4] for f in os.listdir(D) if f.endswith('.png'))
+EXT = {os.path.splitext(f)[0]: os.path.splitext(f)[1] for f in os.listdir(D) if f.endswith(('.png', '.webp'))}   # .webp: the Super Bowl logos
+files = sorted(EXT)
 NAMES = {'BUF': 'Bills', 'MIA': 'Dolphins', 'NE': 'Patriots', 'NYJ': 'Jets', 'BAL': 'Ravens', 'CIN': 'Bengals', 'CLE': 'Browns', 'PIT': 'Steelers', 'HOU': 'Texans', 'IND': 'Colts', 'JAX': 'Jaguars', 'TEN': 'Titans', 'DEN': 'Broncos', 'KC': 'Chiefs', 'LV': 'Raiders', 'LAC': 'Chargers', 'DAL': 'Cowboys', 'NYG': 'Giants', 'PHI': 'Eagles', 'WAS': 'Commanders', 'CHI': 'Bears', 'DET': 'Lions', 'GB': 'Packers', 'MIN': 'Vikings', 'ATL': 'Falcons', 'CAR': 'Panthers', 'NO': 'Saints', 'TB': 'Buccaneers', 'ARI': 'Cardinals', 'LAR': 'Rams', 'SF': '49ers', 'SEA': 'Seahawks'}
 
 def short(u): return u.replace('https://en.wikipedia.org/wiki/', 'en:').replace('https://commons.wikimedia.org/wiki/', 'commons:')
@@ -13,8 +14,8 @@ rows = []
 for f in files:
     m = man.get(f, {})
     team = f.split('_')[0]
-    team = NAMES.get(team, 'NFL / Nike' if f in ('NFL_shield', 'nike_swoosh') else team)
-    im = Image.open(os.path.join(D, f + '.png'))
+    team = NAMES.get(team, 'Super Bowl' if team == 'SB' else 'NFL / Nike' if f in ('NFL_shield', 'nike_swoosh') else team)
+    im = Image.open(os.path.join(D, f + EXT[f]))
     rows.append((f, team, m.get('what', '(existing file, source not re-verified)'), m.get('worn', ''), m.get('source_url', ''), m.get('license', ''), m.get('colors', ''), f'{im.width}x{im.height}', m.get('render', '')))
 order = {n: i for i, n in enumerate(NAMES.values())}
 rows.sort(key=lambda r: (order.get(r[1], 99), r[0]))
@@ -25,7 +26,8 @@ out = ['# Logo and wordmark library (`public/logos`)', '',
  'solid pixel (no dark/white halos, checked on dark and light backgrounds) and saved as PNG (long side ~1024 px).',
  'Where upload.wikimedia.org rate-limited the download of the original SVG, the MediaWiki-rendered PNG of the same SVG (`thumb.php`) was used (column "render").',
  'Stacked wordmarks (e.g. CINCINNATI / BENGALS) are also provided split into `_word_city` and `_word_name` lines (cropped from the same artwork).',
- 'The app loads `public/logos/<KEY>.png`; `KEY@#hex` tints a mark one colour at runtime (use it on one-colour wordmarks).', '',
+ 'The app loads `public/logos/<KEY>.png`; `KEY@#hex` tints a mark one colour at runtime (use it on one-colour wordmarks).',
+ 'The Super Bowl logos (`SB_<id>.webp`, from superbowl_logos.py) are saved as WebP, with small pictures for the interface in `public/thumbs/sb`.', '',
  '## Licensing', '',
  '- `Public domain [trademarked]` = Commons/Wikipedia tag PD-textlogo (below the threshold of originality). The marks remain trademarks of the NFL and its clubs.',
  '- `Fair use (non-free)` = the logo is hosted on en.wikipedia under a non-free-use rationale (not freely licensed). Used here for a non-commercial, educational uniform viewer.',
@@ -35,7 +37,7 @@ out = ['# Logo and wordmark library (`public/logos`)', '',
  '| file | team | mark | worn on | size | render | source | license | main colours |', '|---|---|---|---|---|---|---|---|---|']
 for r in rows:
     f, team, what, worn, src, lic, col, sz, rend = r
-    out.append(f'| `{f}.png` | {team} | {what} | {worn} | {sz} | {rend} | {short(src) if src else ""} | {lic} | {col} |')
+    out.append(f'| `{f}{EXT[f]}` | {team} | {what} | {worn} | {sz} | {rend} | {short(src) if src else ""} | {lic} | {col} |')
 out += ['', '## Notes on specific files', '',
  '- `<TEAM>_word` is the club\'s official wordmark (Wikimedia `<Team> wordmark.svg`, PD-textlogo). For stacked wordmarks `<TEAM>_word_city` / `_word_name` are the two lines cropped from the same artwork (e.g. `CIN_word_name` = BENGALS, `ARI_word_city` = ARIZONA). `TEN_word` and `TB_word` could not be split: the small top line touches the tall letters of the second line.',
  '- Wordmarks are drawn in the club colours (some two-tone: Ravens black + gold outline, Dolphins aqua + orange, Chargers navy + gold underline). For one-colour use the runtime tint `KEY@#hex`.',

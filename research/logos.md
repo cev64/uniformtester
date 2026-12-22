@@ -6,6 +6,7 @@ solid pixel (no dark/white halos, checked on dark and light backgrounds) and sav
 Where upload.wikimedia.org rate-limited the download of the original SVG, the MediaWiki-rendered PNG of the same SVG (`thumb.php`) was used (column "render").
 Stacked wordmarks (e.g. CINCINNATI / BENGALS) are also provided split into `_word_city` and `_word_name` lines (cropped from the same artwork).
 The app loads `public/logos/<KEY>.png`; `KEY@#hex` tints a mark one colour at runtime (use it on one-colour wordmarks).
+The Super Bowl logos (`SB_<id>.webp`, from superbowl_logos.py) are saved as WebP, with small pictures for the interface in `public/thumbs/sb`.
 
 ## Licensing
 
@@ -146,6 +147,67 @@ The app loads `public/logos/<KEY>.png`; `KEY@#hex` tints a mark one colour at ru
 | `SEA_word_city.png` | Seahawks | city line of the SEA wordmark | chest above number | 638x43 | thumb.php | commons:File:Seattle_Seahawks_wordmark.svg | Public domain [trademarked] | #B4B4B4 |
 | `SEA_word_name.png` | Seahawks | name line of the SEA wordmark | chest above number | 1015x108 | thumb.php | commons:File:Seattle_Seahawks_wordmark.svg | Public domain [trademarked] | #0C243C |
 | `NFL_shield.png` | NFL / Nike | NFL shield (2008-present) | jersey V-neck collar, pants/sleeve | 1019x1405 | svg | en:File:National_Football_League_logo.svg | CC-BY-4.0 [design|trademarked] | #FCFCFC #0C3C6C #CC0C0C |
+| `SB_50.webp` | Super Bowl | Super Bowl 50 logo | chest patch (moulded chrome) | 1000x909 | svg | en:File:Super_Bowl_50_Logo.svg | Fair use (non-free) | #E4E4E4 #0C0C0C #CCCCCC |
+| `SB_I.webp` | Super Bowl | Super Bowl I logo | not worn as a patch | 1000x329 | svg | commons:File:Super_Bowl_I_Logo.svg | Public domain [trademarked] | #0C0C24 #FCFCFC #0C2424 |
+| `SB_II.webp` | Super Bowl | Super Bowl II logo | not worn as a patch | 1000x126 | thumb.php | commons:File:Super_Bowl_II.svg | Public domain [trademarked] | #E42424 #0C549C #CC2424 |
+| `SB_III.webp` | Super Bowl | Super Bowl III logo | not worn as a patch | 1000x584 | thumb.php | commons:File:Super_Bowl_III_logo.svg | Public domain [trademarked] | #0C5484 #E42424 #FCFCFC |
+| `SB_IV.webp` | Super Bowl | Super Bowl IV logo | not worn as a patch | 1000x366 | thumb.php | commons:File:Super_Bowl_IV_Logo.svg | Public domain [trademarked] | #9C840C #FCFCFC #B4840C |
+| `SB_IX.webp` | Super Bowl | Super Bowl IX logo | not worn as a patch | 1000x486 | svg | commons:File:Super_Bowl_IX_Logo.svg | Public domain [trademarked] | #0CB4CC #6C3C0C #0CCCCC |
+| `SB_LI.webp` | Super Bowl | Super Bowl LI logo | chest patch (moulded chrome) | 976x1000 | svg | en:File:Super_Bowl_LI_logo.svg | Fair use (non-free) | #3C3C3C #B4B4B4 #CCCCCC |
+| `SB_LII.webp` | Super Bowl | Super Bowl LII logo | chest patch (moulded chrome) | 1000x812 | svg | en:File:Super_Bowl_LII_logo.svg | Fair use (non-free) | #E4E4E4 #B4B4B4 #9C9C9C |
+| `SB_LIII.webp` | Super Bowl | Super Bowl LIII logo | chest patch (moulded chrome) | 1000x687 | svg | en:File:Super_Bowl_LIII_Logo.svg | Fair use (non-free) | #CCCCCC #B4B4B4 #9C9C9C |
+| `SB_LIV.webp` | Super Bowl | Super Bowl LIV logo | chest patch (moulded chrome) | 1000x784 | svg | en:File:Super_Bowl_LIV.svg | Fair use (non-free) | #E4E4E4 #CCCCCC #B4B4B4 |
+| `SB_LIX.webp` | Super Bowl | Super Bowl LIX logo | chest patch (moulded chrome) | 1000x818 | svg | en:File:Super_Bowl_LIX_Logo.svg | Fair use (non-free) | #9C0C3C #FC240C #6C243C |
+| `SB_LV.webp` | Super Bowl | Super Bowl LV logo | chest patch (moulded chrome) | 1000x792 | svg | en:File:Super_Bowl_LV_Logo.svg | Fair use (non-free) | #E4E4E4 #CCCCCC #9C9C9C |
+| `SB_LVI.webp` | Super Bowl | Super Bowl LVI logo | chest patch (moulded chrome) | 1000x765 | svg | en:File:Super_Bowl_LVI_Logo.svg | Fair use (non-free) | #546C84 #E43C3C #9CB4CC |
+| `SB_LVII.webp` | Super Bowl | Super Bowl LVII logo | chest patch (moulded chrome) | 1000x702 | svg | en:File:Super_Bowl_LVII.svg | Fair use (non-free) | #3C9C9C #6CCCB4 #54B49C |
+| `SB_LVIII.webp` | Super Bowl | Super Bowl LVIII logo | chest patch (moulded chrome) | 1000x740 | svg | en:File:Super_Bowl_LVIII_logo.svg | Fair use (non-free) | #6C549C #0C0C54 #CCCCCC |
+| `SB_LX.webp` | Super Bowl | Super Bowl LX logo | chest patch (moulded chrome) | 1000x660 | svg | en:File:Super_Bowl_LX_Logo.svg | Fair use (non-free) | #FCFCFC #FC0CCC #CCCCCC |
+| `SB_LXI.webp` | Super Bowl | Super Bowl LXI logo | chest patch (moulded chrome) | 1000x782 | svg | en:File:Super_Bowl_LXI_Logo.svg | Fair use (non-free) | #24B4B4 #0C2424 #FCFCFC |
+| `SB_V.webp` | Super Bowl | Super Bowl V logo | not worn as a patch | 1000x148 | svg | commons:File:Super_Bowl_V.svg | Public domain [trademarked] | #0C549C #E42424 #FC2424 |
+| `SB_VI.webp` | Super Bowl | Super Bowl VI logo | not worn as a patch | 1000x86 | thumb.php | commons:File:Super_Bowl_VI_Logo.svg | Public domain [trademarked] | #6C3C0C #FCE4B4 #FCCC9C |
+| `SB_VII.webp` | Super Bowl | Super Bowl VII logo | not worn as a patch | 1000x155 | thumb.php | commons:File:Super_Bowl_VII_Logo.svg | Public domain [trademarked] | #2484CC #E42424 #0C549C |
+| `SB_VIII.webp` | Super Bowl | Super Bowl VIII logo | not worn as a patch | 1000x155 | thumb.php | commons:File:Super_Bowl_VIII_Logo.svg | Public domain [trademarked] | #0C0C24 #FCFCFC #6C3C0C |
+| `SB_X.webp` | Super Bowl | Super Bowl X logo | not worn as a patch | 1000x356 | thumb.php | commons:File:Super_Bowl_X.svg | Public domain [trademarked] | #0C549C #0C54B4 |
+| `SB_XI.webp` | Super Bowl | Super Bowl XI logo | not worn as a patch | 1000x200 | thumb.php | commons:File:Super_Bowl_XI_Logo.svg | Public domain [trademarked] | #0C549C #FCFCFC #E42424 |
+| `SB_XII.webp` | Super Bowl | Super Bowl XII logo | not worn as a patch | 1000x386 | svg | en:File:Super_Bowl_XII_Logo.svg | Fair use (non-free) | #842484 #FCE40C #FCFCFC |
+| `SB_XIII.webp` | Super Bowl | Super Bowl XIII logo | not worn as a patch | 1000x478 | thumb.php | commons:File:Super_Bowl_XIII.svg | Public domain [trademarked] | #0C549C #E42424 #CC2424 |
+| `SB_XIV.webp` | Super Bowl | Super Bowl XIV logo | not worn as a patch | 1000x385 | svg | commons:File:Super_Bowl_XIV_Logo.svg | Public domain [trademarked] | #FCFCFC #0C549C #E42424 |
+| `SB_XIX.webp` | Super Bowl | Super Bowl XIX logo | not worn as a patch | 1000x627 | thumb.php | en:File:Super_Bowl_XIX_Logo.svg | Fair use (non-free) | #0C3C6C #B4B4CC #9C0C3C |
+| `SB_XL.webp` | Super Bowl | Super Bowl XL logo | chest patch (embroidered) | 1000x548 | thumb.php | commons:File:Super_Bowl_XL.svg | Public domain [trademarked] | #CCCCCC #FCFCFC #0C0C9C |
+| `SB_XLI.webp` | Super Bowl | Super Bowl XLI logo | chest patch (embroidered) | 1000x587 | svg | en:File:Super_Bowl_XLI_logo.svg | Fair use (non-free) | #FCFCFC #FC8424 #0C9CE4 |
+| `SB_XLII.webp` | Super Bowl | Super Bowl XLII logo | chest patch (embroidered) | 1000x813 | svg | en:File:Super_Bowl_XLII_Logo.svg | Fair use (non-free) | #840C3C #0CB4E4 #FCFCFC |
+| `SB_XLIII.webp` | Super Bowl | Super Bowl XLIII logo | chest patch (embroidered) | 1000x574 | svg | en:File:Super_Bowl_XLIII_logo.svg | Fair use (non-free) | #0C3C6C #3CB43C #0C3C84 |
+| `SB_XLIV.webp` | Super Bowl | Super Bowl XLIV logo | chest patch (embroidered) | 1000x449 | svg | en:File:Super_Bowl_XLIV_logo.svg | Fair use (non-free) | #FC5424 #242454 #CC2424 |
+| `SB_XLIX.webp` | Super Bowl | Super Bowl XLIX logo | chest patch (moulded chrome) | 264x291 | raster | en:File:Super_Bowl_XLIX_Logo.png | Fair use (non-free) | #E4E4E4 #CCCCCC #242424 |
+| `SB_XLV.webp` | Super Bowl | Super Bowl XLV logo | chest patch (moulded chrome) | 750x1000 | svg | en:File:Super_Bowl_XLV_Logo.svg | Fair use (non-free) | #E4E4E4 #CCCCCC #B4B4B4 |
+| `SB_XLVI.webp` | Super Bowl | Super Bowl XLVI logo | chest patch (moulded chrome) | 884x1000 | svg | en:File:Super_Bowl_XLVI_Logo.svg | Fair use (non-free) | #FCFCFC #CCCCCC #3C5454 |
+| `SB_XLVII.webp` | Super Bowl | Super Bowl XLVII logo | chest patch (moulded chrome) | 1000x992 | svg | en:File:Super_Bowl_XLVII_logo.svg | Fair use (non-free) | #FCFCFC #E4E4E4 #3C546C |
+| `SB_XLVIII.webp` | Super Bowl | Super Bowl XLVIII logo | chest patch (moulded chrome) | 1000x920 | svg | en:File:Super_Bowl_XLVIII_logo.svg | Fair use (non-free) | #3C5454 #E4E4E4 #CCCCE4 |
+| `SB_XV.webp` | Super Bowl | Super Bowl XV logo | not worn as a patch | 1000x675 | thumb.php | commons:File:Super_Bowl_XV_Logo.svg | Public domain [trademarked] | #CC9C0C #84540C #843C0C |
+| `SB_XVI.webp` | Super Bowl | Super Bowl XVI logo | not worn as a patch | 1000x424 | thumb.php | commons:File:Super_Bowl_XVI_Logo.svg | Public domain [trademarked] | #FCE49C #242424 #E49C0C |
+| `SB_XVII.webp` | Super Bowl | Super Bowl XVII logo | not worn as a patch | 1000x431 | svg | en:File:Super_Bowl_XVII_Logo.svg | Fair use (non-free) | #0C549C #E42424 #FCFCFC |
+| `SB_XVIII.webp` | Super Bowl | Super Bowl XVIII logo | not worn as a patch | 1000x501 | svg | en:File:Super_Bowl_XVIII_Logo.svg | Fair use (non-free) | #0C6CB4 #FCFCFC #E40C54 |
+| `SB_XX.webp` | Super Bowl | Super Bowl XX logo | not worn as a patch | 1000x627 | thumb.php | en:File:Super_Bowl_XX_Logo.svg | Fair use (non-free) | #0C3C6C #FCFCFC #CC0C54 |
+| `SB_XXI.webp` | Super Bowl | Super Bowl XXI logo | not worn as a patch | 1000x879 | svg | en:File:Super_Bowl_XXI_Logo.svg | Fair use (non-free) | #9C0C54 #0C549C #FCFCFC |
+| `SB_XXII.webp` | Super Bowl | Super Bowl XXII logo | not worn as a patch | 1000x711 | thumb.php | commons:File:Super_Bowl_XXII_Logo.svg | Public domain [trademarked] | #0C3C6C #FCFCFC #E42424 |
+| `SB_XXIII.webp` | Super Bowl | Super Bowl XXIII logo | not worn as a patch | 1000x454 | thumb.php | en:File:Super_Bowl_XXIII_Logo.svg | Public domain [trademarked] | #0C3C6C #E42424 #FCFCFC |
+| `SB_XXIV.webp` | Super Bowl | Super Bowl XXIV logo | not worn as a patch | 1000x949 | thumb.php | commons:File:Super_Bowl_XXIV_Logo.svg | Public domain [trademarked] | #FCFCFC #0C3C6C #E42424 |
+| `SB_XXIX.webp` | Super Bowl | Super Bowl XXIX logo | not worn as a patch | 836x1000 | svg | en:File:Super_Bowl_XXIX_Logo.svg | Fair use (non-free) | #5484CC #9C0C54 #FC9C54 |
+| `SB_XXV.webp` | Super Bowl | Super Bowl XXV logo | chest patch (embroidered) | 891x1000 | thumb.php | commons:File:Super_Bowl_XXV.svg | Public domain [trademarked] | #0C0C84 #CCCCCC #CC240C |
+| `SB_XXVI.webp` | Super Bowl | Super Bowl XXVI logo | not worn as a patch | 1000x664 | thumb.php | en:File:Super_Bowl_XXVI_logo.svg | Fair use (non-free) | #0C549C #FCFCFC #E42424 |
+| `SB_XXVII.webp` | Super Bowl | Super Bowl XXVII logo | not worn as a patch | 974x1000 | thumb.php | en:File:Super_Bowl_XXVII_Logo.svg | Fair use (non-free) | #0C5484 #FCFCFC #9C2454 |
+| `SB_XXVIII.webp` | Super Bowl | Super Bowl XXVIII logo | not worn as a patch | 1000x765 | thumb.php | en:File:Super_Bowl_XXVIII_logo.svg | Fair use (non-free) | #240C54 #0C84B4 #FCB43C |
+| `SB_XXX.webp` | Super Bowl | Super Bowl XXX logo | not worn as a patch | 1000x511 | svg | en:File:Super_Bowl_XXX_logo.svg | Fair use (non-free) | #FCFCFC #E49C24 #240C24 |
+| `SB_XXXI.webp` | Super Bowl | Super Bowl XXXI logo | not worn as a patch | 1000x832 | svg | en:File:Super_Bowl_XXXI_Logo.svg | Fair use (non-free) | #0C246C #FCB40C #843C84 |
+| `SB_XXXII.webp` | Super Bowl | Super Bowl XXXII logo | chest patch (embroidered) | 1000x748 | thumb.php | en:File:Super_Bowl_XXXII_Logo.svg | Fair use (non-free) | #0C3C6C #FCB40C #FCFCFC |
+| `SB_XXXIII.webp` | Super Bowl | Super Bowl XXXIII logo | chest patch (embroidered) | 1000x657 | thumb.php | en:File:Super_Bowl_XXXIII_Logo.svg | Fair use (non-free) | #0C3C6C #FCFCFC #FCB424 |
+| `SB_XXXIV.webp` | Super Bowl | Super Bowl XXXIV logo | chest patch (embroidered) | 1000x977 | thumb.php | en:File:Super_Bowl_XXXIV_Logo.svg | Fair use (non-free) | #0C2454 #FCFCFC #6C3C3C |
+| `SB_XXXIX.webp` | Super Bowl | Super Bowl XXXIX logo | chest patch (embroidered) | 1000x696 | svg | en:File:Super_Bowl_XXXIX_Logo.svg | Fair use (non-free) | #243C6C #FCFCFC #84B4E4 |
+| `SB_XXXV.webp` | Super Bowl | Super Bowl XXXV logo | chest patch (embroidered) | 1000x958 | thumb.php | en:File:Super_Bowl_XXXV_Logo.svg | Fair use (non-free) | #CCCC9C #0C2454 #E46C0C |
+| `SB_XXXVI.webp` | Super Bowl | Super Bowl XXXVI logo | chest patch (embroidered) | 1000x941 | svg | en:File:Super_Bowl_XXXVI_Logo.svg | Fair use (non-free) | #FCFCFC #B4CCCC #0C3C84 |
+| `SB_XXXVII.webp` | Super Bowl | Super Bowl XXXVII logo | chest patch (embroidered) | 1000x770 | svg | en:File:Super_Bowl_XXXVII_Logo.svg | Fair use (non-free) | #0C2454 #FCFCFC #FCCC0C |
+| `SB_XXXVIII.webp` | Super Bowl | Super Bowl XXXVIII logo | chest patch (embroidered) | 1000x897 | thumb.php | en:File:Super_Bowl_XXXVIII_Logo.svg | Fair use (non-free) | #0C243C #FCCC0C #FCFCFC |
 | `nike_swoosh.png` | NFL / Nike | Nike swoosh | jersey/pants (apparel mark) | 1024x365 | svg | commons:File:Logo_NIKE.svg | Public domain [trademarked] | #0C0C0C |
 
 ## Notes on specific files

@@ -2342,13 +2342,13 @@
   "worn": "not worn as a patch"
  },
  "SB_XXII": {
-  "colors": "#FCFCFC #CCE4FC #54B43C",
+  "colors": "#0C3C6C #FCFCFC #E42424",
   "file": "SB_XXII.webp",
   "license": "Public domain [trademarked]",
   "render": "thumb.php",
   "size": [
    1000,
-   713
+   711
   ],
   "source_title": "Super Bowl XXII Logo.svg",
   "source_url": "https://commons.wikimedia.org/wiki/File:Super_Bowl_XXII_Logo.svg",
