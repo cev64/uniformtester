@@ -492,7 +492,9 @@ def build_cleat(side, foot_pts, ank, sock_pts, ground_z):
     for poly in up_ob.data.polygons:
         for li in poly.loop_indices:
             p = up_ob.data.vertices[up_ob.data.loops[li].vertex_index].co
-            uv.data[li].uv = ((p - B).dot(ax) * 40, p.z * 40 + (p - B).dot(lat) * 12)
+            # round the shoe (the seam of the wrap is under the plate) by the length along it
+            a = math.atan2((p - B).dot(lat), p.z - ground_z - 0.02)
+            uv.data[li].uv = ((p - B).dot(ax) * 40, a * 0.042 * 40)
     for o in (up_ob, studs, knit):
         for poly in o.data.polygons:
             poly.use_smooth = True

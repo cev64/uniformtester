@@ -33,12 +33,17 @@ export const VIEWS = {
 };
 
 export const PAGE = '#0a0b0d';
-const EXPOSURE = 1.18;
+const EXPOSURE = 1.28;
 const RIM = new THREE.Color(0xf0f5ff), RIM_L = 2.2, RIM_R = 1.8;
 
 const reducedMotion = () => typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches;
 const ease = (t) => (t < 0.5 ? 4 * t * t * t : 1 - (-2 * t + 2) ** 3 / 2);
 const shortest = (a) => Math.atan2(Math.sin(a), Math.cos(a));
+
+const NO_SHADOW = {
+  player: ['eye', 'eyeblack', 'lace', 'stud', 'cleatknit', 'wristband'],
+  helmet: ['button', 'clipscrew', 'screw', 'buckle', 'cuppad', 'trim', 'backplate', 'bumper', 'strap', 'pad', 'liner', 'browpad'],
+};
 
 // All stages on the page. Two visible side by side pair up into one set.
 const LIVE = new Set();
@@ -80,6 +85,7 @@ export class Stage {
     this.post = new StagePost(renderer, { page: PAGE, exposure: EXPOSURE });
 
     this.player = new Player(renderer);
+    this.player.group.visible = false;   // shown once dressed (setUniform)
     scene.add(this.player.group);
 
     const camera = new THREE.PerspectiveCamera(FOV, 1, 0.1, 60);
@@ -155,7 +161,7 @@ export class Stage {
     };
     // The key comes from high front right, low enough to rake across the
     // cloth and bring out folds, seams and the thickness of the twill.
-    const key = this.key = dir(0xfffefc, 2.1, 2.5, 4.5, 3.8);
+    const key = this.key = dir(0xfffefc, 2.65, 3.5, 3.8, 2.9);
     key.castShadow = true;
     key.shadow.mapSize.set(2048, 2048);
     Object.assign(key.shadow.camera, { left: -1.25, right: 1.25, top: 1.3, bottom: -1.35, near: 2, far: 10 });
@@ -233,12 +239,15 @@ export class Stage {
     this.lookTeam = team;
     if (!this.backdropSet) this.set.setBackdrop({ primary: team.colors?.[0], secondary: team.colors?.[1] }, !this.drawnOnce);
     this.wake(900);
-    const done = Promise.resolve(this.player.setUniform(team, sel, player)).then(() => {
+    // nobody sees a half-dressed player: he stays hidden until the first uniform is fully on
+    const done = Promise.resolve(this.player.ready).then(() => this.player.setUniform(team, sel, player)).then(() => {
+      if (look === this.look) this.player.group.visible = true;
       this.outfit++;
       if (changed && look === this.look) this.flash();
       this.wake(900);
       return this.player.helmet.ready;
     }).then(() => { this.outfit++; this.wake(900); });
+    this.dressed = done;
     return done;
   }
 
@@ -250,38 +259,45 @@ export class Stage {
     this.wake();
   }
 
-  // PNG data URL of the current view, optionally at another size.
+  // PNG data URL of the current view, optionally at another size. The two
+  // halves of a matchup, taken at the same size, join into one picture.
   snapshot({ width, height } = {}) {
-    const keep = { size: { ...this.size }, insets: this.insets, to: this.insetsTo, pos: this.camera.position.clone() };
-    const w = Math.round(width || keep.size.w || 1200), h = Math.round(height || keep.size.h || 1500);
-    const resized = Boolean(width || height);
-    if (resized) {
-      // keep the same part of the player in the frame, now without any UI over it
-      const free = this.free();
-      const visH = (free.h / keep.size.h), visW = (free.w / keep.size.w) * (keep.size.w / keep.size.h);
-      const scale = Math.max(visH, visW / (w / h) > visH ? Math.min(visW / (w / h), this.bodyWidth(visH, visW, w / h)) : 0);
-      this.size = { w, h };
-      this.insets = this.insetsTo = { top: 0, right: 0, bottom: 0, left: 0 };
-      this.camera.position.sub(this.controls.target).multiplyScalar(scale).add(this.controls.target);
-      this.layout();
-    }
-    this.draw({ still: true, ratio: resized ? 1 : null });
-    const url = this.renderer.domElement.toDataURL('image/png');
-    if (resized) {
-      this.size = keep.size;
-      this.insets = keep.insets; this.insetsTo = keep.to;
-      this.camera.position.copy(keep.pos);
-      this.layout();
+    const live = this.size;
+    const w = Math.round(width || live.w || 1200), h = Math.round(height || live.h || 1500);
+    if (!(width || height) || !live.w) {
       this.draw({ still: true });
+      return this.renderer.domElement.toDataURL('image/png');
     }
+    // While the picture is taken both stages of a pair stand at the new size, moved by the same factor.
+    const pair = this.peer ? [this, this.peer] : [this];
+    const keep = pair.map((s) => ({ s, size: s.size, insets: s.insets, to: s.insetsTo, pos: s.camera.position.clone(), shear: s.shear, bankX: s.bankX }));
+    const scale = Math.max(...pair.map((s) => s.snapshotScale(w / h)));
+    for (const s of pair) {
+      s.size = { w, h };
+      s.insets = s.insetsTo = { top: 0, right: 0, bottom: 0, left: 0 };
+      s.camera.position.sub(s.controls.target).multiplyScalar(scale).add(s.controls.target);
+      s.camera.position.y = Math.max(0.045, s.camera.position.y);
+      s.project();
+      s.stand(this.peer ? (s.side * w) / 2 : 0, this.peer ? w : w / 2);
+    }
+    this.draw({ still: true, ratio: 1 });
+    const url = this.renderer.domElement.toDataURL('image/png');
+    for (const k of keep) {
+      Object.assign(k.s, { size: k.size, insets: k.insets, insetsTo: k.to, shear: k.shear, bankX: k.bankX });
+      k.s.camera.position.copy(k.pos);
+      k.s.project();
+    }
+    this.draw({ still: true });
     return url;
   }
 
-  // how much further back a narrower picture needs to stand, so that the subject still fits its width
-  bodyWidth(visH, visW, aspect) {
+  // How much further back a picture of this shape has to stand to show the
+  // part of the player that is in the free area now, without any UI over it.
+  snapshotScale(aspect) {
+    const f = this.free(), { h } = this.size;
     const d = this.camera.position.distanceTo(this.controls.target);
-    const need = (this.view?.w ?? BODY.w) / (2 * TAN * d);      // subject width as a share of the frame height
-    return Math.max(visH, Math.min(visW, need) / aspect);
+    const subject = (this.view?.w ?? BODY.w) / (2 * TAN * d);      // his width as a share of the frame height
+    return Math.max(f.h / h, Math.min(f.w / h, subject) / aspect);
   }
 
   dispose() {
@@ -368,17 +384,32 @@ export class Stage {
     this.wake();
   }
 
-  // Projection, and the pairing with a stage next to this one.
-  layout() {
-    const { w, h } = this.size;
-    if (!w || !h) { this.peer = null; return; }
-    const f = this.free();
+  // projection for the canvas and the UI over it
+  project() {
+    const { w, h } = this.size, f = this.free();
     this.camera.aspect = w / h;
     this.camera.fov = FOV;
     if (f.dx || f.dy) this.camera.setViewOffset(w, h, -f.dx, -f.dy, w, h);
     else if (this.camera.view) this.camera.clearViewOffset();
     this.camera.updateProjectionMatrix();
+    this.camera.updateMatrixWorld();
+  }
 
+  // Where this player stands in the set: `offset` px from the middle of the
+  // picture, which reaches `reach` px from there to its edge.
+  stand(offset, reach) {
+    const { h } = this.size;
+    this.shear = offset / (h / 2 / TAN);
+    // floodlight banks near the edges of the picture, as seen in the full-body views
+    this.bankX = THREE.MathUtils.clamp((reach / (h / 2)) * TAN * (this.distanceFor(VIEWS.front) + 15) * 0.70, 2.0, 8.0);
+  }
+
+  // Projection, and the pairing with a stage next to this one.
+  layout() {
+    const { w, h } = this.size;
+    if (!w || !h) { this.peer = null; return; }
+    this.project();
+    const f = this.free();
     const was = this.peer ? this.side : 0;
     this.peer = null;
     const box = this.container.getBoundingClientRect();
@@ -391,17 +422,14 @@ export class Stage {
     }
     // where the shared camera would be: midway between the two players
     this.screenX = box.left + w / 2 + f.dx;
-    this.shear = 0;
-    let reach = f.w / 2;
+    let offset = 0, reach = f.w / 2;
     if (this.peer) {
       const g = this.peer.free(), b = this.peer.container.getBoundingClientRect();
       const other = b.left + this.peer.size.w / 2 + g.dx;
-      this.shear = ((this.screenX - other) / 2) / (h / 2 / TAN);
+      offset = (this.screenX - other) / 2;
       reach = Math.abs(this.screenX - other);
     }
-    // floodlight banks near the edges of the picture, as seen in the full-body views
-    const hero = this.distanceFor(VIEWS.front);
-    this.bankX = THREE.MathUtils.clamp((reach / (h / 2)) * TAN * (hero + 15) * 0.70, 2.0, 8.0);
+    this.stand(offset, reach);
     // a new pairing starts from matching cameras, whatever the user was looking at before
     if (was !== (this.peer ? this.side : 0)) {
       const v = this.view || (this.peer ? VIEWS.three : null);
@@ -549,8 +577,11 @@ export class Stage {
     this.rimL.color.setRGB(haze.r / peak, haze.g / peak, haze.b / peak).lerp(RIM, 0.86);
     this.rimR.color.copy(this.rimL.color);
 
+    this.prune(still);
     const shadowKey = `${az.toFixed(4)}|${this.outfit}`;
-    if (shadowKey !== this.shadowKey) { this.shadowKey = shadowKey; r.shadowMap.needsUpdate = true; }
+    // while he turns on a slower device, every other frame reuses the last shadow map
+    this.odd = !this.odd;
+    if (shadowKey !== this.shadowKey && (still || quality.level < 1 || this.odd)) { this.shadowKey = shadowKey; r.shadowMap.needsUpdate = true; }
     if (this.player.loaded && this.baked !== this.outfit) {
       this.baked = this.outfit;
       this.scene.updateMatrixWorld();
@@ -565,7 +596,7 @@ export class Stage {
       peerTint = o.set.tint;
     }
     // looking down at the shoes, or from the side of the frame, there is floor to reflect in
-    const reflect = q.reflect > 0 && this.player.loaded;
+    const reflect = q.reflect > 0 && this.player.loaded && this.player.group.visible && this.set.reflectionInView(this.camera);
     if (reflect) this.set.renderReflection(this.scene, this.camera, this.player, pw, ph, q.reflect);
     this.set.update({ camera: this.camera, rig: this.rig, key: this.key, shear: this.shear, spots, peerTint, pulse: p, bankX: this.bankX, reflect });
     this.frameEdges();
@@ -575,6 +606,26 @@ export class Stage {
     // the neighbour draws part of this player's light, and opens or closes the seam between them
     const t = this.set.tint.a, shared = [this.controls.getDistance(), this.camera.position.y, this.shear, t.r, t.g, t.b].map((x) => x.toFixed(3)).join();
     if (shared !== this.shared) { this.shared = shared; this.peer?.wake(80); }
+  }
+
+  // Leaves out work nobody can see.
+  prune(still) {
+    const { player } = this, { helmet } = player;
+    // shadows: only parts with an outline of their own (the rest sit flat on, or inside, a bigger caster)
+    if (this.pruned !== this.outfit && player.loaded && helmet.loaded) {
+      this.pruned = this.outfit;
+      for (const [parts, names] of [[player.meshes, NO_SHADOW.player], [helmet.parts, NO_SHADOW.helmet]]) {
+        for (const k of names) for (const o of parts?.[k] || []) o.castShadow = false;
+      }
+      this.glass = Object.values(helmet.mats || {}).filter((m) => m.transmission > 0 || m.userData.glass);
+    }
+    // see-through plastic: refraction redraws the whole player, so it is kept for a still close-up
+    const near = still && this.camera.position.distanceTo(helmet.group.position) < 3;
+    for (const m of this.glass || []) {
+      m.userData.glass ||= { transmission: m.transmission, opacity: m.opacity };
+      const g = m.userData.glass, on = near ? g.transmission : 0;
+      if (m.transmission !== on) { m.transmission = on; m.opacity = near ? g.opacity : g.opacity * (1 - 0.55 * g.transmission); }
+    }
   }
 
   // Fades to the page colour. In a matchup the shared edge stays open unless
