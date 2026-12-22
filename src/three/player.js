@@ -713,8 +713,9 @@ export class Player {
     // Front width cap, like the back's (numBackMaxW): wide sets (88 in a wide font) are condensed to
     // numMaxW, default 1.05 x the number's outer height, so they never crowd the chest.
     const frontOut = 0.2 * ((colors[1] ? numOpts.o1 : 0) + (colors[2] ? numOpts.o2 : 0));
+    const wide = numeralStyle(font)?.frontW || 1;
     this.lettering(torso, front(numY), num, 0.2, colors, font,
-      { ...numOpts, maxW: jersey.numMaxW ?? 1.05 * (0.2 + 2 * frontOut) });
+      { ...numOpts, wide, maxW: jersey.numMaxW ?? (wide > 1 ? 1.3 : 1.05) * (0.2 + 2 * frontOut) });
     if (jersey.centerLogo) this.image(torso, front(neckY - 0.17), 0.06, logos[logoKey(jersey.centerLogo)], { style: markStyle });
     if (jersey.numMarks) {
       // small arrowhead triangles stacked either side of the front number (Broncos)

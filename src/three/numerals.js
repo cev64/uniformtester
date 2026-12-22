@@ -30,6 +30,8 @@ import { trace, growMitred, pathBox } from './outline.js';
 // the cut rises from the outer edge toward the counter).
 // glyphs: { 0: 'M... Z M... Z', ... 9: '...' }: the digit's own outline as SVG path data, 1 unit = digit height, origin at
 // its bottom left, y UP, holes by even-odd fill. It wins over the parametric digit; missing digits fall back to that.
+// frontW: 1.25: width of the figures on the chest against those on the back, both as fractions of their height. Many
+// teams cut the 8 in chest digits as wide in inches as the 10 in ones on the back (default 1: the same proportions).
 // adv: { 1: 0.4 }: advance widths of glyphs (default: the path's own width, moved to start at x = 0); kern: { 74: -0.03 }:
 // extra space between two digits, for both kinds. Glyphs aren't slanted unless slant is set.
 // lead: { 0: 'M...', ... }: outlines used instead for the first digit of a two-digit number (Vikings).
@@ -208,7 +210,8 @@ const poly = (pts) => (g) => { pts.forEach(([x, y], i) => (i ? g.lineTo(x, y) : 
 // Each digit is a list of [+/-, shape] operations applied in order, plus its
 // advance width.
 
-function digit(d, S, first = false) {
+function digit(d, S, first = false, wide = 1) {
+  if (wide !== 1) { const D = digit(d, S, first); return D && { ...D, width: D.width * wide, wide }; }
   const path = (first && S.lead?.[d]) || S.glyphs?.[d];
   if (path) {
     const box = pathBox(path), adv = S.adv?.[d];
@@ -340,7 +343,8 @@ function drawDigitMask(ctx, D, S, x0, baseY, px) {
   ctx.translate(x0, baseY);
   ctx.scale(px, -px);
   if (S.slant) ctx.transform(1, 0, S.slant, 1, 0, 0);
-  if (D.rotate) { ctx.translate(D.width, 1); ctx.scale(-1, -1); }
+  if (D.wide) ctx.scale(D.wide, 1);
+  if (D.rotate) { ctx.translate(D.width / (D.wide || 1), 1); ctx.scale(-1, -1); }
   if (D.path) {
     ctx.translate(D.dx, 0);
     ctx.fill(new Path2D(D.path), 'evenodd');
@@ -493,10 +497,10 @@ export function numeralPattern(p) {
 // The number as a stack of twill layers, bottom to top: drop shadow, outer
 // outline, inner outline, face. Each layer is an alpha mask the size of the
 // final canvas; the face may carry a printed pattern.
-export function numeralLayers(text, colors, styleKey, { o1 = 0.05, o2 = 0.045, shadow = null, fillPattern = null, px = 300 } = {}) {
+export function numeralLayers(text, colors, styleKey, { o1 = 0.05, o2 = 0.045, shadow = null, fillPattern = null, wide = 1, px = 300 } = {}) {
   const S = numeralStyle(styleKey) || numeralStyle('block');
   const chars = [...String(text)].filter((ch) => /\d/.test(ch));
-  const digits = chars.map((ch, i) => digit(ch, S, i === 0 && chars.length > 1));
+  const digits = chars.map((ch, i) => digit(ch, S, i === 0 && chars.length > 1, wide));
   // space after each digit
   const gaps = chars.map((ch, i) => (i < chars.length - 1 ? S.gap + (S.kern?.[ch + chars[i + 1]] || 0) : 0));
   if (!digits.length) return null;
