@@ -12,7 +12,7 @@ import { loadLogo, logoKey } from './logos.js';
 import { Surface } from './surface.js';
 import { numeralLayers, numeralStyle, numeralPattern } from './numerals.js';
 import { letterFont } from './fonts.js';
-import { addPatch, loadPatchArt, patchLayout, patchSize } from './patch.js';
+import { addPatch, loadPatchArt, patchLayout } from './patch.js';
 import { asset, loadGLB, loadJSON } from '../assets.js';
 
 // The player: a sculpted athlete (tools/build_player.py → public/models/player.glb)
@@ -320,7 +320,7 @@ export class Player {
       ...[jersey.neckTag, jersey.chestPatches].flat().map((q) => q?.img)].map(logoKey).filter(Boolean);
     const logos = Object.fromEntries(await Promise.all(logoKeys.map(async (k) => [k, await loadLogo(k)])));
     // the chosen Super Bowl patch: { id, side: 'left' | 'right' } (the player's own side) or null
-    const patchArt = player.patch ? await loadPatchArt(player.patch.id) : null;
+    const patchArt = player.patch ? await loadPatchArt(player.patch) : null;
     await skinTexture((SKIN[player.skin ?? 0] || SKIN[0]).tex, this.aniso).userData.ready;
     if (token !== this.token) return;
 
@@ -677,13 +677,13 @@ export class Player {
     // make room for it: spot(key, x, y) is where a mark goes, or null when it is left off
     let patch = null;
     if (patchArt) {
-      const size = patchSize(patchArt.width / patchArt.height), numTop = numY + numHalf;
+      const { size } = patchArt, numTop = numY + numHalf;
       const pic = (q) => logos[logoKey(q)]?.image;
       patch = patchLayout(jersey, player.patch.side, size, neckY - Math.max(yV - 0.028, numTop + 0.01 + size[1] / 2), neckY - numTop, (key) => {
         const t = key === 'word' ? wt : pic(key === 'chestLogo' ? jersey.chestLogo : jersey.chestPatches?.[key.split('.')[1]]?.img);
         return t ? t.width / t.height : key === 'word' ? 0.08 / wordH : 1;
       });
-      addPatch(this, torso, front(neckY - patch.y, patch.x), player.patch.id, patchArt, size[0]);
+      addPatch(this, torso, front(neckY - patch.y, patch.x), patchArt);
     }
     const spot = (key, x, y) => (patch && key in patch.at ? patch.at[key] : [x, y]);
     const wordAt = w?.at === 'left' ? spot('word', 0.12, 0.14) : [0, neckY - wordY];

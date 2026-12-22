@@ -1,7 +1,6 @@
 import * as THREE from 'three';
 import { asset } from '../assets.js';
 import { SUPER_BOWL_BY_ID } from '../data/superbowls.js';
-import { heightToNormal } from './fabric.js';
 import { patchNormal, projectDecal } from './project.js';
 import { alphaOf, cpuCanvas, signedDistance } from './sdf.js';
 
@@ -81,16 +80,27 @@ export function patchLayout(jersey, side, [pw, ph], y, floor, aspect) {
 
 // ─── artwork and relief ───────────────────────────────────────────────
 
-const arts = new Map();
-export function loadPatchArt(id) {
-  const sb = SUPER_BOWL_BY_ID[id];
-  if (!sb) return Promise.resolve(null);
-  if (!arts.has(id)) {
-    arts.set(id, new Promise((resolve) => {
-      new THREE.ImageLoader().load(asset(`public/logos/${sb.img}.webp`), resolve, undefined, () => { arts.delete(id); resolve(null); });
+const arts = new Map(), reliefs = new Map();
+const picture = (sb) => {
+  if (!arts.has(sb.id)) {
+    arts.set(sb.id, new Promise((resolve) => {
+      new THREE.ImageLoader().load(asset(`public/logos/${sb.img}.webp`), resolve, undefined, () => { arts.delete(sb.id); resolve(null); });
     }));
   }
-  return arts.get(id);
+  return arts.get(sb.id);
+};
+
+// Everything addPatch needs for one patch, null if there is no such picture: { sb, img, size: [w, h], relief }
+// (no relief when it is to be woven). The last few reliefs are kept.
+export async function loadPatchArt({ id, finish } = {}) {
+  const sb = SUPER_BOWL_BY_ID[id], img = sb && await picture(sb);
+  if (!img) return null;
+  const size = patchSize(img.width / img.height);
+  if (finish === 'woven') return { sb, img, size };
+  const r = reliefs.get(id) || makeRelief(img, sb, size[0]);
+  reliefs.delete(id); reliefs.set(id, r);
+  if (reliefs.size > 3) reliefs.delete(reliefs.keys().next().value);
+  return { sb, img, size, relief: await r };
 }
 
 const sstep = (a, b, x) => { const t = Math.min(1, Math.max(0, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
@@ -123,15 +133,34 @@ function spread(a, W, H, r, sign) {
   return c;
 }
 
+// Tangent-space normals of a height field in px. Dithered: on a mirror, the steps of an 8-bit map would show
+// as contour lines
+function normalMap(h, W, H) {
+  const c = cpuCanvas(W, H), g = c.getContext('2d'), img = g.createImageData(W, H), d = img.data;
+  let seed = 7;
+  for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
+    const i = y * W + x, nx = (h[i - (x ? 1 : 0)] - h[i + (x < W - 1 ? 1 : 0)]) * 0.5, ny = (h[i + (y < H - 1 ? W : 0)] - h[i - (y ? W : 0)]) * 0.5;
+    const l = 127.5 / Math.sqrt(nx * nx + ny * ny + 1);
+    seed = (Math.imul(seed, 1103515245) + 12345) & 0x7fffffff;
+    d[i * 4] = Math.floor(nx * l + 127.5 + (seed & 0xffff) / 65536); d[i * 4 + 1] = Math.floor(ny * l + 127.5 + (seed >> 15) / 65536);
+    d[i * 4 + 2] = l + 127.5; d[i * 4 + 3] = 255;
+  }
+  g.putImageData(img, 0, 0);
+  return c;
+}
+
 const THICK = 1.0;          // mm, the raised logo over the clear base
 const BASE = 0.5;           // mm, the clear base over the cloth
 const BEAD = 0.32;          // mm of silver outside the artwork
 const LIP = 3.4;            // mm of clear plastic outside that
 const PPM = 10;             // relief pixels per mm
 
+// The work below is done in slices, so that the page doesn't freeze while a patch is made
+const rest = () => new Promise((r) => { setTimeout(r); });
+
 // Everything about one logo that doesn't depend on the player: colour, normal and roughness/metalness
 // canvases, and the distance fields its two outlines are cut from.
-function makeRelief(img, sb, widthM) {
+async function makeRelief(img, sb, widthM) {
   const mm = widthM * 1000, hmm = (mm * img.height) / img.width;
   const pad = Math.ceil((BEAD + LIP + 1.2) * PPM);
   const w = Math.round(mm * PPM), h = Math.round(hmm * PPM), W = w + 2 * pad, H = h + 2 * pad, N = W * H;
@@ -139,8 +168,9 @@ function makeRelief(img, sb, widthM) {
   g.imageSmoothingQuality = 'high';
   g.drawImage(img, pad, pad, w, h);
   const px = g.getImageData(0, 0, W, H), d = px.data;
-  const a = alphaOf(c), sd = signedDistance(a, W, H);
+  const a = alphaOf(c), sd = blur(signedDistance(a, W, H), W, H, 0.12 * PPM);   // (blurred: slanted edges would show steps)
 
+  await rest();
   // artwork in linear-ish channels; outside it the nearest colours don't matter, the bead is silver
   const lum = new Float32Array(N), sat = new Float32Array(N);
   for (let i = 0; i < N; i++) {
@@ -148,6 +178,7 @@ function makeRelief(img, sb, widthM) {
     lum[i] = a[i] < 0.5 ? 0.8 : 0.3 * r + 0.55 * gr + 0.15 * b;
     sat[i] = a[i] < 0.5 ? 0 : mx > 0.12 ? (mx - mn) / mx : 0;
   }
+  await rest();
   // edges between colours: each area enclosed by them becomes a small cushion. Taken from slightly softened
   // artwork, so that gradients and the grain of small details don't count
   const ch = [0, 1, 2].map((k) => { const f = new Float32Array(N); for (let i = 0; i < N; i++) f[i] = d[i * 4 + k]; return blur(f, W, H, 0.05 * PPM); });
@@ -160,6 +191,7 @@ function makeRelief(img, sb, widthM) {
     edge[i] = Math.sqrt(e) > 62 + 40 * (1 - sat[i]) ? 1 : 0;
   }
   const dE = signedDistance(edge, W, H);
+  await rest();
   // the silver parts are domed over their whole width, whatever is printed on them: lettering and other thin
   // dark lines are closed over first. Worked out on a quarter-size picture
   const q4 = 4, w4 = Math.ceil(W / q4), h4 = Math.ceil(H / q4), l4 = new Float32Array(w4 * h4);
@@ -180,6 +212,7 @@ function makeRelief(img, sb, widthM) {
   };
   const fine = blur(lum, W, H, 0.09 * PPM);
 
+  await rest();
   const height = new Float32Array(N), rough = new Uint8ClampedArray(N), metal = new Uint8ClampedArray(N);
   const eng = sb.engrave;
   let seed = 11; const rnd = () => ((seed = (seed * 16807) % 2147483647) / 2147483647);
@@ -192,8 +225,8 @@ function makeRelief(img, sb, widthM) {
     if (inside > 0) {
       // coloured bands are ridges; silver parts are wider and flatter, and domed over their whole width
       const on = sstep(0, 0.3, inside);
-      z += on * (1 - 0.7 * dark) * (silver * 0.06 * Math.sqrt(Math.min(1, e / 0.3)) + (1 - silver) * (0.17 * Math.sqrt(Math.min(1, e / 0.4)) + 0.10 * sstep(0, 1.6, e)));
-      z += on * (0.08 * (fine[i] - 0.5) + silver * (0.34 * up4(D4, x, y) + 0.35 * (up4(soft4, x, y) - 0.5)));
+      z += on * (1 - 0.7 * dark) * (silver * 0.03 * Math.sqrt(Math.min(1, e / 0.3)) + (1 - silver) * (0.17 * Math.sqrt(Math.min(1, e / 0.4)) + 0.10 * sstep(0, 1.6, e)));
+      z += on * (0.08 * (fine[i] - 0.5) + silver * (0.24 * up4(D4, x, y) + 0.35 * (up4(soft4, x, y) - 0.5)));
     }
     if (inside > 0.25 && dark < 0.5) {
       if (eng === 'lines' && (sat[i] > 0.2 || !inTrophy(sb, x - pad, y - pad, w, h))) {
@@ -201,9 +234,10 @@ function makeRelief(img, sb, widthM) {
       } else if (grain && silver > 0.5) { z += (grain[i] - 0.5) * 0.5; r += 0.08; }
     }
     height[i] = z * PPM;
-    rough[i] = r * 255; metal[i] = 255 * (1 - 0.35 * dark);
+    rough[i] = r * 255; metal[i] = 255 * (1 - 0.6 * dark);
   }
 
+  await rest();
   // colours: silver bead round the art; inks a little deeper, as they are when light passes them twice
   const rim = sb.rim === 'black' ? [26, 26, 28] : [226, 229, 233];
   for (let i = 0; i < N; i++) {
@@ -211,17 +245,19 @@ function makeRelief(img, sb, widthM) {
     const m = 0.3 * d[q] + 0.55 * d[q + 1] + 0.15 * d[q + 2];
     for (let k = 0; k < 3; k++) {
       let v = d[q + k];
-      v = s > 0.25 ? m + (v - m) * 1.12 : v + (255 - v) * 0.10 * sstep(90, 170, v);
+      v = m < 70 ? v * 0.8 : s > 0.25 ? m + (v - m) * 1.12 : v + (255 - v) * 0.10 * sstep(90, 170, v);
       d[q + k] = rim[k] + (v - rim[k]) * al;
     }
     d[q + 3] = 255;
   }
   g.putImageData(px, 0, 0);
-  const normal = heightToNormal(blur(height, W, H, 1), W, H, { strength: 1, flipY: true });
+  await rest();
+  const normal = normalMap(blur(height, W, H, 1), W, H);
   const orm = cpuCanvas(W, H), og = orm.getContext('2d'), oi = og.createImageData(W, H);
   for (let i = 0; i < N; i++) { oi.data[i * 4] = 255; oi.data[i * 4 + 1] = rough[i]; oi.data[i * 4 + 2] = metal[i]; oi.data[i * 4 + 3] = 255; }
   og.putImageData(oi, 0, 0);
 
+  await rest();
   // the clear base: the logo grown, with its notches and holes filled and its corners rounded (at half size)
   const HW = W >> 1, HH = H >> 1, hn = HW * HH, P2 = PPM / 2, grown = new Float32Array(hn);
   for (let y = 0; y < HH; y++) for (let x = 0; x < HW; x++) grown[y * HW + x] = sd[y * 2 * W + x * 2] < (BEAD + LIP + 1.0) * PPM ? 1 : 0;
@@ -238,7 +274,7 @@ function makeRelief(img, sb, widthM) {
   // its cut edge is rounded over, which draws the bright line round it
   const low = new Float32Array(hn);
   for (let i = 0; i < hn; i++) low[i] = 0.42 * Math.sqrt(sstep(0, 0.6, -clear[i] / PPM)) * P2;
-  const lip = heightToNormal(low, HW, HH, { strength: 1, flipY: true });
+  const lip = normalMap(low, HW, HH);
   // and the edge itself is a little cloudy, while the sheet is as clear as glass
   const haze = cpuCanvas(HW, HH), hg = haze.getContext('2d'), hi = hg.createImageData(HW, HH);
   for (let i = 0; i < hn; i++) {
@@ -267,13 +303,6 @@ function shade({ W, H, sd, clear }) {
 const inTrophy = (sb, x, y, w, h) => sb.smooth?.some(([x0, y0, x1, y1]) => x > x0 * w && x < x1 * w && y > y0 * h && y < y1 * h);
 
 let uids = 0;
-const reliefs = new Map();
-function relief(img, sb, widthM) {
-  const r = reliefs.get(sb.id) || makeRelief(img, sb, widthM);
-  reliefs.delete(sb.id); reliefs.set(sb.id, r);
-  if (reliefs.size > 3) reliefs.delete(reliefs.keys().next().value);
-  return r;
-}
 
 // ─── geometry ─────────────────────────────────────────────────────────
 
@@ -442,14 +471,16 @@ function room(renderer) {
 /**
  * The patch at a point of the chest. Adds its meshes to player.decals and its textures to player.textures,
  * which player.js disposes with the rest of the uniform.
- * hit: where its centre lies on the cloth ({ point, normal }); meshes: the cloth it lies on.
+ * art: what loadPatchArt gave; hit: where its centre lies on the cloth ({ point, normal }); meshes: the cloth it lies on.
  */
-export function addPatch(player, meshes, hit, id, img, widthM) {
-  const T0 = performance.now();
-  const sb = SUPER_BOWL_BY_ID[id];
-  if (!hit || !img || !sb) return;
-  const R = relief(img, sb, widthM), W = R.W / R.ppm, H = R.H / R.ppm;
-  const T1 = performance.now();
+export function addPatch(player, meshes, hit, { img, size, relief: R }) {
+  if (!hit) return;
+  if (!R) {
+    // embroidered cloth, as they were until XLIV
+    player.image(meshes, hit, size[0], img.cloth ||= new THREE.Texture(img), { style: 'embroidered' });
+    return;
+  }
+  const W = R.W / R.ppm, H = R.H / R.ppm;
   const Z = patchNormal(meshes, player.group, hit, Math.max(W, H) * 0.5);
   const X = new THREE.Vector3(0, 1, 0).cross(Z).normalize(), Y = new THREE.Vector3().crossVectors(Z, X);
   const centre = hit.point.clone();
@@ -487,5 +518,4 @@ export function addPatch(player, meshes, hit, id, img, widthM) {
   });
   chrome.roughnessMap = chrome.metalnessMap = T(R.orm);
   add(R.logo.clone(), chrome, 5);
-  console.error('T relief', T1 - T0, 'rest', performance.now() - T1);
 }

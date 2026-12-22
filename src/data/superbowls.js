@@ -8,11 +8,13 @@
 //           then every game from XXXII (1998); LXI is the upcoming game
 //   chrome  whether the real patch was the moulded, metallized plastic kind: every game since XLV (2011)
 //   real    what the real patch was: 'chrome' | 'woven' (embroidered cloth, XXV and XXXII to XLIV) | 'none'
+//   engrave, rim, smooth  how photos show that year's plastic: silver engraved with fine 'lines' or 'sand' grain,
+//           a 'black' outline in place of the silver one, and boxes (x0, y0, x1, y1 of the picture) left smooth
 //
 // Every patch is shown in chrome unless `player.patch.finish` asks for 'woven'.
 
-const sb = (id, n, year, worn, real) => ({
-  id, n, year, name: `Super Bowl ${id}`, img: `SB_${id}`, thumb: `public/thumbs/sb/${id}.webp`, worn, chrome: real === 'chrome', real,
+const sb = (id, n, year, worn, real, look) => ({
+  id, n, year, name: `Super Bowl ${id}`, img: `SB_${id}`, thumb: `public/thumbs/sb/${id}.webp`, worn, chrome: real === 'chrome', real, ...look,
 });
 
 export const SUPER_BOWLS = [
@@ -26,9 +28,9 @@ export const SUPER_BOWLS = [
   sb('LIV', 54, 2020, true, 'chrome'),
   sb('LIII', 53, 2019, true, 'chrome'),
   sb('LII', 52, 2018, true, 'chrome'),
-  sb('LI', 51, 2017, true, 'chrome'),
-  sb('50', 50, 2016, true, 'chrome'),
-  sb('XLIX', 49, 2015, true, 'chrome'),
+  sb('LI', 51, 2017, true, 'chrome', { engrave: 'lines', smooth: [[0.28, 0, 0.76, 0.35], [0.36, 0, 0.66, 1]] }),
+  sb('50', 50, 2016, true, 'chrome', { engrave: 'lines', rim: 'black' }),
+  sb('XLIX', 49, 2015, true, 'chrome', { engrave: 'sand', rim: 'black' }),
   sb('XLVIII', 48, 2014, true, 'chrome'),
   sb('XLVII', 47, 2013, true, 'chrome'),
   sb('XLVI', 46, 2012, true, 'chrome'),

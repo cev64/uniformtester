@@ -55,8 +55,8 @@ const VIEWS = {
   // close-ups for cloth, stitching and branding detail
   numclose: { theta: 0.25, phi: 1.5, r: 0.9, target: [0.04, 1.32, 0] },
   // the Super Bowl patch, by side (the player's)
-  patchL: { theta: 0.2, phi: 1.5, r: 0.36, target: [0.115, 1.435, 0.1] },
-  patchR: { theta: -0.2, phi: 1.5, r: 0.36, target: [-0.115, 1.435, 0.1] },
+  patchL: { theta: 0.2, phi: 1.5, r: 0.36, target: [0.115, 1.5, 0.1] },
+  patchR: { theta: -0.2, phi: 1.5, r: 0.36, target: [-0.115, 1.5, 0.1] },
   neck: { theta: 0.1, phi: 1.4, r: 0.75, target: [0, 1.56, 0] },
   sleeve: { theta: 1.15, phi: 1.45, r: 1.0, target: [0.25, 1.48, 0] },
   sleeveR: { theta: -1.15, phi: 1.45, r: 1.0, target: [-0.25, 1.48, 0] },
