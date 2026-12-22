@@ -16,6 +16,14 @@ const io = new NodeIO().registerExtensions(ALL_EXTENSIONS);
 const doc = await io.read(src);
 await MeshoptSimplifier.ready;
 let before = 0, after = 0;
+// Where two parts are sewn together (sleeve to torso, collar to neck) they share their border points. Those are
+// kept: simplified each on its own, the borders would no longer match and the light behind shows through.
+const at = (a, i) => { const e = a.getElement(i, []); return e.map((x) => Math.round(x * 1e6)).join(); };
+const owners = new Map();
+for (const mesh of doc.getRoot().listMeshes()) for (const prim of mesh.listPrimitives()) {
+  const a = prim.getAttribute('POSITION');
+  for (let i = 0; i < a.getCount(); i++) { const k = at(a, i), o = owners.get(k); if (!o) owners.set(k, prim); else if (o !== prim) owners.set(k, 'shared'); }
+}
 for (const mesh of doc.getRoot().listMeshes()) for (const prim of mesh.listPrimitives()) {
   const idx = Uint32Array.from(prim.getIndices().getArray()), n = idx.length / 3;
   const want = BUDGET[prim.getMaterial()?.getName().split('.')[0]] ?? n;
@@ -32,7 +40,18 @@ for (const mesh of doc.getRoot().listMeshes()) for (const prim of mesh.listPrimi
     for (let c = 0; c < k; c++) weights.push(w);
     o += k;
   }
-  const [out] = MeshoptSimplifier.simplifyWithAttributes(idx, P, 3, attr, stride, weights, null, want * 3, 1);
+  const lock = Uint8Array.from({ length: nv }, (_, i) => (owners.get(at(get('POSITION'), i)) === 'shared' ? 1 : 0));
+  const [out] = MeshoptSimplifier.simplifyWithAttributes(idx, P, 3, attr, stride, weights, lock, want * 3, 1);
+  // A few slivers in tight folds are turned over against their own shading normals. The cloth is drawn from both
+  // sides and lights a back face with its normal reversed, so they'd show as bright dots: turn them round.
+  const N = get('NORMAL'), pt = (v) => P.subarray(v * 3, v * 3 + 3); let turned = 0;
+  for (let t = 0; N && t < out.length; t += 3) {
+    const [a, b, c] = [pt(out[t]), pt(out[t + 1]), pt(out[t + 2])], u = [0, 1, 2].map((k) => b[k] - a[k]), w = [0, 1, 2].map((k) => c[k] - a[k]);
+    const g = [u[1] * w[2] - u[2] * w[1], u[2] * w[0] - u[0] * w[2], u[0] * w[1] - u[1] * w[0]];
+    let d = 0;
+    for (let q = 0; q < 3; q++) { N.getElement(out[t + q], el); d += g[0] * el[0] + g[1] * el[1] + g[2] * el[2]; }
+    if (d < 0) { [out[t + 1], out[t + 2]] = [out[t + 2], out[t + 1]]; turned++; }
+  }
   // drop the vertices no longer used
   const map = new Int32Array(nv).fill(-1), keep = [];
   const I = out.map((v) => (map[v] < 0 ? (map[v] = keep.push(v) - 1) : map[v]));
@@ -44,7 +63,7 @@ for (const mesh of doc.getRoot().listMeshes()) for (const prim of mesh.listPrimi
   }
   prim.setIndices(prim.getIndices().clone().setArray(Uint32Array.from(I)));
   after += I.length / 3;
-  console.log(`  ${mesh.getName().padEnd(10)} ${n} -> ${I.length / 3}`);
+  console.log(`  ${mesh.getName().padEnd(10)} ${n} -> ${I.length / 3}, ${lock.reduce((x, y) => x + y, 0)} seam points kept, ${turned} turned`);
 }
 console.log(`triangles ${before} -> ${after}`);
 await io.write(dst, doc);

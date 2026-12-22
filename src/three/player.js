@@ -172,15 +172,19 @@ function tex(canvas, aniso) {
 // over the shoulder top at x0 (from far above, so the front and back halves meet on the top of the
 // pad) and curves down to its end at [x1, y1]; bands ([colour, cm], inside out) are laid across it
 // and cut along a line through the end rising outward by `cut` (m per m), like the sleeve seam.
-function stripeGroup(ctx, P, [x0, x1, y1], top, bands, cut = 0.25) {
+// Above `crest` (view height just below the top of the pad) it runs straight up, so that both halves are at
+// x0 where they meet.
+function stripeGroup(ctx, P, [x0, x1, y1], top, bands, cut = 0.25, crest = null) {
   const tot = bands.reduce((a, [, w]) => a + w, 0) / 100;
-  const T = [x0, top], K = [x0, y1 + (top - y1) * 0.45], E = [x1 + (x1 - x0) * 0.15, y1 - 0.03];
+  // (a group that ends just past the crest still has to run downwards, or its bands swap sides)
+  const T = [x0, crest === null ? top : Math.max(crest, y1 + 0.02)], K = [x0, Math.min(y1 + (top - y1) * 0.45, (T[1] + y1) / 2)], E = [x1 + (x1 - x0) * 0.15, y1 - 0.03];
   const at = (t, off) => {
     const u = 1 - t, p = [u * u * T[0] + 2 * u * t * K[0] + t * t * E[0], u * u * T[1] + 2 * u * t * K[1] + t * t * E[1]];
     const d = [2 * u * (K[0] - T[0]) + 2 * t * (E[0] - K[0]), 2 * u * (K[1] - T[1]) + 2 * t * (E[1] - K[1])];
     const l = Math.hypot(...d) || 1;
     return P([p[0] - (d[1] / l) * off, p[1] + (d[0] / l) * off]);
   };
+  const above = (off) => P([x0 + off, top + 0.05]);
   ctx.save();
   ctx.beginPath();   // keep what lies above the cut through the end point
   const [ax, ay] = P([x1 - 1, y1 - cut]), [bx, by] = P([x1 + 1, y1 + cut]), [cx, cy] = P([x1 + 1, top + 1]), [dx, dy] = P([x1 - 1, top + 1]);
@@ -191,8 +195,10 @@ function stripeGroup(ctx, P, [x0, x1, y1], top, bands, cut = 0.25) {
     const a = o, b = o + w / 100 + 0.0008;   // a hair of overlap hides seams between bands
     ctx.fillStyle = col;
     ctx.beginPath();
-    for (let i = 0; i <= 48; i++) ctx[i ? 'lineTo' : 'moveTo'](...at(i / 48, a));
+    ctx.moveTo(...above(a));
+    for (let i = 0; i <= 48; i++) ctx.lineTo(...at(i / 48, a));
     for (let i = 48; i >= 0; i--) ctx.lineTo(...at(i / 48, b));
+    ctx.lineTo(...above(b));
     ctx.closePath(); ctx.fill();
     o += w / 100;
   }
@@ -394,7 +400,9 @@ export class Player {
     if (!axis && up.y === 1 && Math.abs(n.y) < 0.6) { n.y *= 0.15; n.normalize(); }
     const X = new THREE.Vector3().crossVectors(up, n).normalize(), Y = new THREE.Vector3().crossVectors(n, X);
     const F = FINISH[finish] || null;
-    const common = { map: texture, color: F ? ALBEDO : '#ffffff', transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -4 };
+    // no slope-scaled offset: it has no limit where the cloth turns edge-on, and pulled the back number
+    // through the sleeve in front of it as a line of specks. projectDecal lifts the decal off the cloth instead
+    const common = { map: texture, color: F ? ALBEDO : '#ffffff', transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: 0, polygonOffsetUnits: -4 };
     const mat = F
       ? fabricMaterial({ ...F, ...common, macro: normal, macroScale: 1, cm: [width * 100, height * 100], side: inside ? THREE.BackSide : THREE.FrontSide, aniso: this.aniso })
       : new THREE.MeshPhysicalMaterial({ ...common, roughness: rough, sheen: 0.2, side: inside ? THREE.BackSide : THREE.FrontSide });
@@ -526,6 +534,7 @@ export class Player {
       const ctx = c.getContext('2d');
       // left-side metres → canvas pixels (mirrored for the right side)
       const P = ([x, y]) => [(sx > 0 ? x - x0 : x1 - x) * ppm, (yT - y) * ppm];
+      let ridge = null;
       const M = (q) => ctx.moveTo(...P(q)), L = (q) => ctx.lineTo(...P(q)), Q = (k, q) => ctx.quadraticCurveTo(...P(k), ...P(q));
       if (spec.t === 'raglan') {
         const C = [0.125, neckY - 0.035], A = [xi + 0.004, yh + 0.004];
@@ -541,7 +550,8 @@ export class Player {
         ctx.fillStyle = spec.c; shape(0);
       } else if (stripes) {
         const [a, b, c] = spec.front || [0.205, 0.165, -0.09];
-        stripeGroup(ctx, P, [a, b, sh.y + c], yT, spec.bands, spec.cut);
+        ridge = this.shoulderCrest(torso, sleeves, sx * a, spec.lift ?? 0.35, 1, (yT + yB) / 2, 0.05);
+        stripeGroup(ctx, P, [a, b, sh.y + c], yT, spec.bands, spec.cut, ridge.view);
       } else if (spec.t === 'horn') {
         ctx.fillStyle = spec.c;
         ctx.beginPath();
@@ -557,8 +567,21 @@ export class Player {
       this.textures.push(t);
       const hit = { point: new THREE.Vector3(sx * (x0 + x1) / 2, (yT + yB) / 2, 0.05) };
       this.decal([...torso, ...sleeves], hit, x1 - x0, yT - yB, t,
-        { axis: new THREE.Vector3(sx * (stripes ? spec.out ?? 0 : spec.t === 'horn' ? 0.6 : 0.35), spec.lift ?? (stripes ? 0.35 : 0.12), 1), depth: 0.5, finish: 'print', minDot: 0.12, order: 1 });
+        { axis: new THREE.Vector3(sx * (stripes ? spec.out ?? 0 : spec.t === 'horn' ? 0.6 : 0.35), spec.lift ?? (stripes ? 0.35 : 0.12), 1), depth: 0.5, finish: 'print', minDot: 0.12, order: 1, cut: ridge && [new THREE.Vector3(0, 0, 1), ridge.z] });
     }
+  }
+
+  // The top of the shoulder at x: its depth z, and how high it shows in a decal projected from the front
+  // (dir 1) or behind (-1) with this upward tilt and centre. A little is taken off the height, as the
+  // shoulder falls away across the width of a stripe group.
+  shoulderCrest(torso, sleeves, x, lift, dir, cy, cz) {
+    let y = -Infinity, z = 0;
+    for (let k = -14; k <= 14; k++) {
+      const hit = this.raycast([...torso, ...sleeves], new THREE.Vector3(x, 3, k * 0.005), new THREE.Vector3(0, -1, 0));
+      if (hit && hit.point.y > y) { y = hit.point.y; z = hit.point.z; }
+    }
+    const l = Math.hypot(lift, 1);   // the view's up axis: (0, 1, -lift * dir) / l
+    return { z, view: cy + ((y - cy) - lift * dir * (z - cz)) / l - 0.018 };
   }
 
   // Shoulder graphics seen from behind, drawn per side in back-view world metres and projected
@@ -582,7 +605,9 @@ export class Player {
       // seen from behind the decal's +u runs toward world -x: the left shoulder's outer end is at u = 0
       const at = (k) => ([x, y]) => [(sx > 0 ? x1 - x * k : x * k - x0) * ppm, (yT - sh.y - y) * ppm], P = at(reach);
       // stripes stay in true metres, as their front half does, or the two would not meet on the pad top
-      if (stripes) stripeGroup(ctx, at(1), stripes.back || [0.205, 0.17, -0.03], yT - sh.y, stripes.bands, stripes.cut);
+      const b = stripes && (stripes.back || [0.205, 0.17, -0.03]);
+      const ridge = b && this.shoulderCrest(torso, sleeves, sx * b[0], spec.lift ?? 0.35, -1, (yT + yB) / 2, -0.05);
+      if (stripes) stripeGroup(ctx, at(1), b, yT - sh.y, stripes.bands, stripes.cut, ridge.view - sh.y);
       for (const [col, pts, r = 0] of spec.shapes) {
         ctx.fillStyle = col;
         ctx.beginPath();
@@ -602,7 +627,7 @@ export class Player {
       this.textures.push(t);
       const hit = { point: new THREE.Vector3(sx * (x0 + x1) / 2, (yT + yB) / 2, -0.05) };
       this.decal([...torso, ...sleeves], hit, x1 - x0, yT - yB, t,
-        { axis: new THREE.Vector3(sx * (spec.out ?? 0.45), spec.lift ?? 0.35, -1), depth: 0.5, finish: 'print', minDot: 0.12, order: 1 });
+        { axis: new THREE.Vector3(sx * (spec.out ?? 0.45), spec.lift ?? 0.35, -1), depth: 0.5, finish: 'print', minDot: 0.12, order: 1, cut: ridge && [new THREE.Vector3(0, 0, -1), -ridge.z] });
     }
   }
 
