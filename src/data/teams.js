@@ -1559,7 +1559,7 @@ export const TEAMS = [
     // HOT: the reddish orange of the jersey hairlines and pants stripe (the brand orange is only on the logo)
     const HOT = '#F0601E';
     // Creamsicle throwback inks
-    const TR = '#C8102E', TO = '#F47C2A', TM = '#F0963A';
+    const TR = '#C8102E', TO = '#F8864A', TM = '#F0963A';
     // pants stripe: red with hairline orange edges between black bands
     const side = sym([BK, 1.5], [HOT, 0.45], [R, 2.5]);
     // chest wordmark: the red letter layer of the BUCCANEERS wordmark, tinted flat (the jersey lettering is one colour)
@@ -1608,7 +1608,7 @@ export const TEAMS = [
 
   // ───────────────────────────── NFC WEST ─────────────────────────────
   (() => {
-    const R = '#97233F', BK = '#101010', SAND = '#F1E2CE', OR = '#E8702A', GR = '#A5ACAF', SV = '#CBCDD0';
+    const R = '#971F38', BK = '#101010', SAND = '#F1E2CE', OR = '#E8702A', GR = '#A5ACAF', SV = '#CBCDD0';
     // Rivalries inks: a brighter red with a copper drop shadow
     const RR = '#A81430';
     const logo = { img: 'ARI', faces: 'right', size: 0.155, at: [0.42, 0.22] };
@@ -1662,7 +1662,10 @@ export const TEAMS = [
     // horn sleeve: the sleeve in one colour (cap) with the horn curling round it in the other.
     // Royal and Midnight jerseys: royal sleeve, Sol horn. White jersey: Sol sleeve, royal horn.
     // Every 2026 horn carries a thin ridge line in the sleeve colour inside its top limb.
-    const rams = (cap, horn, sleeve = { cap, top: [cap, 0] }, weight = 1.1) => ({ sleeve, shoulder: { t: 'sleevehorn', fill: horn, line: cap, weight, at: 'outer', along: 0.02, lift: 0.4, minDot: 0.05, size: 0.25 } });
+    // The horn starts as a point at the front of the armpit, widens up the armhole and over the shoulder (seam),
+    // and curls down the back and round under the swoosh (sleevehorn).
+    const armhole = (c) => ({ bands: [[c, 5.4]], taper: [[0, 1], [35, 0.95], [80, 0.62], [128, 0.1], [134, 0]], back: [[0, 1], [30, 0.75], [68, 0.1], [74, 0]] });
+    const rams = (cap, horn, sleeve = { cap, top: [cap, 0] }, weight = 1.1) => ({ sleeve, seam: armhole(horn), shoulder: { t: 'sleevehorn', fill: horn, line: cap, weight, at: 'outer', along: 0.02, lift: 0.4, minDot: 0.05, size: 0.25 } });
     // 2026: a Sol "LA" monogram on a royal tab sits over the back of the collar
     const neck = { img: 'LAR', w: 0.03, bg: ROY, on: 'collar' };
     const bumper = { bg: W, fg: ROY, text: 'RAMS', rear: { bg: W, fg: ROY, text: 'LOS ANGELES' } };
@@ -1679,12 +1682,15 @@ export const TEAMS = [
         { id: 'royal', name: 'Royal', tag: 'Home · Updated 2026', base: ROY, num: [SOL], numStyle: 'pressed', neckTag: neck, swoosh: W, ...rams(ROY, SOL) },
         { id: 'white', name: 'White', tag: 'Road · Updated 2026', base: W, num: [ROY], numStyle: 'pressed', plateBar: true, neckTag: neck, swoosh: ROY, ...rams(SOL, ROY) },
         { id: 'midnight', name: 'Midnight Mode', tag: 'Rivalries', base: BK, num: [W, ROY], numO: [0.02, 0], numPattern: { t: 'dots', c: '#C9CED6', step: 0.035, r: 0.18 }, swoosh: W,
+          neckTag: [{ ...neck, bg: BK }, { s: 'Rams  House', c: W, font: 'script', at: 'inside' }],
           // black sleeve with a royal cap that breaks up into halftone dots below the horn; the
           // 2025 Rivalries horn has a broader top limb than the 2026 primaries
           ...rams(ROY, SOL, { cap: BK, top: [ROY, 9, 6] }, 1.2) },
-        // Fearsome Foursome tribute: royal horns over the shoulders, TV numbers on the sleeves, black names
-        { id: 'fearsome', name: 'Fearsome White', tag: 'New 2026', debut: '2026-11-25', base: W, num: [ROY, BK], numO: [0.03, 0], font: 'block', numStyle: 'twill', tv: 'sleeve', swoosh: BK,
-          plateColor: BK, plateOutline: [], plateFont: 'falconsPlate', plateBar: true, neckTag: { ...neck, img: 'LAR@#FFD100>#FFFFFF' }, sweep: { t: 'horn', c: ROY, lift: 0.7 } },
+        // Fearsome Foursome tribute: TV numbers on the sleeves, black names
+        { id: 'fearsome', name: 'Fearsome White', tag: 'New 2026', debut: '2026-11-25', base: W, num: [ROY, BK], numO: [0.02, 0], font: 'block', numStyle: 'twill', tv: 'sleeve', swoosh: BK,
+          plateColor: BK, plateOutline: [], plateFont: 'falconsPlate', plateBar: true, neckTag: { ...neck, img: 'LAR@#FFD100>#FFFFFF' },
+          // royal crescent along each armhole, widest over the shoulder, a point at the armpit front and back (Nov 25 2026 photos)
+          seam: { bands: [[ROY, 5.6]], taper: [[0, 1], [40, 0.92], [90, 0.55], [138, 0.08], [144, 0]] } },
         // 1951 championship tribute: a broad royal satin sleeve band between two thin ones on a Sol jersey
         { id: 'sol', name: 'Classic Sol', tag: '75th Anniversary', base: SOL, num: [ROY], font: 'block', numStyle: 'twill', plateFont: 'falconsPlate', plateBar: true, neckTag: neck, swoosh: ROY, sleeve: { stripes: sym([ROY, 0.9], [null, 0.5], [ROY, 3.1]), from: 1 } },
       ],
@@ -1698,7 +1704,7 @@ export const TEAMS = [
         { id: 'classic', name: 'Classic Sol White', tag: '75th Anniversary', base: W, stripe: sym([ROY, 1.1], [SOL, 2.5]), swoosh: ROY },
       ],
       socks: [
-        { id: 'royal', name: 'Royal', base: ROY },
+        { id: 'royal', name: 'Royal', base: ROY, lower: [W, 35] },
         { id: 'white', name: 'White', base: W },
         { id: 'black', name: 'Black', base: BK },
       ],
@@ -1718,14 +1724,14 @@ export const TEAMS = [
     const SC = '#AA0000', GOLD = '#B3995D', CLOTH = '#C49E62', BK = '#0B0B0B';
     const logo = { img: 'SF', size: 0.14, at: [0.46, 0.2] };
     // three equal sleeve stripes on every jersey (Nov 15 to Dec 17 2026 game photos)
-    const three = (c) => ({ stripes: rep(c, 1.4, 1, 3), from: 1.8 });
+    const three = (c) => ({ stripes: rep(c, 1.4, 1, 3), from: 2.2 });
     // helmet: white centre stripe between two red ones
     const crown = sym([SC, 1.3], [W, 2]);
     const bumper = (fg, rear = '49ERS') => ({ bg: W, fg, text: '49ERS', rear: { bg: W, fg: SC, text: rear } });
     // names: flat bold slab-serif capitals, straight, one colour, on a sewn bar
     const name = { plateFont: 'ninersPlate', plateArch: 0, plateBar: true };
     // the chest 49ERS is a small flat slab-serif wordmark; the logo PNG (outlined italic) fills in when tinted flat, so it is typeset
-    const word = (c) => ({ s: '49ERS', c, font: 'slab', h: 0.021, tracking: 0.1 });
+    const word = (c) => ({ s: '49ERS', c, font: 'slab', h: 0.0165, tracking: 0.1 });
     // 1994 numbers: thin black edge and a black drop shadow down and to the right
     const shadow = (c) => ({ num: [c, BK], numO: [0.02, 0], numShadow: { color: BK, dx: 0.045, dy: 0.03 }, numStyle: 'twill', font: 'chamfer' });
     return {
@@ -1770,8 +1776,9 @@ export const TEAMS = [
     // SILVER: the light grey of the 2026 numbers, wing panel and grey pants; PALE: the bluer Rivalries grey
     const NAVY = '#002244', G = '#69BE28', WG = '#A5ACAF', SILVER = '#C2C6C9', PALE = '#C6D0D8', ROY = '#1E4DB7', TG = '#0E8329', DEEP = '#2C5E4E';
     const logo = { img: 'SEA', faces: 'right', size: 0.15, at: [0.44, 0.2] };
-    // SEAHAWKS wordmark on the player's left chest, one colour
-    const word = (c) => ({ img: `SEA_word_name@${c}`, h: 0.017, at: 'left' });
+    // small SEAHAWKS wordmark on the wing panel over the player's left chest, one colour (about 8 cm wide in game photos);
+    // the shoulder numbers sit on the plain cloth between the collar and the panel
+    const panelWord = (c) => ({ chestPatches: [{ img: `SEA_word_name@${c}`, at: [0.135, 0.095], size: 0.082 }], tvAt: [-0.035, 0] });
     const tag12 = { s: '12', c: W, bg: NAVY, border: G, at: 'inside' };
     // names: plain condensed block capitals with no outline
     const name = (c) => ({ plateFont: 'seahawksPlate', plateColor: c, plateOutline: [] });
@@ -1792,18 +1799,19 @@ export const TEAMS = [
         // twelve small feathers either side of the V collar, "12" tag at the neck; the wing panel crosses the
         // chest at the V (wordmark on it) and sweeps down the front of each sleeve, with an accent wedge at the
         // outer sleeve end (the swoosh sits on it); TV numbers on the shoulder tops above it
-        { id: 'navy', name: 'College Navy', tag: 'Home', base: NAVY, num: [SILVER, G], numO: [0.035, 0], tvNum: [SILVER], tvPattern: false, numPattern: { t: 'feathers', c: '#ABB1B5' }, ...name(SILVER), tv: 'shoulder', word: word(NAVY), swoosh: NAVY,
+        { id: 'navy', name: 'College Navy', tag: 'Home', base: NAVY, num: [SILVER, G], numO: [0.035, 0], tvNum: [SILVER], tvPattern: false, numPattern: { t: 'feathers', c: '#ABB1B5' }, ...name(SILVER), tv: 'shoulder', ...panelWord(NAVY), swoosh: NAVY,
           neckTag: tag12, collarFeathers: { c: G }, collar: [[NAVY, 2.6]], panels: { wing: [SILVER, G] } },
-        { id: 'white', name: 'White', tag: 'Road', base: W, num: [NAVY, G], numO: [0.035, 0], tvNum: [NAVY], tvPattern: false, numPattern: { t: 'feathers', c: '#243D6E' }, ...name(NAVY), tv: 'shoulder', word: word(W), swoosh: G,
+        { id: 'white', name: 'White', tag: 'Road', base: W, num: [NAVY, G], numO: [0.035, 0], tvNum: [NAVY], tvPattern: false, numPattern: { t: 'feathers', c: '#243D6E' }, ...name(NAVY), tv: 'shoulder', ...panelWord(W), swoosh: G,
           neckTag: tag12, collarFeathers: { c: NAVY }, collar: [[W, 2.6]], panels: { wing: [NAVY, NAVY] } },
-        { id: 'green', name: 'Action Green', tag: 'Alternate', base: G, num: [NAVY, W], numO: [0.035, 0], tvNum: [NAVY], tvPattern: false, numPattern: { t: 'feathers', c: '#243D6E' }, ...name(NAVY), tv: 'shoulder', word: word(W), swoosh: W,
+        { id: 'green', name: 'Action Green', tag: 'Alternate', base: G, num: [NAVY, W], numO: [0.035, 0], tvNum: [NAVY], tvPattern: false, numPattern: { t: 'feathers', c: '#243D6E' }, ...name(NAVY), tv: 'shoulder', ...panelWord(W), swoosh: W,
           neckTag: tag12, collarFeathers: { c: NAVY }, collar: [[G, 2.6]], panels: { wing: [NAVY, NAVY] } },
         // Rivalries: iridescent green numbers edged navy, green soundwave flecks over the shoulders, navy line
         // inside a grey collar, navy cuffs, "12" tag on the back of the collar, no TV numbers
         { id: 'wolf', name: 'Wolf Grey Rivalries', tag: 'Rivalries', base: PALE, num: [DEEP, NAVY], numO: [0.035, 0], numPattern: { t: 'text', s: '12', c: '#1C4540', sheen: '#7FA886' }, ...name(NAVY),
-          word: { img: 'SEA_word_name@#002244', h: 0.026 }, swoosh: NAVY, neckTag: { s: '12', c: W, bg: DEEP }, collar: [[PALE, 0.5], [NAVY, 0.8], [PALE, 1.3]], flecks: { c: [DEEP, '#4E8A72', '#1F4A44'] }, sleeve: { stripes: [[NAVY, 2]], from: 0 } },
-        // collar trim from the neck edge: white, green, white
-        { id: 'royal', name: '90s Royal', tag: 'Throwback', base: ROY, num: [W], font: 'chamfer', numStyle: 'twill', tv: 'shoulder', swoosh: W, collar: [[W, 0.35], [TG, 0.8], [W, 0.35]], sleeveLogo: 'SEA' },
+          word: { img: 'SEA_word_name@#002244', h: 0.026 }, swoosh: NAVY, neckTag: { s: '12', c: W, bg: DEEP, on: 'collar' }, collar: [[PALE, 0.5], [NAVY, 0.8], [PALE, 1.3]], flecks: { c: ['#1C4436', DEEP, '#17362F'], len: [5, 1.4], back: 30 }, sleeve: { stripes: [[NAVY, 2]], from: 0 } },
+        // collar trim from the neck edge: white, green, white. The real sleeve is a 1983 head running into green and white bands;
+        // no sourced art for it, so today's head stands in, in the throwback colours
+        { id: 'royal', name: '90s Royal', tag: 'Throwback', base: ROY, num: [W], font: 'chamfer', numStyle: 'twill', tv: 'shoulder', swoosh: W, collar: [[W, 0.35], [TG, 0.8], [W, 0.35]], sleeveLogo: 'SEA@#002244>#1E4DB7,#A5ACAF>#FFFFFF,#69BE28>#0E8329', sleeveLogoFaces: 'right', sleeveLogoSize: 0.1, sleeveLogoAt: 6 },
       ],
       pants: [
         { id: 'navy', name: 'Navy', base: NAVY, ...feathers(G, NAVY), swoosh: G },
@@ -1811,14 +1819,14 @@ export const TEAMS = [
         { id: 'white', name: 'White', base: W, ...feathers(NAVY, W), swoosh: NAVY },
         { id: 'green', name: 'Action Green', base: G, ...feathers(NAVY, G), swoosh: NAVY },
         // navy stripe at the front of the side seam, green soundwave flecks behind it
-        { id: 'riv', name: 'Rivalries Grey', tag: 'Rivalries', base: PALE, finish: 'cloth', stripe: [[null, 1.2], [NAVY, 1.2]], flecks: { c: [DEEP, '#4E8A72'] }, swoosh: NAVY },
+        { id: 'riv', name: 'Rivalries Grey', tag: 'Rivalries', base: PALE, finish: 'cloth', stripe: [[null, 1.2], [NAVY, 1.2]], flecks: { c: ['#1C4436', DEEP] }, swoosh: NAVY },
         { id: 'tb', name: '90s Silver', tag: 'Throwback', base: '#C4C7CA', finish: 'cloth', stripe: sym([TG, 1.75], [W, 0.4], [ROY, 1.4]), swoosh: ROY },
       ],
       socks: [
         { id: 'navy', name: 'Navy', base: NAVY },
         { id: 'white', name: 'White', base: W },
         { id: 'green', name: 'Action Green', base: G },
-        { id: 'royal', name: 'Royal', base: ROY, lower: [W, 20] },
+        { id: 'royal', name: 'Royal', base: ROY, lower: [W, 35] },
       ],
       looks: [
         { name: 'Home', h: 'navy', j: 'navy', p: 'navy', s: 'navy', status: 'worn', note: 'Sep 9 vs NE, Oct 4 vs LAC, Nov 8 vs ARI, Dec 13 vs NYG' },

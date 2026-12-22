@@ -104,7 +104,7 @@ export function shoulderClaws(ctx, W, H, field, { c, claws = CLAWS, lean = 3.4 }
 // sleeve, front and back always meet.
 export function wingBand(ctx, W, H, pos, f, [band, accent]) {
   const B = hex(band), A = accent ? hex(accent) : null, cm = 0.01, soft = 0.05 * cm;
-  const yT = f.yV + 0.012, w0 = 0.062, w1 = 0.05, y0 = yT - w0 / 2, y1 = f.yh + 0.052;   // centre heights on the chest and at the outer sleeve
+  const yT = f.yV + 0.052, w0 = 0.055, w1 = 0.05, y0 = yT - w0 / 2, y1 = f.yh + 0.052;   // centre heights on the chest and at the outer sleeve
   const xa = f.arm[0] - 0.05, span = f.xo - xa, ease = (t) => t * t * (3 - 2 * t);
   const line = (x, front) => {
     const t = clamp01((x - xa) / span);
@@ -119,7 +119,7 @@ export function wingBand(ctx, W, H, pos, f, [band, accent]) {
     if (!fr && x < f.xo - 0.12) return null;
     const { y: yc, w, k } = line(x, fr), hw = (w / 2) * k;
     // the inner end is cut parallel to the sides of the V
-    const vee = clamp01((x - (0.024 + Math.max(0, y - (yT - w0)) * 0.42)) / soft / 2 + 0.5);
+    const vee = clamp01((x - (0.036 + Math.max(0, y - (yT - w0)) * 0.62)) / soft / 2 + 0.5);
     let cov = clamp01((hw - Math.abs(y - yc)) / soft / 2 + 0.5) * vee * clamp01(w / 0.002);
     if (cov > 0) return [B[0], B[1], B[2], cov];
     if (!A) return null;

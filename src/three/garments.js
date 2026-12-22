@@ -461,8 +461,8 @@ export function paintSleeveTex(jersey, meta, surf = null) {
   if (jersey.seam && surf) seamBands(ctx, W, H, surf.sleeveField(W, H), jersey.seam);
   if (jersey.flecks && surf) neckFlecks(ctx, W, H, surf.neckField('sleeve', W, H), jersey.flecks);
 
-  // hem binding
-  ctx.fillStyle = shade(base, -0.12);
+  // hem binding: a shade darker than what it is sewn from, so a cuff band runs right to the edge
+  ctx.fillStyle = 'rgba(0,0,0,0.12)';
   ctx.fillRect(0, H - 0.8 * pxPerCmY, W, 0.8 * pxPerCmY);
   grain(ctx, W, H, 0.03, 9);
   return c;
