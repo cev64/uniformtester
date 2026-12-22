@@ -443,41 +443,6 @@ export function paintLogo(logo, facing, size = 512) {
       ctx.restore();
       break;
     }
-    case 'wing': {
-      // Sweeps from the forehead back over the ear with feather cuts
-      ctx.save();
-      ctx.translate(cx, cy);
-      ctx.scale(dirX, 1);
-      const path = (g) => {
-        g.moveTo(0.46 * S, -0.02 * S);
-        g.bezierCurveTo(0.2 * S, -0.34 * S, -0.3 * S, -0.36 * S, -0.48 * S, -0.1 * S);
-        g.lineTo(-0.3 * S, -0.06 * S);
-        g.lineTo(-0.46 * S, 0.06 * S);
-        g.lineTo(-0.26 * S, 0.06 * S);
-        g.lineTo(-0.38 * S, 0.2 * S);
-        g.lineTo(-0.16 * S, 0.14 * S);
-        g.lineTo(-0.2 * S, 0.3 * S);
-        g.bezierCurveTo(0.02 * S, 0.12 * S, 0.24 * S, 0.02 * S, 0.46 * S, -0.02 * S);
-        g.closePath();
-      };
-      fillStroke(ctx, path, logo.fill, logo.stroke, S * 0.028);
-      ctx.restore();
-      break;
-    }
-    case 'horn': {
-      ctx.save();
-      ctx.translate(cx, cy);
-      ctx.scale(dirX, 1);
-      const path = (g) => {
-        g.moveTo(0.3 * S, 0.2 * S);
-        g.bezierCurveTo(0.05 * S, 0.25 * S, -0.28 * S, 0.1 * S, -0.4 * S, -0.3 * S);
-        g.bezierCurveTo(-0.18 * S, -0.02 * S, 0.1 * S, 0.02 * S, 0.34 * S, -0.04 * S);
-        g.closePath();
-      };
-      fillStroke(ctx, path, logo.fill, logo.stroke, S * 0.035);
-      ctx.restore();
-      break;
-    }
     case 'sleevehorn': {
       // Rams 2026 sleeve horn: a C-curl on the outside of the shoulder cap, wrapping round the
       // swoosh. Full width along the top of the cap (cut off by the front of the decal, where it
@@ -562,24 +527,6 @@ export function paintLogo(logo, facing, size = 512) {
         ctx.closePath(); ctx.fill();
         ctx.restore();
       }
-      ctx.restore();
-      break;
-    }
-    case 'ramhorn': {
-      // Big curling horn that starts at the forehead and wraps the ear
-      ctx.save();
-      ctx.translate(cx, cy);
-      ctx.scale(dirX, 1);
-      ctx.fillStyle = logo.fill;
-      ctx.beginPath();
-      ctx.moveTo(0.5 * S, -0.3 * S);
-      ctx.bezierCurveTo(0.1 * S, -0.5 * S, -0.44 * S, -0.34 * S, -0.4 * S, 0.02 * S);
-      ctx.bezierCurveTo(-0.36 * S, 0.36 * S, 0.02 * S, 0.42 * S, 0.1 * S, 0.14 * S);
-      ctx.bezierCurveTo(0.14 * S, -0.02 * S, -0.06 * S, -0.08 * S, -0.08 * S, 0.06 * S);
-      ctx.bezierCurveTo(-0.1 * S, 0.2 * S, -0.22 * S, 0.14 * S, -0.22 * S, 0.02 * S);
-      ctx.bezierCurveTo(-0.22 * S, -0.22 * S, 0.1 * S, -0.3 * S, 0.5 * S, -0.16 * S);
-      ctx.closePath();
-      ctx.fill();
       ctx.restore();
       break;
     }

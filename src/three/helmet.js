@@ -113,7 +113,8 @@ function bumperTexture(W, H, spec, img, box, stock) {
   ctx.fillRect(0, 0, W, H);
   const [x, y, h, maxW, spacing] = box;
   if (img?.image) {
-    const k = Math.min((h * 1.45) / img.image.height, maxW / img.image.width);
+    const wide = img.image.width / img.image.height, tall = wide < 3 ? 1.5 : wide < 4.2 ? 1.35 : 1.1;   // emblem, short or long name
+    const k = Math.min((h * tall) / img.image.height, maxW / img.image.width);
     const w = img.image.width * k, hh = img.image.height * k;
     ctx.imageSmoothingQuality = 'high';
     ctx.drawImage(img.image, x - w / 2, y - hh / 2, w, hh);
@@ -122,9 +123,9 @@ function bumperTexture(W, H, spec, img, box, stock) {
   else stock(ctx);
   return canvasTexture(c);
 }
-// Front: 95 x 39 mm, u across, v down. The top bar of the facemask crosses its lower third.
-const frontTexture = (np, img) => bumperTexture(1024, 420, np, img, [512, 158, 122, 740, 0],
-  (ctx) => lettering(ctx, 'Rıddell', 512, 158, 128, np.fg || '#f4f4f4', 600, -0.02));
+// Front: 100 x 44 mm, u across, v down. The top bar of the facemask crosses below the lettering.
+const frontTexture = (np, img) => bumperTexture(1024, 452, np, img, [512, 113, 96, 700, 0],
+  (ctx) => lettering(ctx, 'Rıddell', 512, 113, 101, np.fg || '#f4f4f4', 600, -0.02));
 // Rear: 312 x 38 mm, u from left to right as seen from behind
 const rearTexture = (r, img) => bumperTexture(2048, 250, r || {}, img, [1024, 112, 96, 1000, 0.04],
   (ctx) => { if (!r) lettering(ctx, 'SPEEDFLEX', 1024, 112, 72, '#2a2c30', 1000, 0.08); });
@@ -260,6 +261,10 @@ const SPOTS = {
   NO: [0.113, 0.50, 0.24, 12], NYG: [0.100, 0.48, 0.24, 10], NYJ_word: [0.232, 1.0, 0.22, 14],
   PIT: [0.110, 0.38, 0.29, 8], SEA: [0.199, 0.40, 0.63, 27, 'right'], SF: [0.148, 0.60, 0.06, 6],
   TB: [0.150, 0.51, 0.30, 12, 'right'], WAS: [0.156, 0.67, 0.06, 9],
+  // drawn for this shell by research/trace_helmet_marks.py, which prints these numbers
+  PHI_wing: [0.327, 0.60, -0.27, 0, 'right'], PHI_wing_kelly: [0.332, 0.60, -0.27, 0, 'right'],
+  MIN_horn: [0.216, 0.17, 0.85, 0, 'right'], MIN_horn_classic: [0.214, 0.17, 0.85, 0, 'right'], MIN_horn_riv: [0.214, 0.17, 0.85, 0, 'right'],
+  LAR_horn: [0.405, 0.45, 0.25, 0, 'right'],
 };
 
 // Tiger stripes, one side, traced on the shell: the front edge from the centre line
@@ -490,7 +495,7 @@ function vinyl(tex) {
   const img = tex?.image;
   if (!img || !img.width) return tex;
   if (vinylCache.has(img)) return vinylCache.get(img);
-  const s = Math.min(1, 1024 / Math.max(img.width, img.height));
+  const s = Math.min(1, 1536 / Math.max(img.width, img.height));
   const w = Math.max(2, Math.round(img.width * s)), h = Math.max(2, Math.round(img.height * s));
   const pad = 4;
   const c = makeCanvas(w + pad * 2, h + pad * 2);
@@ -710,9 +715,8 @@ export class Helmet {
       } else if (logo.t && logo.t !== 'none') {
         const c = paintLogo(logo, facing);
         if (c) {
-          const size = logo.size ?? ({ wing: 0.23, ramhorn: 0.25, horn: 0.15, bolt: 0.17, horseshoe: 0.12, steelmark: 0.085 }[logo.t] || 0.11);
-          const at = logo.at ?? (logo.t === 'wing' ? [0.35, 0.25] : logo.t === 'ramhorn' ? [0.25, 0.2] : undefined);
-          this.decal(this.hitSide(sx, at), size, size, this.canvasDecalTexture(c), film);
+          const size = logo.size ?? ({ bolt: 0.17, horseshoe: 0.12, steelmark: 0.085 }[logo.t] || 0.11);
+          this.decal(this.hitSide(sx, logo.at), size, size, this.canvasDecalTexture(c), film);
         }
       }
       if (helmet.numbers && helmet.numAt) this.number(this.hitSide(sx, helmet.numAt), player, { c: helmet.numbers, h: 0.045 }, film);
@@ -750,15 +754,16 @@ export class Helmet {
   splitNumbers(helmet, player, film) {
     const digits = String(player?.number ?? '').split(''), h = 0.03, half = helmet.stripe ? stripeTotal(helmet.stripe) / 200 : 0;
     const spec = { c: helmet.numbers, h };
+    const low = 0.099, small = { ...spec, h: 0.026 };    // on the crown panel, above its lower lip
     if (digits.length === 1) {
-      this.number(this.hit(0, 0.103, 0.092), player, spec, film);
-      this.number(this.hit(0, 0.045, -0.16), player, spec, film);
+      this.number(this.hitAt(0, low, 0.12), player, small, film);
+      this.number(this.hitAt(0, 0.045, -0.16), player, spec, film);
       return;
     }
     digits.forEach((n, i) => {
       const s = i ? 1 : -1;                              // the first digit is on the viewer's left
-      this.number(this.hit(s * 0.05, 0.063, 0.115), { ...player, number: n }, spec, film);
-      this.number(this.hit(-s * (half + 0.017), 0.045, -0.15), { ...player, number: n }, spec, film);
+      this.number(this.hitAt(s * (half + 0.0165), low, 0.12), { ...player, number: n }, small, film);
+      this.number(this.hitAt(-s * (half + 0.017), 0.045, -0.15), { ...player, number: n }, spec, film);
     });
     this.portBack.visible = true;
   }
@@ -774,6 +779,13 @@ export class Helmet {
   // Point on the shell side: at = [up, back] offsets of the aim direction. The
   // default centres a mark about 6 cm above eye level, just behind the ear line.
   hitSide(sx, at = [0.5, 0.08]) { return this.hit(sx, at[0], -at[1]); }
+
+  // The shell point with these x and y; z only says which side it is on.
+  hitAt(x, y, z) {
+    let p;
+    for (let i = 0; i < 4; i++) { p = this.hit(x, y, z); z = p.z; }
+    return p;
+  }
 
   // Where a ray from the head centre leaves the shell, helmet space.
   hit(x, y, z) {
@@ -808,13 +820,13 @@ export class Helmet {
       const [px, py] = tex.userData.padFrac;
       w /= 1 - 2 * px; h /= 1 - 2 * py;
     }
-    const reach = Math.hypot(w, h) / 2;
+    const reach = Math.hypot(w, h) / 2, near = Math.min(0.06, reach * 0.6);
     const v = new THREE.Vector3(), nv = new THREE.Vector3(), n = new THREE.Vector3();
     // the film sits on the average plane under it, not on the slope of one dent
     const { position: P, normal: N } = this.shell.attributes;
     for (let i = 0; i < P.count; i++) {
       const d = v.fromBufferAttribute(P, i).distanceTo(at);
-      if (d < reach * 0.6) n.addScaledVector(nv.fromBufferAttribute(N, i), 1 - d / (reach * 0.6));
+      if (d < near) n.addScaledVector(nv.fromBufferAttribute(N, i), 1 - d / near);
     }
     if (!n.lengthSq()) n.copy(at);
     n.normalize();
