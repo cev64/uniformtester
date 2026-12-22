@@ -176,7 +176,8 @@ function tex(canvas, aniso) {
 // x0 where they meet.
 function stripeGroup(ctx, P, [x0, x1, y1], top, bands, cut = 0.25, crest = null) {
   const tot = bands.reduce((a, [, w]) => a + w, 0) / 100;
-  const T = [x0, crest ?? top], K = [x0, y1 + (top - y1) * 0.45], E = [x1 + (x1 - x0) * 0.15, y1 - 0.03];
+  // (a group that ends just past the crest still has to run downwards, or its bands swap sides)
+  const T = [x0, crest === null ? top : Math.max(crest, y1 + 0.02)], K = [x0, Math.min(y1 + (top - y1) * 0.45, (T[1] + y1) / 2)], E = [x1 + (x1 - x0) * 0.15, y1 - 0.03];
   const at = (t, off) => {
     const u = 1 - t, p = [u * u * T[0] + 2 * u * t * K[0] + t * t * E[0], u * u * T[1] + 2 * u * t * K[1] + t * t * E[1]];
     const d = [2 * u * (K[0] - T[0]) + 2 * t * (E[0] - K[0]), 2 * u * (K[1] - T[1]) + 2 * t * (E[1] - K[1])];
