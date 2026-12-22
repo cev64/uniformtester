@@ -59,7 +59,7 @@ export const NUMBER_FONTS = {
   packersRiv: { family: '"Abril Fatface", "Bodoni 72", Didot, Georgia, serif', weight: 400, scaleX: 0.84 },
   packersRivPlate: { family: '"Cinzel", "Trajan Pro", Georgia, serif', weight: 900, scaleX: 0.84 },
   // Lions DETROIT wordmark: wide, heavy, slanted, squared block (2025-26 game photos)
-  lionsWord: { family: '"Russo One", "Arial Black", Impact, sans-serif', weight: 400, skew: -0.16, scaleX: 0.98 },
+  lionsWord: { family: '"Russo One", "Arial Black", Impact, sans-serif', weight: 400, skew: -0.16, scaleX: 0.86 },
 
   // NFC South + NFC West fonts
   // Falcons 2026 nameplate: tall, narrow, squared-off block (club type specimen)

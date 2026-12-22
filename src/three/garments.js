@@ -11,7 +11,7 @@ import { makeCanvas, rng, stripeTotal, strokeStripes, drawLettering, wedge, spot
 import { paintTorsoConstruction } from './fabric.js';
 import { NUMBER_FONTS, fontCss } from './fonts.js';
 import { signedDistance, grow, cpuCanvas, alphaOf, maskCanvas } from './sdf.js';
-import { seamBands, shoulderClaws, wingBand, shoulderShapes, neckFlecks, braid, fxStrip, hasFx, weave, legPiece, heather, frost } from './graphics.js';
+import { seamBands, shoulderClaws, wingBand, shoulderShapes, neckFlecks, braid, fxStrip, hasFx, weave, legPiece, heather, frost, paintTexels } from './graphics.js';
 
 const circAt = (region, v) => {
   const c = region.circumference;
@@ -166,15 +166,11 @@ export function paintTorso(jersey, meta, surf = null) {
   if (jersey.sleeve?.pattern?.t === 'tiger' && surf) shoulderClaws(ctx, W, H, surf.sleeveField(W, H, 'jersey'), jersey.sleeve.pattern);
   if (p.wing && surf) wingBand(ctx, W, H, surf.positions('jersey', W, H), surf.frame(), p.wing);
   if (p.shapes && surf) shoulderShapes(ctx, W, H, surf.positions('jersey', W, H), surf.frame(), p);
-  if (jersey.collarInsert && meta.collar?.front_uv) {
-    // the triangular mesh insert under the V in its own colour, the shield sewn on it (Eagles):
-    // [colour, cm its point is below the V, cm up the neckline where it starts]
-    const [col, down = 5, up = 7] = [].concat(jersey.collarInsert);
-    const pts = meta.collar.front_uv.map(([u, v]) => [u * W, (1 - v) * H]), yV = Math.max(...pts.map((q) => q[1]));
-    const side = pts.filter((q) => q[1] >= yV - up * pxPerCmY);
-    const tip = [W / 2, yV + down * pxPerCmY];
-    ctx.fillStyle = col;
-    ctx.beginPath(); ctx.moveTo(...side[0]); ctx.lineTo(...tip); ctx.lineTo(...side[side.length - 1]); ctx.lineTo(W / 2, yV - up * pxPerCmY); ctx.closePath(); ctx.fill();
+  if (jersey.collarInsert && surf) {
+    // the triangular mesh insert under the V in its own colour, the shield sewn on it (Eagles, Packers Rivalries):
+    // colour | [colour, cm its point is below the V]
+    const [col, down = 4.7] = [].concat(jersey.collarInsert);
+    shoulderShapes(ctx, W, H, surf.positions('jersey', W, H), surf.frame(), { back: 99, shapes: [[col, [[-1, -down], [0, -down], [4.9, 2.3], [4.6, 6.6], [-1, 6.6]]]] });
   }
   // seams, cover stitching and the mesh insert under the collar
   paintTorsoConstruction(ctx, meta, W, H, jersey.base, shade, luminance(jersey.base));
@@ -284,7 +280,7 @@ export function paintSleeveTex(jersey, meta, surf = null) {
       q.moveTo(-1, a); q.lineTo(xc - reach, a);
       q.bezierCurveTo(xc - reach * 0.3, a, xc + reach * 0.3, b, xc + reach, b); q.lineTo(circ + 1, b);
     };
-    const pc = (x0, x1) => braid(g, x0, x1, total / 2, kh * 0.82, { c: kc, gap: base, line: 0.34 });
+    const pc = (x0, x1) => braid(g, x0, x1, total / 2, kh * 0.86, { c: kc, gap: base, line: 0.46, pitch: kh * 1.75 });
     pc(-kh * 2, xc - reach * 0.62); pc(xc + reach * 0.62, circ + kh * 2);
     strokeStripes(g, s(-1), rail, 1, base);
     // the crossing rail lies over the other with a hairline of cloth either side of it
@@ -305,16 +301,20 @@ export function paintSleeveTex(jersey, meta, surf = null) {
   }
 
   if (sl.wedge) {
-    // a band that swells behind the arm into a horn-shaped wedge rising to a point along the back of the
+    // a band that swells behind the arm into a horn-shaped wedge, rising to a point at the back of the
     // armhole seam (Vikings): [colour, cm above the hem, band height, cm it rises above the band]
-    const [col, wf, wh, rise = 8] = sl.wedge;
-    ctx.fillStyle = col;
-    ctx.beginPath(); ctx.moveTo(W, rowCm(wf)); ctx.lineTo(W, rowCm(wf + wh));
-    for (let i = 0; i <= 40; i++) {
-      const t = i / 40;                        // 0 on the outside of the arm, 1 at the back seam
-      ctx.lineTo((0.5 - 0.36 * t) * W, rowCm(wf + wh + rise * Math.pow(t, 1.8)));
+    const [col, wf, wh, rise = 5] = sl.wedge;
+    ctx.fillStyle = col; ctx.fillRect(0, rowCm(wf + wh), W, wh * pxPerCmY);
+    if (surf) {
+      const pos = surf.positions('sleeve', W, H), f = surf.frame(), yb = surf.sleevePoint((wf + wh) / 100)?.y ?? f.yh + (wf + wh) / 100;
+      const xs = f.arm[0] - 0.005, rgb = [1, 3, 5].map((k) => parseInt(col.slice(k, k + 2), 16)), low = rowCm(wf + wh / 2);
+      paintTexels(ctx, W, H, (i) => {
+        if (i / W > low || !(pos[i * 3 + 2] < f.zo)) return null;
+        const t = Math.min(1, Math.max(0, (f.xo - pos[i * 3]) / (f.xo - xs)));
+        const d = yb + (rise / 100) * Math.pow(t, 1.7) - pos[i * 3 + 1];      // metres below the curve
+        return d > -0.0005 ? [...rgb, Math.min(1, d / 0.001 + 0.5)] : null;
+      });
     }
-    ctx.lineTo(0, rowCm(wf + wh + rise)); ctx.lineTo(0, rowCm(wf)); ctx.fill();
   }
 
   // Stripes at the hem
@@ -949,6 +949,11 @@ export function paintCollar(jersey, meta) {
     ctx.fillStyle = col || jersey.base;
     ctx.fillRect(0, yAt(acc + w), W, yAt(acc) - yAt(acc + w) + 0.5);
     acc += w;
+  }
+  // a collar insert is sewn straight to the band, so no jersey colour shows between them
+  if (jersey.collarInsert) {
+    ctx.fillStyle = bands[bands.length - 1][0] || jersey.base;
+    ctx.fillRect(0, 0, W, yAt(acc) + 0.5);
   }
   if (jersey.collarStop) {
     // the bands end short of the V (and of the centre back): { v: cm, back: cm, c, cut }, the gap filled with the

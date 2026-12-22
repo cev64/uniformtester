@@ -304,7 +304,7 @@ export function paintLogo(logo, facing, size = 512) {
         g.bezierCurveTo(-RX * 0.82, -RY * 0.5, -RX * 0.52, -RY, 0, -RY); g.bezierCurveTo(RX * 0.52, -RY, RX * 0.82, -RY * 0.5, RX, 0);
         g.bezierCurveTo(RX * 0.82, RY * 0.5, RX * 0.52, RY, 0, RY); g.bezierCurveTo(-RX * 0.52, RY, -RX * 0.82, RY * 0.5, -RX, 0); g.closePath();
       };
-      fillStroke(ctx, fb, logo.fill, edge, S * 0.03);
+      fillStroke(ctx, fb, logo.fill, edge, S * (logo.seam ? 0.045 : 0.03));
       ctx.strokeStyle = logo.text; ctx.lineWidth = S * 0.009;
       if (!logo.seam) {
         const lw = logo.tall ? 0.1 : 0.13, ly = -RY * (logo.tall ? 0.88 : 0.86);
@@ -324,10 +324,10 @@ export function paintLogo(logo, facing, size = 512) {
         for (const [i, k] of [[0, -1], [2, 1]]) {
           // the letter's height follows the ball: tall next to the centre, short toward the point
           ctx.save();
-          ctx.translate(cx + k * RX * 0.6, cy + RY * 0.02);
+          ctx.translate(cx + k * RX * 0.7, cy + RY * 0.02);
           ctx.transform(1, 0, 0, 1, 0, 0);
           const c2 = makeCanvas(Math.round(RX * 0.5), Math.round(RY * 1.1)), q = c2.getContext('2d');
-          drawLettering(q, logo.s[i], c2.width / 2, c2.height / 2, RY * 0.98, 0.9, [logo.text], 'angular');
+          drawLettering(q, logo.s[i], c2.width / 2, c2.height / 2, RY * 1.02, 0.52, [logo.text], 'angular');
           for (let x = 0; x < c2.width; x += 2) {
             const t = (x / c2.width - 0.5) * k, h = 1 - (t + 0.5) * 0.42;
             ctx.drawImage(c2, x, 0, 2, c2.height, x - c2.width / 2, (-c2.height / 2) * h, 2.3, c2.height * h);
