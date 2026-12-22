@@ -47,7 +47,7 @@ function ensureStage(i) {
 
 async function whenDressed(st) {
   await Promise.all([st.player.ready, st.player.helmet.ready]);
-  await st.player.setUniform(...st.player.pending);
+  await st.dressed;
   await new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)));
 }
 

@@ -28,7 +28,10 @@ const SKIN = [
 const skinTex = {};
 function skinTexture(kind, aniso) {
   if (!skinTex[kind]) {
-    const t = new THREE.TextureLoader().load(asset(`public/models/skin_${kind}.jpg`));
+    // `ready` resolves when the photo is in (or failed): untextured skin renders jet black
+    let done; const ready = new Promise((r) => { done = r; });
+    const t = new THREE.TextureLoader().load(asset(`public/models/skin_${kind}.jpg`), () => done(), undefined, () => done());
+    t.userData.ready = ready;
     t.colorSpace = THREE.SRGBColorSpace;
     t.anisotropy = aniso;
     t.flipY = false;   // glTF UVs have their origin at the top left
@@ -298,6 +301,7 @@ export class Player {
     // Logos load asynchronously; fetch them before tearing down the current look
     const logoKeys = [jersey.chestLogo, jersey.sleeveLogo, jersey.centerLogo, jersey.shoulder?.img, jersey.word?.img, jersey.neckTag?.img, pants.hipLogo, 'NFL_shield'].filter(Boolean);
     const logos = Object.fromEntries(await Promise.all(logoKeys.map(async (k) => [k, await loadLogo(k)])));
+    await skinTexture((SKIN[player.skin ?? 0] || SKIN[0]).tex, this.aniso).userData.ready;
     if (token !== this.token) return;
 
     this.disposeUniform();
@@ -351,7 +355,10 @@ export class Player {
     }
 
     this.placeDecals(team, jersey, pants, player, logos, cleat);
-    this.helmet.set(helmet, { ...player, font: helmet.numFont || jersey.font || team.font });
+    // resolves once the helmet is painted too (after its own model has loaded)
+    await this.helmet.ready;
+    if (token !== this.token) return;
+    await this.helmet.set(helmet, { ...player, font: helmet.numFont || jersey.font || team.font });
   }
 
   // ─── decals ─────────────────────────────────────────────────────────

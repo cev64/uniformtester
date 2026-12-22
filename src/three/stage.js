@@ -80,6 +80,7 @@ export class Stage {
     this.post = new StagePost(renderer, { page: PAGE, exposure: EXPOSURE });
 
     this.player = new Player(renderer);
+    this.player.group.visible = false;   // shown once dressed (setUniform)
     scene.add(this.player.group);
 
     const camera = new THREE.PerspectiveCamera(FOV, 1, 0.1, 60);
@@ -233,12 +234,15 @@ export class Stage {
     this.lookTeam = team;
     if (!this.backdropSet) this.set.setBackdrop({ primary: team.colors?.[0], secondary: team.colors?.[1] }, !this.drawnOnce);
     this.wake(900);
-    const done = Promise.resolve(this.player.setUniform(team, sel, player)).then(() => {
+    // nobody sees a half-dressed player: he stays hidden until the first uniform is fully on
+    const done = Promise.resolve(this.player.ready).then(() => this.player.setUniform(team, sel, player)).then(() => {
+      if (look === this.look) this.player.group.visible = true;
       this.outfit++;
       if (changed && look === this.look) this.flash();
       this.wake(900);
       return this.player.helmet.ready;
     }).then(() => { this.outfit++; this.wake(900); });
+    this.dressed = done;
     return done;
   }
 

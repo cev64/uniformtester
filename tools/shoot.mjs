@@ -147,6 +147,7 @@ try {
         }
         await st.player.setUniform(team, s, { number, name, skin: Number(skin), gloves: 'jersey', cleats: 'auto' });
         await st.player.helmet.ready;
+        st.player.group.visible = true;
       }, [teamId, lookName, args.sel || null, String(args.number ?? '12'), String(args.name ?? 'PLAYER'), args.skin ?? 0]);
       await page.waitForTimeout(Number(args.settle || 1200));
       for (const v of teamViews) {
