@@ -61,6 +61,7 @@ const VIEWS = {
   backclose: { theta: Math.PI + 0.25, phi: 1.5, r: 1.0, target: [0, 1.45, 0] },
   side3: { theta: 1.0, phi: 1.4, r: 3.2, target: [0, 1.2, 0] },
   sideL: { theta: Math.PI / 2, phi: 1.45, r: 1.5, target: [0.1, 1.4, 0] },
+  neckin: { theta: 0.0, phi: 0.95, r: 0.6, target: [0, 1.58, 0] },
   neckback: { theta: Math.PI, phi: 1.35, r: 0.85, target: [0, 1.56, 0] },
   sideR: { theta: -Math.PI / 2, phi: 1.45, r: 1.5, target: [-0.1, 1.4, 0] },
   shouldertop: { theta: 0.15, phi: 0.75, r: 1.3, target: [0, 1.55, 0] },
@@ -142,7 +143,7 @@ try {
     const wanted = args.sel ? ['custom'] : look === 'all' ? looks : [look || looks[0]];
     const teamViews = viewArg ? viewArg.split('+') : views;
     for (const lookName of wanted) {
-      await page.evaluate(async ([id, lookName, sel, number, name, skin]) => {
+      await page.evaluate(async ([id, lookName, sel, number, name, skin, bare]) => {
         const team = window.__teams[id];
         const st = window.__stage0;
         st.setAutoRotate(false);
@@ -156,7 +157,8 @@ try {
         await st.player.setUniform(team, s, { number, name, skin: Number(skin), gloves: 'jersey', cleats: 'auto' });
         await st.player.helmet.ready;
         st.player.group.visible = true;
-      }, [teamId, lookName, args.sel || null, String(args.number ?? '12'), String(args.name ?? 'PLAYER'), args.skin ?? 0]);
+        st.player.helmet.group.visible = !bare;
+      }, [teamId, lookName, args.sel || null, String(args.number ?? '12'), String(args.name ?? 'PLAYER'), args.skin ?? 0, !!args.bare]);   // --bare 1: helmet off, for collars
       await page.waitForTimeout(Number(args.settle || 1200));
       for (const v of teamViews) {
         const view = VIEWS[v];
