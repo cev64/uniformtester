@@ -42,6 +42,41 @@ export function paintTexels(ctx, W, H, put) {
   ctx.putImageData(img, 0, 0);
 }
 
+// A sleeve field with the creases in it (where the nearest seam point jumps) rounded off: three box blurs of
+// radius rx, ry texels over distance and angle, blank texels left out.
+function relax(field, W, H, rx, ry) {
+  const n = W * H, F = [new Float32Array(n), new Float32Array(n), new Float32Array(n), new Float32Array(n)], T = new Float32Array(n);
+  for (let i = 0; i < n; i++) {
+    const s = field[i * 2], a = (field[i * 2 + 1] * Math.PI) / 180;
+    if (Number.isNaN(s)) continue;
+    F[0][i] = s; F[1][i] = Math.cos(a); F[2][i] = Math.sin(a); F[3][i] = 1;
+  }
+  const blur = (f, count, len, step, jump, r) => {
+    for (let j = 0; j < count; j++) {
+      const o = j * jump;
+      let q = 0;
+      for (let i = 0; i < Math.min(r, len); i++) q += f[o + i * step];
+      for (let i = 0; i < len; i++) {
+        if (i + r < len) q += f[o + (i + r) * step];
+        if (i - r - 1 >= 0) q -= f[o + (i - r - 1) * step];
+        T[o + i * step] = q;
+      }
+      for (let i = 0; i < len; i++) f[o + i * step] = T[o + i * step] / (2 * r + 1);
+    }
+  };
+  F.push(F[3].slice());                              // the angle is spread twice as far, as it jumps from front to back there
+  F.forEach((f, j) => {
+    const m = j === 0 || j === 3 ? 1 : 2;
+    for (let k = 0; k < 3; k++) { blur(f, H, W, 1, W, rx * m); blur(f, W, H, W, 1, ry * m); }
+  });
+  const out = new Float32Array(n * 2).fill(NaN);
+  for (let i = 0; i < n; i++) {
+    if (Number.isNaN(field[i * 2]) || F[3][i] < 1e-4) continue;
+    out[i * 2] = F[0][i] / F[3][i]; out[i * 2 + 1] = (Math.atan2(F[2][i], F[1][i]) * 180) / Math.PI;
+  }
+  return out;
+}
+
 // Bands running along the armhole seam on the sleeve side (Panthers loop, Broncos peaks).
 //   spec: { bands: [[colour, cm], ...] from the seam out, widths at the top of the shoulder,
 //     taper: [[angle, k], ...] width factor by angle round the armhole (0 = top, 90 = front, 180 = armpit),
@@ -49,7 +84,9 @@ export function paintTexels(ctx, W, H, put) {
 //     spike: { at, k, lean }: from this angle round the front the outer edge steps in to k of its
 //       width, leaving one spike of jersey colour; lean: degrees per cm the step leans (default 6); it grows
 //       back by `grow` of the width (default 0.35) over `over` degrees (default 45). A null colour leaves the jersey.
-export function seamBands(ctx, W, H, field, spec) {
+//     smooth: cm over which the edges are rounded, for wide bands far from the seam }; cm: texels per cm [x, y]
+export function seamBands(ctx, W, H, field, spec, cm = [1, 1]) {
+  if (spec.smooth) field = relax(field, W, H, ...cm.map((k) => Math.max(1, Math.round(k * spec.smooth * 0.5))));
   const total = stripeTotal(spec.bands), n = spec.bands.length;
   const cols = spec.bands.map(([c]) => (c ? hex(c) : null));
   const front = spec.taper || [[0, 1], [180, 0.35]], back = spec.back || front;

@@ -373,7 +373,7 @@ export function paintSleeveTex(jersey, meta, surf = null, logos = {}) {
   if (claws) shoulderClaws(ctx, W, H, surf.sleeveField(W, H), sl.pattern);
   if (jersey.panels?.wing && surf) wingBand(ctx, W, H, surf.positions('sleeve', W, H), surf.frame(), jersey.panels.wing);
   if (jersey.sweep?.t === 'bullhorn' && surf) hornBand(ctx, W, H, surf.positions('sleeve', W, H), surf.frame(), { bands: jersey.loop, from: jersey.sweep.from, line: jersey.sweep.line });
-  if (jersey.seam && surf) seamBands(ctx, W, H, surf.sleeveField(W, H), jersey.seam);
+  if (jersey.seam && surf) seamBands(ctx, W, H, surf.sleeveField(W, H), jersey.seam, [W / (circAt(R, 0.15) * 100), pxPerCmY]);
   const art = jersey.seamArt && logos[logoKey(jersey.seamArt.img)]?.image;
   if (art && surf) seamArt(ctx, W, H, surf.sleeveField(W, H), art, jersey.seamArt);
   if (jersey.flecks && surf) neckFlecks(ctx, W, H, surf.neckField('sleeve', W, H), jersey.flecks);
