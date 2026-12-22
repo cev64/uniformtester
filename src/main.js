@@ -33,6 +33,7 @@ function ensureStage(i) {
     if (debug) { window[`__stage${i}`] = st; window.__teams = TEAM_BY_ID; }
     st.onInteract = () => { if (state.view) { state.view = null; dock.update(state, teamOf(state.active)); } };
     st.setAutoRotate(state.spin);
+    reframe();
     applyView(i, true);
     whenDressed(st).then(() => slot.parentElement.classList.add('ready'));
     return st;
@@ -354,7 +355,6 @@ requestAnimationFrame(() => document.body.classList.add('up'));
 fontsReady().then(() => {
   dress(0);
   if (state.mode === 'matchup') dress(1);
-  requestAnimationFrame(() => requestAnimationFrame(reframe));
 });
 
 // Have the team board's logos ready before it is first opened

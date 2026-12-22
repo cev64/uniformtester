@@ -65,7 +65,7 @@ export function createDock(act) {
   const nameIn = h('input', { id: 'plate', maxlength: 14, autocomplete: 'off', spellcheck: 'false', placeholder: 'Name on back',
     onfocus: () => act.peek('back'),
     oninput: () => act.player({ name: clean.name(nameIn.value) }, 'type') });
-  number.addEventListener('focus', () => act.peek('chest'));
+  number.addEventListener('focus', () => act.peek('jersey'));
 
   const radios = (label, opts, onpick, cls) => {
     const id = `g-${label.replace(/\W/g, '')}`;

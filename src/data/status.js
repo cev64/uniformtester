@@ -28,9 +28,11 @@ export function lookStatus(look) {
   return look.status || 'worn';
 }
 
+// The documented look a selection matches, or null. A look worn with more than one pair of socks
+// lists the others in `sAlt`; those count as the same look.
 export function findLook(team, sel) {
-  return team.looks.find((l) => l.h === sel.h && l.j === sel.j && l.p === sel.p && l.s === sel.s)
-    || null;
+  const same = team.looks.filter((l) => l.h === sel.h && l.j === sel.j && l.p === sel.p);
+  return same.find((l) => l.s === sel.s) || same.find((l) => l.sAlt?.includes(sel.s)) || null;
 }
 
 const LISTS = [['helmet', 'helmets', 'h'], ['jersey', 'jerseys', 'j'], ['pants', 'pants', 'p'], ['socks', 'socks', 's']];
