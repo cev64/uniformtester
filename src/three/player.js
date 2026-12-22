@@ -700,7 +700,7 @@ export class Player {
       patch = patchLayout(jersey, player.patch.side, size, neckY - Math.max(yV - 0.028, numTop + 0.01 + size[1] / 2), neckY - numTop, (key) => {
         const t = key === 'word' ? wt : pic(key === 'chestLogo' ? jersey.chestLogo : jersey.chestPatches?.[key.split('.')[1]]?.img);
         return t ? t.width / t.height : key === 'word' ? 0.08 / wordH : 1;
-      });
+      }, word && [(wt ? (wordH * wt.width) / wt.height : wordH * (w.script ? 0.4 : 0.8 + (w.tracking ?? 0.12)) * (w.scaleX || 1) * (w.s || '').length) / 2, neckY - wordY - wordH / 2]);
       addPatch(this, torso, front(neckY - patch.y, patch.x), patchArt);
     }
     const spot = (key, x, y) => (patch && key in patch.at ? patch.at[key] : [x, y]);

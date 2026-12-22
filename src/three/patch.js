@@ -62,15 +62,18 @@ export function patchSize(aspect) {
 // doesn't fit is left off, as are stars and other ornaments under the patch.
 //   size: [w, h]; y: the patch's usual centre and floor: the top of the number, both down from the base of the
 //   neck; aspect(key): width / height of a mark
+//   word: [half width, top] of a wordmark in the middle of the chest: whatever reaches in over it stays above it
 // → { x, y, at: { key: [x, y] or null when left off } }, x to the player's left
-export function patchLayout(jersey, side, [pw, ph], y, floor, aspect) {
+export function patchLayout(jersey, side, [pw, ph], y, floor, aspect, word = null) {
   const s = side === 'right' ? -1 : 1, X = 0.115, rim = 0.004, gap = 0.006, pr = pw / 2 + rim, hr = ph / 2 + rim;
+  const foot = (w) => (word && X - w / 2 - gap < word[0] ? Math.min(floor, word[1]) : floor), pf = foot(pw + rim * 2);
+  y = Math.min(y, pf - 0.003 - hr);
   const at = {}, near = (m, h, py) => Math.abs(m.x * s - X) < pr + m.w / 2 + gap && Math.abs(m.y - py) < hr + h / 2 + gap;
   const big = chestMarks(jersey).filter((m) => m.w >= 0.03 && m.x * s > 0.03).map((m) => ({ ...m, h: m.w / (aspect(m.key) || 1) }));
   for (const m of big) {
     if (!near(m, m.h, y)) continue;
-    const under = m.y + m.h / 2 + gap + hr, low = Math.min(floor - 0.01 - m.h / 2, Math.max(m.y, y + hr + gap + m.h / 2));
-    if (under + hr < floor - 0.003 && under - y < 0.03) { y = Math.max(y, under); continue; }
+    const under = m.y + m.h / 2 + gap + hr, low = Math.min(foot(m.w) - (foot(m.w) < floor ? 0.004 : 0.01) - m.h / 2, Math.max(m.y, y + hr + gap + m.h / 2));
+    if (under + hr < pf - 0.003 && under - y < 0.03) { y = Math.max(y, under); continue; }
     const over = low - m.h / 2 - gap - hr;
     if (over - hr > 0.015) { y = Math.min(y, over); at[m.key] = [s * Math.max(m.x * s, X), low]; } else at[m.key] = null;
   }
