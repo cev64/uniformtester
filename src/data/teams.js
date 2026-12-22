@@ -702,11 +702,13 @@ export const TEAMS = [
     const BUMP = { bg: W, fg: '#FB4F14', text: '5280', rear: { bg: W, fg: '#FB4F14', text: 'BRONCOS' } };
     // a full-length stripe with a second, equal band tight behind it that runs only over the upper thigh and
     // ends in a slanted cut (2026 game photos: the short band is toward the back of the leg)
-    const peakStripe = (long, short) => ({ stripe: [[null, 2], [long, 2]], band: { stripe: [[short, 2], [null, 2]], stop: 0.56 } });
+    const peakStripe = (long, short) => ({ stripe: [[null, 2], [long, 2]], band: { stripe: [[short, 2], [null, 2]], stop: 0.6 } });
     const logo = { img: 'DEN', faces: 'right', size: 0.15, at: [0.46, 0.3] };
     const DW = (c) => ({ img: `DEN_word_name@${c}`, h: 0.021 });
     const TAG = (bg) => ({ s: 'BRONCOS COUNTRY', c: W, bg, font: 'condensed', at: 'inside' });
-    const peak = (fill, spike) => ({ t: 'peak', fill, spike, size: 0.11, at: 'cuff' });
+    // sleeve cap in one colour (swoosh on it) over a contrasting band; the real band's lower edge is a mountain
+    // ridge with one spike, which the straight loop stands in for
+    const peak = (cap, band) => ({ loop: [[band, 3], [cap, 7.5]], loopAt: 10.6 });
     return {
       id: 'DEN', city: 'Denver', name: 'Broncos', conf: 'AFC', div: 'West',
       colors: [OR, NAVY, W], font: 'broncos',
@@ -721,11 +723,11 @@ export const TEAMS = [
         // BRONCOS in the club's wordmark above the number, a wedge-and-spike graphic on each shoulder, three triangles beside the number,
         // BRONCOS | COUNTRY tag inside the back collar
         { id: 'orange', name: 'Sunset Orange', tag: 'Home', base: OR, num: [W, NAVY], numStyle: 'twill', numO: [0.03, 0], numMarks: { c: NAVY, n: 3 }, word: DW(NAVY), neckTag: TAG(NAVY), plateBar: true,
-          collar: [[OR, 1.3], [NAVY, 0.45]], shoulder: peak(W, NAVY), swoosh: NAVY },
+          collar: [[NAVY, 1], [OR, 1.9]], ...peak(W, NAVY), swoosh: NAVY },
         { id: 'white', name: 'Summit White', tag: 'Road', base: W, num: [NAVY, OR], numStyle: 'twill', numO: [0.03, 0], numMarks: { c: OR, n: 3 }, word: DW(OR), neckTag: TAG(OR),
-          collar: [[OR, 1.1], [W, 1.4]], shoulder: peak(OR, NAVY), swoosh: OR },
+          collar: [[OR, 1.1], [W, 1.4]], ...peak(OR, NAVY), swoosh: NAVY },
         { id: 'navy', name: 'Midnight Navy', tag: 'Alternate', base: NAVY, num: [W, OR], numStyle: 'twill', numO: [0.03, 0], numMarks: { c: OR, n: 3 }, word: DW(OR), neckTag: TAG(OR),
-          collar: [[OR, 1.1], [NAVY, 1.4]], shoulder: peak(OR, W), swoosh: W },
+          collar: [[OR, 1.1], [NAVY, 1.4]], ...peak(OR, W), swoosh: W },
         { id: 'crush', name: 'Orange Crush', tag: 'Throwback', base: OR, num: [W, RB], numStyle: 'twill', font: 'block', tv: 'shoulder', neckTag: { s: 'BRONCOS COUNTRY', c: W, font: 'condensed', at: 'inside' },
           sleeve: { stripes: [[RB, 1.8], [null, 0.6], [W, 1.5], [null, 0.6], [RB, 1.8]], from: 2.5 }, swoosh: W },
       ],
@@ -750,8 +752,8 @@ export const TEAMS = [
         { name: 'All White', h: 'navy', j: 'white', p: 'white', s: 'white', status: 'worn', note: 'Oct 11 at LAC, Dec 20 at LV' },
         { name: 'Snowcapped', h: 'white', j: 'white', p: 'white', s: 'white', status: 'worn', note: 'Sep 14 opener at KC' },
         { name: 'Midnight Navy', h: 'navy', j: 'navy', p: 'navy', s: 'navy', status: 'worn', note: 'Sep 27 vs LAR' },
-        { name: 'White Helmet / Navy', h: 'white', j: 'navy', p: 'navy', s: 'navy', debut: '2026-12-25', note: 'Christmas vs BUF' },
-        { name: 'Orange Crush', h: 'crush', j: 'crush', p: 'crush', s: 'crush', status: 'worn', note: 'Oct 15 vs SEA, Jan 10 vs LAC' },
+        { name: 'White Helmet / Navy', h: 'white', j: 'navy', p: 'navy', s: 'navy', debut: '2026-12-25', note: 'Christmas vs BUF; pants not announced' },
+        { name: 'Orange Crush', h: 'crush', j: 'crush', p: 'crush', s: 'crush', status: 'worn', note: 'Oct 15 vs SEA; next Jan 10 vs LAC' },
       ],
     };
   })(),
@@ -857,12 +859,13 @@ export const TEAMS = [
         { name: 'Home', h: 'white', j: 'powder', p: 'white', s: 'powder', status: 'worn', note: 'Sep 13 opener' },
         { name: 'Powder / Gold', h: 'white', j: 'powder', p: 'gold', s: 'powder', status: 'worn', note: 'Sep 20, Dec 17 vs SF' },
         { name: 'All Powder', h: 'white', j: 'powder', p: 'powder', s: 'white', status: 'worn', note: 'Oct 11, Nov 22' },
+        { name: 'All White', h: 'white', j: 'white', p: 'white', s: 'white', status: 'worn', note: 'Sep 27' },
         { name: 'Road', h: 'white', j: 'white', p: 'white', s: 'powder', status: 'worn', note: 'Nov 1, Dec 13 at LV' },
         { name: 'Road / Powder Pants', h: 'white', j: 'white', p: 'powder', s: 'powder', status: 'worn', note: 'Oct 4; white socks Nov 16 at BAL' },
         { name: 'Road / Gold Pants', h: 'white', j: 'white', p: 'gold', s: 'powder', status: 'worn', note: 'Oct 18' },
         { name: 'Charger Power (All Gold)', h: 'white', j: 'gold', p: 'gold', s: 'gold', note: 'Not worn so far in 2026' },
         { name: 'Charger Power / White Pants', h: 'white', j: 'gold', p: 'white', s: 'gold', status: 'worn', note: 'Dec 6 at TB' },
-        { name: 'Super Chargers', h: 'navy', j: 'navy', p: 'navy', s: 'navy', status: 'worn', note: 'Nov 8, Nov 29, Jan 3' },
+        { name: 'Super Chargers', h: 'navy', j: 'navy', p: 'navy', s: 'navy', status: 'worn', note: 'Nov 8, Nov 29; next Jan 3' },
       ],
     };
   })(),
