@@ -71,6 +71,9 @@
 //   chestPatch t: 'football': s, fill, text, stroke, font; tall: true makes the middle of three letters fill the ball
 //             with the other two small beside it (Bears GHS)
 //   sleeveLogoSize: sleeve logo width in metres (default 0.075).
+//   sleeveLogoFaces: 'left' | 'right', the way directional artwork points; it is then mirrored on one arm so it faces
+//                    forward on both. Leave off for lettering and symmetrical marks.
+//   tvAt: [outward, forward] in metres, moves the shoulder TV numbers from their default place
 //   sleeveLogoAt / sleevePatchAt: height of the mark's centre in cm above the sleeve hem (default: upper arm)
 //   neckTag: text on the back of the collar ({ s, c, bg, font, style, h, at }), or a logo tag
 //             { img: logo key, w: width in metres (default 0.05), style } (outside only).
