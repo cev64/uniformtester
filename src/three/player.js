@@ -771,7 +771,7 @@ export class Player {
     if (logos.NFL_shield) {
       const sw = 0.03, a = logos.NFL_shield.image.width / logos.NFL_shield.image.height;
       const type = collarSpec(jersey).type, { inner, tip } = meta.collar[type], onC = type === 'fuse';
-      const y = onC ? (inner + tip) / 2 + 0.0018 : inner - 0.012 - sw / a / 2;
+      const y = onC ? (inner + tip) / 2 + 0.0018 : inner - 0.0072 - sw / a / 2;
       this.image(onC ? collar : [...torso, ...collar], this.raycast([...torso, ...collar], new THREE.Vector3(0, y, 0.6), new THREE.Vector3(0, 0, -1)), sw, logos.NFL_shield, { style: 'embroidered', depth: 0.06, minDot: 0 });
     }
     // chest patch sits on the player's left chest (viewer's right)

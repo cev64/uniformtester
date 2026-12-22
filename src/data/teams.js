@@ -1365,8 +1365,8 @@ export const TEAMS = [
         { id: 'alabaster', nameplate: { bg: W, fg: DS, text: 'PACKERS', img: `GB_word@${DS}`, rear: { bg: W, fg: DS, text: 'PACKERS', img: `GB_word@${DS}` } }, name: 'Alabaster', tag: 'Rivalries · New', debut: '2026-10-11', shell: ALB, finish: 'matte', mask: '#1F3730', stripe: sym(['#1F3730', 1.6], [GOLD, 1.6]), logo: { img: 'GB@#FFFFFF>#EFE6CC,#203731>#1F3730', size: 0.115, at: [0.46, 0.22] } },
       ],
       jerseys: [
-        { id: 'green', name: 'Green', tag: 'Home', base: G, num: [W], numStyle: 'twill', tv: 'shoulder', swoosh: W, collar: { type: 'knit', yoke: 2.6, bands: [[GOLD, 0.78], [G, 0.28], [W, 0.88], [G, 0.28], [GOLD, 0.78]] }, sleeve: bands(GOLD, W) },
-        { id: 'white', name: 'White', tag: 'Road', base: W, num: [G], numStyle: 'twill', tv: 'shoulder', swoosh: G, collar: { type: 'knit', yoke: 2.6, bands: [[G, 0.78], [W, 0.28], [GOLD, 0.88], [W, 0.28], [G, 0.78]] }, sleeve: bands(G, GOLD) },
+        { id: 'green', name: 'Green', tag: 'Home', base: G, num: [W], numStyle: 'twill', tv: 'shoulder', swoosh: W, collar: { type: 'knit', yoke: 4.4, bands: [[GOLD, 0.78], [G, 0.28], [W, 0.88], [G, 0.28], [GOLD, 0.78]] }, sleeve: bands(GOLD, W) },
+        { id: 'white', name: 'White', tag: 'Road', base: W, num: [G], numStyle: 'twill', tv: 'shoulder', swoosh: G, collar: { type: 'knit', yoke: 4.4, bands: [[G, 0.78], [W, 0.28], [GOLD, 0.88], [W, 0.28], [G, 0.78]] }, sleeve: bands(G, GOLD) },
         { id: 'y1923', name: '1923', tag: 'Throwback · New', debut: '2026-12-13', base: NAVY, num: [OG], numStyle: 'twill', font: 'packers23', swoosh: OG, sleeve: { stripes: rep(OG, 1.15, 1.75, 3), from: 3.6 } },
         // gold flared-serif name, cream engraved numbers, GB monogram on the left chest
         { id: 'riv', name: 'Stock Certificate', tag: 'Rivalries · New', debut: '2026-10-11', base: DS, num: [ALB, GOLD], numO: [0.035, 0], numStyle: 'twill', font: 'packersRiv', numPattern: { t: 'engrave', c: '#E3BE62' }, tv: 'shoulder', plateFont: 'packersRivPlate', plateColor: GOLD, plateOutline: [], swoosh: GOLD,
