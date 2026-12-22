@@ -11,7 +11,8 @@ import { makeCanvas, rng, stripeTotal, strokeStripes, drawLettering, wedge, spot
 import { paintTorsoConstruction } from './fabric.js';
 import { NUMBER_FONTS, fontCss } from './fonts.js';
 import { signedDistance, grow, cpuCanvas, alphaOf, maskCanvas } from './sdf.js';
-import { seamBands, hornBand, shoulderClaws, wingBand, neckFlecks, braid, fxStrip, hasFx, weave, legPiece, heather, frost } from './graphics.js';
+import { logoKey } from './logos.js';
+import { seamBands, seamArt, hornBand, shoulderClaws, wingBand, neckFlecks, braid, fxStrip, hasFx, weave, legPiece, heather, frost } from './graphics.js';
 
 const circAt = (region, v) => {
   const c = region.circumference;
@@ -173,7 +174,7 @@ export function paintTorso(jersey, meta, surf = null) {
 
 // ─── sleeves ───────────────────────────────────────────────────────────
 
-export function paintSleeveTex(jersey, meta, surf = null) {
+export function paintSleeveTex(jersey, meta, surf = null, logos = {}) {
   const W = 1024, H = 512;
   const c = makeCanvas(W, H);
   const ctx = c.getContext('2d');
@@ -373,6 +374,8 @@ export function paintSleeveTex(jersey, meta, surf = null) {
   if (jersey.panels?.wing && surf) wingBand(ctx, W, H, surf.positions('sleeve', W, H), surf.frame(), jersey.panels.wing);
   if (jersey.sweep?.t === 'bullhorn' && surf) hornBand(ctx, W, H, surf.positions('sleeve', W, H), surf.frame(), { bands: jersey.loop, from: jersey.sweep.from, line: jersey.sweep.line });
   if (jersey.seam && surf) seamBands(ctx, W, H, surf.sleeveField(W, H), jersey.seam);
+  const art = jersey.seamArt && logos[logoKey(jersey.seamArt.img)]?.image;
+  if (art && surf) seamArt(ctx, W, H, surf.sleeveField(W, H), art, jersey.seamArt);
   if (jersey.flecks && surf) neckFlecks(ctx, W, H, surf.neckField('sleeve', W, H), jersey.flecks);
 
   // hem binding, in whatever colour ends at the hem
@@ -385,9 +388,9 @@ export function paintSleeveTex(jersey, meta, surf = null) {
 // ─── pants ─────────────────────────────────────────────────────────────
 
 // Chargers bolt, outer edge: [cm from the side seam (+ toward the front), v up the leg]. Teeth on the back edge point up,
-// teeth on the front edge point down, and the tail runs out to a long point above the knee
-const BOLT = [[-1.0, 0.935], [1.3, 0.935], [1.75, 0.66], [2.9, 0.555], [1.35, 0.592], [2.7, 0.35], [0.75, 0.415], [-0.5, 0.05],
-  [-0.95, 0.24], [-1.15, 0.45], [-2.9, 0.565], [-1.0, 0.525], [-3.0, 0.775], [-1.0, 0.735]];
+// teeth on the front edge point down, and both ends run out to a long point
+const BOLT = [[-0.5, 0.95], [1.35, 0.585], [0.6, 0.615], [1.75, 0.43], [0.8, 0.465], [0.35, 0.09],
+  [-1.5, 0.505], [-0.75, 0.475], [-1.75, 0.665], [-0.85, 0.632]];
 
 export function paintPantsTex(pants, meta) {
   const W = 1024, H = 1024;
@@ -445,8 +448,8 @@ export function paintPantsTex(pants, meta) {
     ctx.restore();
   } else if (pat === 'bolt') {
     // Chargers: a long, thin lightning bolt down the outside of the leg, from just under the waist
-    // to above the knee: a slanted blunt top, zigzags, a long point. Outlines grow round it: i (inline, next to
-    // the fill) then o (outer).
+    // to above the knee: pointed at both ends, two teeth on each edge. Outlines grow round it: i (inline, next to
+    // the fill; optional) then o (outer).
     const { c: fill, i: inline, o: outline, pts = BOLT, bw = 1.45 } = pants.pattern;
     const wCm = 12, ppc = 22, sw = wCm * ppc, shh = Math.round(Lcm * ppc);
     const shape = cpuCanvas(sw, shh), g = shape.getContext('2d');
@@ -456,7 +459,7 @@ export function paintPantsTex(pants, meta) {
     // the points are the outer edge; each colour inside it is the shape shrunk, so the points stay long and sharp
     const sd = signedDistance(alphaOf(shape), sw, shh), strip = cpuCanvas(sw, shh), q = strip.getContext('2d');
     let r = 0;
-    for (const [col, w] of [[outline, 0.42], [inline, 0.36], [fill, 0]]) {
+    for (const [col, w] of [[outline, inline ? 0.32 : 0.45], [inline, 0.3], [fill, 0]]) {
       if (!col) continue;
       const m = maskCanvas(grow(sd, -r * ppc), sw, shh), t = m.getContext('2d');
       t.globalCompositeOperation = 'source-in'; t.fillStyle = col; t.fillRect(0, 0, sw, shh);

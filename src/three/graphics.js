@@ -11,14 +11,23 @@ const hex = (c) => {
 };
 const clamp01 = (x) => (x < 0 ? 0 : x > 1 ? 1 : x);
 
-// value at `x` of a list of [x, value] knots, eased between them
+// value at `x` of a list of [x, value] knots: a smooth curve through them that never overshoots, level at the first
 function knots(list, x) {
+  const n = list.length;
   if (x <= list[0][0]) return list[0][1];
-  for (let i = 1; i < list.length; i++) {
+  const d = (i) => (list[i + 1][1] - list[i][1]) / (list[i + 1][0] - list[i][0] || 1);
+  const slope = (i) => {
+    if (i === 0) return 0;
+    const a = d(i - 1), b = i < n - 1 ? d(i) : a;
+    return a * b > 0 ? (2 * a * b) / (a + b) : 0;
+  };
+  for (let i = 1; i < n; i++) {
     const [x1, v1] = list[i], [x0, v0] = list[i - 1];
-    if (x <= x1) { const t = (x - x0) / (x1 - x0 || 1); return v0 + (v1 - v0) * t * t * (3 - 2 * t); }
+    if (x > x1) continue;
+    const h = x1 - x0 || 1, t = (x - x0) / h, u = t * t * (3 - 2 * t);
+    return v0 + (v1 - v0) * u + h * (slope(i - 1) * t * (1 - t) * (1 - t) - slope(i) * t * t * (1 - t));
   }
-  return list[list.length - 1][1];
+  return list[n - 1][1];
 }
 
 // Per-texel paint over a canvas. put(i) returns [r, g, b, alpha] or null.
@@ -71,6 +80,34 @@ export function seamBands(ctx, W, H, field, spec) {
       r += cr * cov; g += cg * cov; b += cb * cov; al += cov;
     }
     return al > 0 ? [r / al, g / al, b / al, al] : null;
+  });
+}
+
+// Curved artwork laid along the armhole seam, over the cap of the shoulder from the front to the back (Chargers bolt).
+//   img: the artwork; spec: { arc: [x, y, r] the circle its centre line is drawn on, in fractions of the artwork's
+//     width; half: degrees of that circle from its top to either end; front / back: angles round the armhole
+//     (0 = top, 90 = front) where the right and left ends come to lie; at: cm (or [[angle, cm], ...] knots) from the
+//     seam to the centre line; w: cm the artwork's full width measures, which sets how thick it is }
+export function seamArt(ctx, W, H, field, img, { arc: [ax, ay, ar], half, front, back = front, at = 5, w }) {
+  const iw = img.width, ih = img.height, c = makeCanvas(iw, ih), g = c.getContext('2d', { willReadFrequently: true });
+  g.drawImage(img, 0, 0);
+  const px = g.getImageData(0, 0, iw, ih).data, perCm = iw / w, rad = Math.PI / 180;
+  const line = Array.isArray(at) ? (a) => knots(at, a) : () => at;
+  const read = (x, y, out) => {                               // bilinear, premultiplied
+    const x0 = Math.floor(x), y0 = Math.floor(y), fx = x - x0, fy = y - y0;
+    for (let k = 0; k < 4; k++) {
+      const u = x0 + (k & 1), v = y0 + (k >> 1);
+      if (u < 0 || v < 0 || u >= iw || v >= ih) continue;
+      const q = (v * iw + u) * 4, m = ((k & 1 ? fx : 1 - fx) * (k >> 1 ? fy : 1 - fy) * px[q + 3]) / 255;
+      out[0] += px[q] * m; out[1] += px[q + 1] * m; out[2] += px[q + 2] * m; out[3] += m;
+    }
+  };
+  paintTexels(ctx, W, H, (i) => {
+    const s = field[i * 2], a = field[i * 2 + 1], t = a >= 0 ? a / front : a / back;
+    if (!(s < 25) || Math.abs(t) > 1.15) return null;
+    const p = t * half * rad, r = ar * iw + (line(a) - s) * perCm, o = [0, 0, 0, 0];
+    for (const d of [-0.7, 0.7]) read(ax * iw + (r + d) * Math.sin(p) - 0.5, ay * iw - (r + d) * Math.cos(p) - 0.5, o);
+    return o[3] > 0.01 ? [o[0] / o[3], o[1] / o[3], o[2] / o[3], o[3] / 2] : null;
   });
 }
 

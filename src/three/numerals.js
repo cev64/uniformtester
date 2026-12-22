@@ -29,6 +29,22 @@ const BASE = {
   slant: 0, one: { flag: 0.16, base: true }, four: 'closed', seven: 'diag', notch: 0.35, gap: 0.08, twoWaist: 0.44,
 };
 
+// Titans Music City: the white neon tubes down the middle of each stroke, as on the 2026 game jerseys. One path a
+// tube, in digit heights from the foot of the digit, y up.
+const OVER = 'C.105 .826 .174 .895 .26 .895C.346 .895 .415 .826 .415 .74', UNDER = 'C.415 .174 .346 .105 .275 .105';
+const NEON = {
+  0: ['M.245 .105C.174 .105 .105 .174 .105 .26V.74' + OVER + 'V.26' + UNDER],
+  1: ['M.09 .8C.15 .8 .2 .83 .225 .895V.2', 'M.1 .105H.36'],
+  2: ['M.105 .74' + OVER + 'C.415 .6 .105 .5 .105 .2', 'M.18 .105H.42'],
+  3: ['M.105 .74' + OVER + 'V.68C.415 .6 .36 .53 .27 .53', 'M.2 .47H.27C.36 .47 .415 .4 .415 .32V.26C.415 .174 .346 .105 .26 .105C.174 .105 .105 .174 .105 .24'],
+  4: ['M.3 .895L.105 .4V.3H.44', 'M.4 .62V.09'],
+  5: ['M.4 .895H.105V.52', 'M.115 .47C.17 .55 .415 .6 .415 .4V.26C.415 .174 .346 .105 .26 .105C.174 .105 .105 .174 .105 .24'],
+  6: ['M.245 .105C.174 .105 .105 .174 .105 .26V.74' + OVER, 'M.13 .45C.17 .51 .21 .53 .26 .53C.35 .53 .415 .47 .415 .38V.26' + UNDER],
+  7: ['M.1 .895H.415V.74C.415 .56 .26 .5 .26 .3V.1'],
+  8: ['M.17 .55C.12 .58 .105 .63 .105 .7V.74' + OVER + 'V.7C.415 .52 .105 .52 .105 .32V.26C.105 .174 .174 .105 .245 .105', 'M.35 .47C.4 .43 .415 .38 .415 .32V.26' + UNDER],
+  9: ['M.275 .895C.346 .895 .415 .826 .415 .74V.26C.415 .174 .346 .105 .26 .105C.174 .105 .105 .174 .105 .26', 'M.39 .55C.35 .49 .31 .47 .26 .47C.17 .47 .105 .53 .105 .62V.74C.105 .826 .174 .895 .245 .895'],
+};
+
 // Digit widths (W) of chiefs, chargers, cowboys, eagles, dolphins, browns, texans, lions, giants, falcons, saints,
 // panthers and niners were measured on straight-on back photos (research/backs.md; outer digit width / height, P5 review).
 // Round 4: packers (10: 0.84), vikings (18: ~0.94), commanders (13: ~0.78), jaguars (65: 1.13), cardinals (18: ~0.74) narrowed the same way;
@@ -97,7 +113,7 @@ export const NUMERAL_STYLES = {
   // Jaguars: squared counters inside clipped outer corners, flagged 1 without a foot
   jaguars: { cut: 'chamfer', W: 0.54, ro: 0.12, ri: 0.0, rt: 0.01, th: 0.17, tv: 0.19, gap: 0.06, one: { flag: 0.12, base: false }, seven: 'stem' },
   // Titans Rivalries (Music City): rounded neon-tube numerals with a white inline stripe in every stroke
-  titansNeon: { W: 0.52, th: 0.21, tv: 0.21, ro: 0.26, ri: 0.13, rt: 0.07, notch: 0, one: { flag: 0.14, base: true }, inline: { c: '#FFFFFF', d: 0.08, w: 0.036 } },
+  titansNeon: { W: 0.52, th: 0.21, tv: 0.21, ro: 0.26, ri: 0.13, rt: 0.07, notch: 0, one: { flag: 0.14, base: true }, seven: 'foot', inline: { c: '#FFFFFF', w: 0.03, paths: NEON } },
   // Texans 2024+: very heavy block, the 0 has a diagonal cut top-left and a rounded bottom-right corner, flagged 1 without a foot
   texans: { cut: 'chamfer', W: 0.6, th: 0.22, tv: 0.225, ro: 0.1, ri: 0.0, rt: 0.02, notch: 0.4, gap: 0.1, one: { flag: 0.22, base: false }, zero: 'texans' },
   // Texans Rivalries: the same heavy block cut square, no clipped corners
@@ -454,18 +470,6 @@ export function numeralPattern(p) {
   };
 }
 
-// Distance field to the middle line of a shape: texels deeper than `deep` where the shape's own field peaks across
-// the stroke.
-function midline(sd, W, H, deep) {
-  const on = new Float32Array(W * H);
-  for (let y = 2; y < H - 2; y++) for (let x = 2; x < W - 2; x++) {
-    const q = y * W + x, v = -sd[q];
-    if (v < deep) continue;
-    for (const o of [2, 2 * W, 2 * W + 2, 2 * W - 2]) if (v >= -sd[q - o] && v >= -sd[q + o] && 2 * v + sd[q - o] + sd[q + o] > 1.6) { on[q] = 1; break; }
-  }
-  return signedDistance(on, W, H);
-}
-
 // The number as a stack of twill layers, bottom to top: drop shadow, outer
 // outline, inner outline, face. Each layer is an alpha mask the size of the
 // final canvas; the face may carry a printed pattern.
@@ -529,11 +533,20 @@ export function numeralLayers(text, colors, styleKey, { o1 = 0.05, o2 = 0.045, s
   if (w1) { const a = grow(sd, w1); layers.push({ alpha: a, sd: offset(w1), mask: maskCanvas(a, W, H), color: c1 }); }
   const face = tint(mask, fill);
   if (S.inline) {
-    // neon-tube numerals: a line of even width w down the middle of every stroke: the ridge of the distance field
-    // that lies deeper than d (fractions of the height)
-    const hex = S.inline.c.replace('#', '');
-    const rgb = [0, 2, 4].map((i) => parseInt(hex.slice(i, i + 2), 16));
-    face.getContext('2d').drawImage(maskCanvas(grow(midline(sd, W, H, S.inline.d * px), S.inline.w * px / 2), W, H, rgb), 0, 0);
+    // neon-tube numerals: a line of even width w along the middle of each stroke, one path a tube
+    const g = face.getContext('2d');
+    g.globalCompositeOperation = 'source-atop';
+    g.strokeStyle = S.inline.c; g.lineCap = g.lineJoin = 'round';
+    x = pad + (S.slant < 0 ? slantPad : 0);
+    [...String(text)].forEach((ch) => {
+      const D = digit(ch, S);
+      if (!D) return;
+      g.save();
+      g.translate(x, pad + px); g.scale(px, -px); g.lineWidth = S.inline.w;
+      for (const d of S.inline.paths[ch] || []) g.stroke(new Path2D(d));
+      g.restore();
+      x += (D.width + S.gap) * px;
+    });
   }
   if (fillPattern) fillPattern(face.getContext('2d'), W, H, px, sd);
   layers.push({ alpha: a0, sd, mask, color: fill, face });
