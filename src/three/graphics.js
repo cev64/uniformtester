@@ -211,9 +211,10 @@ export function hornBand(ctx, W, H, pos, f, { bands, from = 4.5, line }) {
 // sleeve above the hem to a point behind it, and a half dome of the accent colour above it on the outer shoulder,
 // parallel to the band. Laid out in the player's space (pos: Surface.positions, f: Surface.frame), so torso and
 // sleeve, front and back always meet.
-export function wingBand(ctx, W, H, pos, f, [band, accent]) {
+// match: Surface.matchLeft, which lines the right half of the torso up with the shared sleeve.
+export function wingBand(ctx, W, H, pos, f, [band, accent], match = null) {
   const B = hex(band), A = accent ? hex(accent) : null, cm = 0.01, soft = 0.05 * cm;
-  const yT = f.yV + 0.012, w0 = 0.062, w1 = 0.05, y0 = yT - w0 / 2, y1 = f.yh + 0.052;   // centre heights on the chest and at the outer sleeve
+  const yT = f.yV + 0.052, w0 = 0.055, w1 = 0.05, y0 = yT - w0 / 2, y1 = f.yh + 0.052;   // centre heights on the chest and at the outer sleeve
   const xa = f.arm[0] - 0.05, span = f.xo - xa, ease = (t) => t * t * (3 - 2 * t);
   const line = (x, front) => {
     const t = clamp01((x - xa) / span);
@@ -222,20 +223,52 @@ export function wingBand(ctx, W, H, pos, f, [band, accent]) {
     return { y: y1 + 0.03 * q * q, w: w1 * (1 - Math.pow(q, 1.6)), k: 1 };
   };
   paintTexels(ctx, W, H, (i) => {
-    const x = Math.abs(pos[i * 3]), y = pos[i * 3 + 1], z = pos[i * 3 + 2];
+    let x = Math.abs(pos[i * 3]), y = pos[i * 3 + 1], z = pos[i * 3 + 2];
     if (Number.isNaN(x)) return null;
+    if (pos[i * 3] < 0 && match) [x, y, z] = match([x, y, z]);
     const fr = z >= f.zo || x < f.arm[0] - 0.02 && z > 0;
     if (!fr && x < f.xo - 0.12) return null;
     const { y: yc, w, k } = line(x, fr), hw = (w / 2) * k;
     // the inner end is cut parallel to the sides of the V
-    const vee = clamp01((x - (0.024 + Math.max(0, y - (yT - w0)) * 0.42)) / soft / 2 + 0.5);
+    const vee = clamp01((x - (0.036 + Math.max(0, y - (yT - w0)) * 0.62)) / soft / 2 + 0.5);
     let cov = clamp01((hw - Math.abs(y - yc)) / soft / 2 + 0.5) * vee * clamp01(w / 0.002);
     if (cov > 0) return [B[0], B[1], B[2], cov];
     if (!A) return null;
     const low = yc + Math.max(w, fr ? 0 : w1 * 0.8) / 2 * k + 0.013 * k, tip = fr ? f.arm[0] - 0.012 : f.xo - 0.1;
-    const t = clamp01((x - tip) / (f.xo - tip)), top = low + 0.105 * Math.pow(t, 0.62);
+    const t = clamp01((x - tip) / (f.xo - tip));
+    // the top edge runs over the shoulder from front to back without a step where the two halves meet
+    const crest = (front) => {
+      const l = line(x, front), e = front ? f.arm[0] - 0.012 : f.xo - 0.1, s = clamp01((x - e) / (f.xo - e));
+      return l.y + (Math.max(l.w, front ? 0 : w1 * 0.8) / 2 + 0.013) * l.k + 0.096 * Math.pow(s, 0.62);
+    };
+    const m = clamp01((z - f.zo) / 0.1 + 0.5), top = m <= 0 || m >= 1 ? crest(m >= 1) : crest(false) + (crest(true) - crest(false)) * ease(m);
     cov = clamp01((y - low) / soft / 2 + 0.5) * clamp01((top - y) / soft / 2 + 0.5) * clamp01(t * 40);
     return cov > 0 ? [A[0], A[1], A[2], cov] : null;
+  });
+}
+
+// The flat front panel sewn under the knit collar band, coming to a point below the V where the NFL shield
+// sits on it (Panthers, Saints).
+//   spec: { c, w: [cm at the V, cm at the shoulders] (2.4, 1.2) }
+//   field: Surface.neckField of the same region (cm from the collar, angle round the neck)
+export function collarPanel(ctx, W, H, pos, field, spec) {
+  const C = hex(spec.c), [w0, w1] = spec.w || [2.4, 1.2], soft = 0.05;
+  // the collar's edge on the cloth: its lowest point and how fast it opens above that
+  let y0 = Infinity, sx = 0, n = 0;
+  const edge = (i) => field[i * 3] < 0.4 && pos[i * 3 + 2] > 0;
+  for (let i = 0; i < W * H; i++) if (edge(i) && pos[i * 3 + 1] < y0) y0 = pos[i * 3 + 1];
+  for (let i = 0; i < W * H; i++) if (edge(i) && Math.abs(pos[i * 3 + 1] - y0 - 0.045) < 0.003) { sx += Math.abs(pos[i * 3]); n++; }
+  if (!n) return;
+  const k = sx / n / 0.045, q = Math.hypot(1, k);
+  paintTexels(ctx, W, H, (i) => {
+    const a = Math.abs(field[i * 3 + 1]);
+    if (!(field[i * 3] < w0 * 2.5) || a > 104 || pos[i * 3 + 2] < -0.04) return null;
+    const up = pos[i * 3 + 1] - y0, t = clamp01((up - 0.02) / 0.03);
+    // near the V the edges run on as straight lines, so they meet in a point instead of an arc
+    const line = ((Math.abs(pos[i * 3]) - k * up) / q) * 100;
+    const s = line + (field[i * 3] - line) * t;
+    const w = (w0 + (w1 - w0) * clamp01(a / 80)) * clamp01((104 - a) / 14);
+    return [C[0], C[1], C[2], clamp01((w - s) / soft / 2 + 0.5)];
   });
 }
 
@@ -244,12 +277,16 @@ export function wingBand(ctx, W, H, pos, f, [band, accent]) {
 //   spec: { shapes: [[colour, [[x, y], ...], weave], ...], back }
 //     x: cm out from the centre line, y: cm above the point of the V; both sides alike. weave: { c, cell cm }
 //     twill over the shape. back: how far down behind the shoulder top they end (cm above the V, default 7)
-export function shoulderShapes(ctx, W, H, pos, f, { shapes, back = 7 }) {
+// match: as for wingBand.
+export function shoulderShapes(ctx, W, H, pos, f, { shapes, back = 7 }, match = null) {
   const list = shapes.map(([c, pts, tw]) => ({ c: hex(c), pts, tw: tw && { c: hex(tw.c), s: tw.cell || 0.3 } }));
   const top = f.arm[2], soft = 0.05;
   paintTexels(ctx, W, H, (i) => {
-    const x = Math.abs(pos[i * 3]) * 100, y = (pos[i * 3 + 1] - f.yV) * 100;
-    if (Number.isNaN(x) || (pos[i * 3 + 2] < top && y < back) || y < -20) return null;
+    if (Number.isNaN(pos[i * 3])) return null;
+    let p = [Math.abs(pos[i * 3]), pos[i * 3 + 1], pos[i * 3 + 2]];
+    if (pos[i * 3] < 0 && match) p = match(p);
+    const x = p[0] * 100, y = (p[1] - f.yV) * 100, z = p[2];
+    if ((z < top && y < back) || y < -20) return null;
     let col = null, al = 0;
     for (const { c, pts, tw } of list) {
       // signed distance to the outline, positive inside
@@ -264,7 +301,7 @@ export function shoulderShapes(ctx, W, H, pos, f, { shapes, back = 7 }) {
       if (!cov) continue;
       let k = c;
       if (tw) {
-        const u = x / tw.s, v = (pos[i * 3 + 2] < top + 0.03 ? pos[i * 3 + 2] * 100 : y) / tw.s, m = (((Math.floor(u) + Math.floor(v)) % 4) + 4) % 4;
+        const u = x / tw.s, v = (z < top + 0.03 ? z * 100 : y) / tw.s, m = (((Math.floor(u) + Math.floor(v)) % 4) + 4) % 4;
         if (m < 2) { const q = v - Math.floor(v), h = q > 0.2 && q < 0.75 ? 1 : 0.25; k = c.map((n, j) => n + (tw.c[j] - n) * h); }
       }
       col = col ? col.map((n, j) => n + (k[j] - n) * cov) : k;
@@ -480,6 +517,26 @@ export function heather(ctx, W, H, { c, amt = 0.5 }, cmX, cmY, seed = 5) {
   for (let i = 0; i < n; i++) {
     ctx.globalAlpha = (0.12 + r() * 0.3) * amt * 1.6;
     ctx.fillRect(r() * W, r() * H, len * (0.4 + r()), th);
+  }
+  ctx.restore();
+}
+
+// Speckle: fine wind-blown splatter, mostly pinhead specks with the odd ragged blot (Cardinals Rivalries).
+//   per: specks per 10 cm2 (3.2)
+export function speckle(ctx, W, H, { c, per = 3.2 }, cmX, cmY, seed = 7) {
+  const r = rng(seed), n = Math.min(60000, Math.round((W * cmX * H * cmY * per) / 10));
+  ctx.save();
+  ctx.fillStyle = c;
+  for (let i = 0; i < n; i++) {
+    const x = r() * W, y = r() * H, big = r(), s = big > 0.985 ? 0.24 + r() * 0.14 : big > 0.85 ? 0.12 + r() * 0.08 : 0.04 + r() * 0.06;   // radius, cm
+    ctx.globalAlpha = big > 0.985 ? 0.4 + r() * 0.25 : 0.45 + r() * 0.45;
+    ctx.beginPath();
+    for (let k = 0, m = big > 0.85 ? 4 : 2; k < m; k++) {
+      const a = r() * 6.283, d = k ? s * 0.8 : 0, q = s * (0.55 + r() * 0.5), ex = x + (Math.cos(a) * d) / cmX, ey = y + (Math.sin(a) * d) / cmY;
+      ctx.moveTo(ex + q / cmX, ey);
+      ctx.ellipse(ex, ey, q / cmX, (q * (0.6 + r() * 0.5)) / cmY, 0, 0, 6.2832);
+    }
+    ctx.fill();
   }
   ctx.restore();
 }
