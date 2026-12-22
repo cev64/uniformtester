@@ -1,213 +1,595 @@
 import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
-import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 import { Player } from './player.js';
-import { paintTurf } from './paint.js';
+import { buildEnvironment } from './stage-env.js';
+import { StageSet } from './stage-set.js';
+import { StagePost, untone } from './stage-post.js';
+import { LEVELS, STILL, quality, guessLevel, FrameWatch } from './stage-quality.js';
 
-const TARGET = new THREE.Vector3(0, 0.98, 0);
+// ─── cameras ──────────────────────────────────────────────────────────
+//
+// A view is theta (0 = facing the player, + = his left), phi (from straight
+// up), target and r. r says how much of the player fills the frame: the
+// height you would see from r metres through a 28° lens. The camera itself is
+// a longer 20° lens standing further back. `w` is the width (m) that has to
+// stay in frame on narrow viewports.
+
+const FOV = 20;
+const TAN = Math.tan(THREE.MathUtils.degToRad(FOV / 2));
+const REF = Math.tan(THREE.MathUtils.degToRad(14));
+const V = (x, y, z) => new THREE.Vector3(x, y, z);
+const BODY = { r: 4.75, target: V(0, 0.965, 0), w: 1.22 };
 
 export const VIEWS = {
-  front: { theta: 0, phi: 1.43, r: 5.3, target: TARGET },
-  side: { theta: Math.PI / 2, phi: 1.43, r: 5.3, target: TARGET },
-  back: { theta: Math.PI, phi: 1.43, r: 5.3, target: TARGET },
-  three: { theta: 0.62, phi: 1.36, r: 5.3, target: TARGET },
-  helmet: { theta: 0.75, phi: 1.45, r: 1.25, target: new THREE.Vector3(0, 1.72, 0) },
+  front: { theta: 0, phi: 1.52, ...BODY },
+  side: { theta: Math.PI / 2, phi: 1.52, ...BODY, w: 0.95 },
+  back: { theta: Math.PI, phi: 1.52, ...BODY },
+  three: { theta: 0.58, phi: 1.5, ...BODY },
+  helmet: { theta: 0.72, phi: 1.47, r: 1.12, target: V(0, 1.735, 0.03), w: 0.44 },
+  helmetside: { theta: Math.PI / 2, phi: 1.52, r: 1.12, target: V(0, 1.735, 0.05), w: 0.46 },
+  chest: { theta: 0.22, phi: 1.5, r: 1.95, target: V(0, 1.36, 0), w: 0.8 },
+  shoulder: { theta: 1.0, phi: 1.24, r: 1.45, target: V(0.13, 1.47, 0), w: 0.55 },
+  feet: { theta: 0.66, phi: 1.36, r: 1.35, target: V(0, 0.17, 0.02), w: 0.56 },
 };
 
-// One self-contained 3D viewport: renderer, lights, turf, player, camera.
+export const PAGE = '#0a0b0d';
+const EXPOSURE = 1.18;
+const RIM = new THREE.Color(0xf0f5ff), RIM_L = 2.2, RIM_R = 1.8;
+
+const reducedMotion = () => typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches;
+const ease = (t) => (t < 0.5 ? 4 * t * t * t : 1 - (-2 * t + 2) ** 3 / 2);
+const shortest = (a) => Math.atan2(Math.sin(a), Math.cos(a));
+
+// All stages on the page. Two visible side by side pair up into one set.
+const LIVE = new Set();
+
+// One self-contained 3D viewport: renderer, lights, set, player, camera.
+//
+// The camera orbits the player, and the `rig` (lights, environment, set) turns
+// with it. On screen the set therefore stands still and the player turns, as
+// on a turntable: every side of the uniform gets the same lighting, and two
+// stages keep showing one continuous stadium whichever way each player faces.
 export class Stage {
   constructor(container, { mirrorStart = false } = {}) {
     this.container = container;
-    const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true, preserveDrawingBuffer: false });
-    renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+    this.mirrored = mirrorStart;
+    if (!LIVE.size) quality.level = guessLevel();
+
+    // the picture is finished in stage-post.js, which has its own antialiasing
+    const renderer = new THREE.WebGLRenderer({ antialias: false, alpha: false, depth: false, stencil: false, powerPreference: 'high-performance' });
     renderer.outputColorSpace = THREE.SRGBColorSpace;
-    renderer.toneMapping = THREE.NeutralToneMapping;
-    renderer.toneMappingExposure = 1.1;
+    renderer.toneMapping = THREE.NoToneMapping;
     renderer.shadowMap.enabled = true;
     renderer.shadowMap.type = THREE.PCFShadowMap;
-    renderer.setClearColor(0x000000, 0);
+    renderer.shadowMap.autoUpdate = false;     // the pose is fixed: redraw only when the light or outfit moves
+    renderer.setClearColor(PAGE, 1);
+    renderer.domElement.style.background = PAGE;
     container.appendChild(renderer.domElement);
     this.renderer = renderer;
 
     const scene = new THREE.Scene();
     this.scene = scene;
-    const pmrem = new THREE.PMREMGenerator(renderer);
-    scene.environment = pmrem.fromScene(new RoomEnvironment(), 0.04).texture;
-    scene.environmentIntensity = 0.5;
+    this.env = buildEnvironment(renderer);
+    scene.environment = this.env.texture;
+    scene.environmentIntensity = 1.0;
 
-    // Stadium-light rig. A high key from the front right rakes across the
-    // cloth at a low enough angle to bring out the knit, seams and the
-    // thickness of the twill; a soft fill keeps the shadow side readable;
-    // two high back lights rim the silhouette (and light the back views).
-    const key = new THREE.DirectionalLight(0xfff4e6, 2.5);
-    key.position.set(3.4, 4.0, 2.4);
-    key.castShadow = true;
-    key.shadow.mapSize.set(2048, 2048);
-    Object.assign(key.shadow.camera, { left: -1.3, right: 1.3, top: 2.2, bottom: -0.3, near: 0.5, far: 12 });
-    key.shadow.bias = -0.0004;
-    key.shadow.normalBias = 0.02;
-    key.shadow.radius = 5;
-    scene.add(key);
-    const fill = new THREE.DirectionalLight(0xe8eeff, 0.75);
-    fill.position.set(-3.2, 1.6, 2.6);
-    scene.add(fill);
-    const rim = new THREE.DirectionalLight(0xeef2fa, 1.5);
-    rim.position.set(-2.8, 3.4, -3.4);
-    scene.add(rim);
-    const rim2 = new THREE.DirectionalLight(0xfff3e4, 0.9);
-    rim2.position.set(3, 2.4, -3);
-    scene.add(rim2);
-    scene.add(new THREE.HemisphereLight(0xeef0f3, 0x2a3324, 0.4));
-
-    // Turf disc that fades into the dark
-    const turf = new THREE.CanvasTexture(paintTurf());
-    turf.colorSpace = THREE.SRGBColorSpace;
-    turf.anisotropy = 8;
-    const fade = document.createElement('canvas');
-    fade.width = fade.height = 256;
-    const fctx = fade.getContext('2d');
-    const grad = fctx.createRadialGradient(128, 128, 20, 128, 128, 128);
-    grad.addColorStop(0, '#fff'); grad.addColorStop(0.55, '#bbb'); grad.addColorStop(1, '#000');
-    fctx.fillStyle = grad; fctx.fillRect(0, 0, 256, 256);
-    const ground = new THREE.Mesh(
-      new THREE.CircleGeometry(2.4, 96),
-      new THREE.MeshStandardMaterial({ map: turf, alphaMap: new THREE.CanvasTexture(fade), transparent: true, roughness: 0.95 }),
-    );
-    ground.rotation.x = -Math.PI / 2;
-    ground.receiveShadow = true;
-    scene.add(ground);
-
-    // Contact shadow under the feet
-    const blob = document.createElement('canvas');
-    blob.width = blob.height = 128;
-    const bctx = blob.getContext('2d');
-    const bg = bctx.createRadialGradient(64, 64, 0, 64, 64, 64);
-    bg.addColorStop(0, 'rgba(0,0,0,0.55)'); bg.addColorStop(1, 'rgba(0,0,0,0)');
-    bctx.fillStyle = bg; bctx.fillRect(0, 0, 128, 128);
-    const contact = new THREE.Mesh(new THREE.PlaneGeometry(0.9, 0.7),
-      new THREE.MeshBasicMaterial({ map: new THREE.CanvasTexture(blob), transparent: true, depthWrite: false }));
-    contact.rotation.x = -Math.PI / 2;
-    contact.position.set(0, 0.002, 0.03);
-    scene.add(contact);
+    this.buildLights();
+    const base = untone(PAGE, EXPOSURE);
+    this.set = new StageSet(renderer, { base });
+    scene.add(this.set.mesh);
+    this.post = new StagePost(renderer, { page: PAGE, exposure: EXPOSURE });
 
     this.player = new Player(renderer);
     scene.add(this.player.group);
 
-    const camera = new THREE.PerspectiveCamera(28, 1, 0.05, 50);
+    const camera = new THREE.PerspectiveCamera(FOV, 1, 0.1, 60);
     this.camera = camera;
     const controls = new OrbitControls(camera, renderer.domElement);
     // Zoom toward whatever is under the cursor (helmet, numbers, cleats...),
     // right-drag / two-finger drag pans. The orbit target is kept inside the
-    // player's bounding box and the camera above the turf (see clampView).
+    // player's bounding box and the camera above the floor (see clampView).
     controls.zoomToCursor = true;
     controls.enablePan = true;
     controls.screenSpacePanning = true;
     controls.enableDamping = true;
-    controls.dampingFactor = 0.08;
-    controls.minDistance = 0.35;
-    controls.maxDistance = 8;
-    controls.maxPolarAngle = Math.PI * 0.56;
-    controls.autoRotateSpeed = 1.6;
-    controls.addEventListener('start', () => { this.tween = null; this.bounds = this.playerBounds(); this.onInteract?.(); });
+    controls.dampingFactor = 0.075;
+    controls.rotateSpeed = 0.85;
+    controls.minDistance = 0.5;
+    controls.maxDistance = 14;
+    controls.maxPolarAngle = Math.PI * 0.55;
+    controls.addEventListener('start', () => {
+      this.tween = null;
+      this.view = null;
+      this.held = true;
+      this.bounds = this.playerBounds();
+      this.wake();
+      this.onInteract?.();
+    });
+    controls.addEventListener('end', () => { this.held = false; this.spinWait = 0.9; this.wake(); });
     this.controls = controls;
 
+    this.size = { w: 0, h: 0 };
+    this.insets = { top: 0, right: 0, bottom: 0, left: 0 };
+    this.insetsTo = { ...this.insets };
+    this.shear = 0;
+    this.peer = null;
+    this.spin = { on: false, speed: 0 };
+    this.spinWait = 0;
+    this.pulse = { t: 1, v: 0 };
     this.tween = null;
-    this.setView(mirrorStart ? { ...VIEWS.three, theta: -VIEWS.three.theta } : VIEWS.three, true);
+    this.outfit = 0;          // bumps when shadows and occlusion have to be redone
+    this.baked = -1;
+    this.watch = new FrameWatch();
+    this.onQuality = () => this.wake();
+    quality.listeners.add(this.onQuality);
 
-    this.resizeObserver = new ResizeObserver(() => this.resize());
+    LIVE.add(this);
+    this.setView(VIEWS.three, true);
+
+    this.resizeObserver = new ResizeObserver(() => { this.resize(); if (this._running) this.draw(); });
     this.resizeObserver.observe(container);
     this.resize();
+    this.onVisible = () => { if (!document.hidden) this.wake(); };
+    document.addEventListener('visibilitychange', this.onVisible);
+
+    this.player.ready?.then(() => { this.outfit++; this.wake(1500); });
+    this.player.helmet.ready?.then(() => { this.outfit++; this.wake(1500); });
 
     this.timer = new THREE.Timer();
-    this.running = true;
-    const loop = () => {
-      if (!this.running) return;
-      requestAnimationFrame(loop);
-      this.frame();
+    this.raf = 0;
+    this.awake = 0;
+    this._running = true;
+    this.wake(1500);
+  }
+
+  buildLights() {
+    // Positions are in the rig frame: +z toward the camera, +x screen right.
+    const rig = this.rig = new THREE.Group();
+    this.scene.add(rig);
+    const dir = (color, intensity, x, y, z, ty = 1.0) => {
+      const l = new THREE.DirectionalLight(color, intensity);
+      l.position.set(x, y, z);
+      l.target.position.set(0, ty, 0);
+      rig.add(l, l.target);
+      return l;
     };
-    loop();
+    // The key comes from high front right, low enough to rake across the
+    // cloth and bring out folds, seams and the thickness of the twill.
+    const key = this.key = dir(0xfffefc, 2.1, 2.5, 4.5, 3.8);
+    key.castShadow = true;
+    key.shadow.mapSize.set(2048, 2048);
+    Object.assign(key.shadow.camera, { left: -1.25, right: 1.25, top: 1.3, bottom: -1.35, near: 2, far: 10 });
+    key.shadow.bias = -0.0004;
+    key.shadow.normalBias = 0.012;
+    key.shadow.radius = 5;
+    // Two hard lights from the floodlight banks behind: a clean edge that
+    // lifts black uniforms off the black background.
+    this.rimL = dir(RIM, RIM_L, -3.2, 2.9, -3.1);
+    this.rimR = dir(RIM, RIM_R, 3.4, 2.7, -3.0);
+  }
+
+  // ─── public controls ────────────────────────────────────────────────
+
+  // Whether the stage animates by itself. With `running = false` nothing is
+  // drawn until frame() is called, always at full quality and with every
+  // transition already finished, so screenshots are reproducible.
+  get running() { return this._running; }
+  set running(on) {
+    this._running = !!on;
+    if (on) this.wake(500);
+    else { cancelAnimationFrame(this.raf); this.raf = 0; }
   }
 
   setView(v, instant = false) {
-    const target = v.target.isVector3 ? v.target.clone() : new THREE.Vector3(...v.target);
-    const pos = new THREE.Vector3().setFromSphericalCoords(v.r, v.phi, v.theta).add(target);
-    if (instant) {
-      this.camera.position.copy(pos);
-      this.controls.target.copy(target);
+    this.view = v;
+    const target = v.target.isVector3 ? v.target.clone() : V(...v.target);
+    const theta = this.facing(v.theta);
+    const go = { theta, phi: v.phi, r: this.distanceFor(v), target };
+    if (instant || !this._running || reducedMotion()) {
+      this.tween = null;
+      this.place(go);
       this.controls.update();
+      this.wake();
       return;
     }
-    this.tween = { fromPos: this.camera.position.clone(), fromT: this.controls.target.clone(), pos, target, t: 0 };
+    const s = new THREE.Spherical().setFromVector3(this.camera.position.clone().sub(this.controls.target));
+    const from = { theta: s.theta, phi: s.phi, r: s.radius, target: this.controls.target.clone() };
+    const turn = shortest(theta - from.theta);
+    // farther moves take a little longer
+    const far = Math.abs(turn) / Math.PI + Math.abs(Math.log(go.r / from.r)) * 0.35;
+    this.tween = { from, turn, to: go, t: 0, time: 0.7 + 0.45 * Math.min(1, far) };
+    this.bounds = null;
+    // no leftover spin from an earlier flick of the mouse
+    this.controls._sphericalDelta?.set(0, 0, 0);
+    this.controls._panOffset?.set(0, 0, 0);
+    this.wake();
   }
 
-  setAutoRotate(on) { this.controls.autoRotate = on; }
+  // A turntable with some weight to it: eases in, and coasts to a stop.
+  setAutoRotate(on) { this.spin.on = !!on; if (on) this.spinWait = 0; this.wake(); }
+
+  // Area of the canvas covered by floating UI, in CSS px. The player is
+  // framed in, and centred on, what is left.
+  setInsets({ top = 0, right = 0, bottom = 0, left = 0 } = {}) {
+    const to = { top, right, bottom, left };
+    if (Object.keys(to).every((k) => to[k] === this.insetsTo[k])) return;
+    this.insetsTo = to;
+    if (!this._running || !this.drawnOnce || reducedMotion()) { this.insets = { ...to }; this.layout(); this.refit(true); } else this.refit(false);
+    for (const s of LIVE) { s.layout(); s.wake(); }
+  }
+
+  // Tints the haze and ribbon boards behind the player with team colours.
+  setBackdrop(colors) {
+    this.backdropSet = true;
+    this.set.setBackdrop(colors, !this._running || !this.drawnOnce);
+    for (const s of LIVE) s.wake();
+  }
+
+  setUniform(team, sel, player) {
+    // only an actual change of clothes gets the light sweep, not a new number or skin tone
+    const look = [team.id, sel.h, sel.j, sel.p, sel.s].join('|');
+    const changed = this.look && this.look !== look;
+    this.look = look;
+    this.lookTeam = team;
+    if (!this.backdropSet) this.set.setBackdrop({ primary: team.colors?.[0], secondary: team.colors?.[1] }, !this.drawnOnce);
+    this.wake(900);
+    const done = Promise.resolve(this.player.setUniform(team, sel, player)).then(() => {
+      this.outfit++;
+      if (changed && look === this.look) this.flash();
+      this.wake(900);
+      return this.player.helmet.ready;
+    }).then(() => { this.outfit++; this.wake(900); });
+    return done;
+  }
+
+  // Highlights glide across the player while the floodlights swell for a moment.
+  flash() {
+    if (!this._running || reducedMotion()) return;
+    if (this.pulse.t < 0.25) return;      // already sweeping
+    this.pulse = { t: 0, v: 0 };
+    this.wake();
+  }
+
+  // PNG data URL of the current view, optionally at another size.
+  snapshot({ width, height } = {}) {
+    const keep = { size: { ...this.size }, insets: this.insets, to: this.insetsTo, pos: this.camera.position.clone() };
+    const w = Math.round(width || keep.size.w || 1200), h = Math.round(height || keep.size.h || 1500);
+    const resized = Boolean(width || height);
+    if (resized) {
+      // keep the same part of the player in the frame, now without any UI over it
+      const free = this.free();
+      const visH = (free.h / keep.size.h), visW = (free.w / keep.size.w) * (keep.size.w / keep.size.h);
+      const scale = Math.max(visH, visW / (w / h) > visH ? Math.min(visW / (w / h), this.bodyWidth(visH, visW, w / h)) : 0);
+      this.size = { w, h };
+      this.insets = this.insetsTo = { top: 0, right: 0, bottom: 0, left: 0 };
+      this.camera.position.sub(this.controls.target).multiplyScalar(scale).add(this.controls.target);
+      this.layout();
+    }
+    this.draw({ still: true, ratio: resized ? 1 : null });
+    const url = this.renderer.domElement.toDataURL('image/png');
+    if (resized) {
+      this.size = keep.size;
+      this.insets = keep.insets; this.insetsTo = keep.to;
+      this.camera.position.copy(keep.pos);
+      this.layout();
+      this.draw({ still: true });
+    }
+    return url;
+  }
+
+  // how much further back a narrower picture needs to stand, so that the subject still fits its width
+  bodyWidth(visH, visW, aspect) {
+    const d = this.camera.position.distanceTo(this.controls.target);
+    const need = (this.view?.w ?? BODY.w) / (2 * TAN * d);      // subject width as a share of the frame height
+    return Math.max(visH, Math.min(visW, need) / aspect);
+  }
+
+  dispose() {
+    this.running = false;
+    LIVE.delete(this);
+    quality.listeners.delete(this.onQuality);
+    document.removeEventListener('visibilitychange', this.onVisible);
+    this.resizeObserver.disconnect();
+    this.controls.dispose();
+    this.player.disposeUniform();
+    this.set.dispose();
+    this.post.dispose();
+    this.env.dispose();
+    this.key.shadow.map?.dispose();
+    this.renderer.dispose();
+    this.renderer.domElement.remove();
+    for (const s of LIVE) { s.layout(); s.wake(); }
+  }
+
+  // ─── framing ────────────────────────────────────────────────────────
+
+  // the part of the canvas not covered by UI (never less than a third of it)
+  free(insets = this.insets) {
+    const { w, h } = this.size;
+    let { top, right, bottom, left } = insets;
+    const kx = Math.min(1, (w * 0.66) / Math.max(1, left + right)), ky = Math.min(1, (h * 0.66) / Math.max(1, top + bottom));
+    left *= kx; right *= kx; top *= ky; bottom *= ky;
+    return { w: w - left - right, h: h - top - bottom, dx: (left - right) / 2, dy: (top - bottom) / 2 };
+  }
+
+  // camera distance at which a view fills the free area
+  distanceFor(v) {
+    const { h } = this.size;
+    if (!h) return (v.r * REF) / TAN;
+    const f = this.free(this.insetsTo);
+    const H = 2 * v.r * REF;
+    const W = v.w ?? H * 0.46;
+    // with UI above and below there is no need for as much headroom
+    const crowded = 1 - 0.07 * Math.min(1, (1 - f.h / h) * 4);
+    return Math.max((H * crowded * h) / f.h, (W * h) / f.w) / (2 * TAN);
+  }
+
+  // In a matchup the players turn toward each other: the one on the left faces right.
+  facing(theta) {
+    if (!this.peer) return theta;
+    const s = this.side < 0 ? -1 : 1;
+    const a = Math.abs(shortest(theta));
+    if (a < 0.1) return s * 0.24;
+    if (a > Math.PI - 0.1) return s * (Math.PI - 0.24);
+    return s * (a > 0.4 && a < 0.65 ? 0.5 : a);
+  }
+
+  place({ theta, phi, r, target }) {
+    this.camera.position.setFromSphericalCoords(r, phi, theta).add(target);
+    this.controls.target.copy(target);
+    this.camera.lookAt(target);
+  }
+
+  // re-frame the current preset after the canvas, its insets or the pairing changed
+  refit(instant) {
+    if (!this.view) return;
+    if (this.tween && !instant) { Object.assign(this.tween.to, { r: this.distanceFor(this.view) }); this.wake(); return; }
+    const s = new THREE.Spherical().setFromVector3(this.camera.position.clone().sub(this.controls.target));
+    const r = this.distanceFor(this.view);
+    if (instant) { this.camera.position.sub(this.controls.target).multiplyScalar(r / s.radius).add(this.controls.target); this.controls.update(); return; }
+    if (Math.abs(r / s.radius - 1) < 1e-3) return;
+    const at = { theta: s.theta, phi: s.phi, target: this.controls.target.clone() };
+    this.tween = { from: { ...at, r: s.radius }, turn: 0, to: { ...at, r }, t: 0, time: 0.45 };
+    this.wake();
+  }
+
+  resize() {
+    const w = this.container.clientWidth, h = this.container.clientHeight;
+    if (!w || !h) {
+      this.size = { w: 0, h: 0 };
+      for (const s of LIVE) if (s !== this) { s.layout(); s.wake(); }
+      return;
+    }
+    if (w === this.size.w && h === this.size.h) { this.layout(); this.wake(); return; }
+    this.size = { w, h };
+    this.layout();
+    this.refit(true);
+    for (const s of LIVE) if (s !== this) { s.layout(); s.wake(); }
+    this.wake();
+  }
+
+  // Projection, and the pairing with a stage next to this one.
+  layout() {
+    const { w, h } = this.size;
+    if (!w || !h) { this.peer = null; return; }
+    const f = this.free();
+    this.camera.aspect = w / h;
+    this.camera.fov = FOV;
+    if (f.dx || f.dy) this.camera.setViewOffset(w, h, -f.dx, -f.dy, w, h);
+    else if (this.camera.view) this.camera.clearViewOffset();
+    this.camera.updateProjectionMatrix();
+
+    const was = this.peer ? this.side : 0;
+    this.peer = null;
+    const box = this.container.getBoundingClientRect();
+    for (const o of LIVE) {
+      if (o === this || !o.size.w) continue;
+      const b = o.container.getBoundingClientRect();
+      const overlap = Math.min(box.bottom, b.bottom) - Math.max(box.top, b.top);
+      const gap = Math.max(b.left - box.right, box.left - b.right);
+      if (b.width && overlap > 0.8 * Math.min(box.height, b.height) && gap > -4 && gap < 40) { this.peer = o; this.side = box.left < b.left ? -1 : 1; }
+    }
+    // where the shared camera would be: midway between the two players
+    this.screenX = box.left + w / 2 + f.dx;
+    this.shear = 0;
+    let reach = f.w / 2;
+    if (this.peer) {
+      const g = this.peer.free(), b = this.peer.container.getBoundingClientRect();
+      const other = b.left + this.peer.size.w / 2 + g.dx;
+      this.shear = ((this.screenX - other) / 2) / (h / 2 / TAN);
+      reach = Math.abs(this.screenX - other);
+    }
+    // floodlight banks near the edges of the picture, as seen in the full-body views
+    const hero = this.distanceFor(VIEWS.front);
+    this.bankX = THREE.MathUtils.clamp((reach / (h / 2)) * TAN * (hero + 15) * 0.70, 2.0, 8.0);
+    // a new pairing starts from matching cameras, whatever the user was looking at before
+    if (was !== (this.peer ? this.side : 0)) {
+      const v = this.view || (this.peer ? VIEWS.three : null);
+      if (v) this.setView(v, !this.drawnOnce);
+    }
+  }
 
   // The player's box (with a little margin); a fixed box until the model loads.
   playerBounds() {
     const b = new THREE.Box3();
     if (this.player.loaded) b.setFromObject(this.player.group);
-    if (b.isEmpty() || b.max.y < 1) b.set(new THREE.Vector3(-0.45, 0, -0.35), new THREE.Vector3(0.45, 1.95, 0.35));
+    if (b.isEmpty() || b.max.y < 1) b.set(V(-0.45, 0, -0.35), V(0.45, 1.95, 0.35));
     b.min.y = Math.max(b.min.y, 0.03);
     return b.expandByScalar(0.03);
   }
 
-  // Keep the orbit target on the player and the camera above the turf.
+  // Keep the orbit target on the player and the camera above the floor.
   clampView() {
     if (!this.bounds) return;
     const t = this.controls.target, cam = this.camera.position;
     const c = t.clone().clamp(this.bounds.min, this.bounds.max);
     if (!c.equals(t)) { cam.add(c.clone().sub(t)); t.copy(c); }
-    if (cam.y < 0.04) cam.y = 0.04;
+    if (cam.y < 0.045) cam.y = 0.045;
   }
 
-  frame() {
-    this.timer.update();
-    const dt = Math.min(0.05, this.timer.getDelta());
+  // ─── the loop ───────────────────────────────────────────────────────
+
+  // Draw for at least `ms` more. The loop stops by itself once nothing moves.
+  wake(ms = 250) {
+    this.awake = Math.max(this.awake || 0, performance.now() + ms);
+    if (this.raf || !this._running) return;
+    this.lastTime = 0;
+    this.raf = requestAnimationFrame((t) => this.loop(t));
+  }
+
+  loop(now) {
+    this.raf = 0;
+    if (!this._running) return;
+    if (!this.size.w || document.hidden) return;       // hidden: wakes again on resize / visibility
+    const dt = this.lastTime ? Math.min(0.1, (now - this.lastTime) / 1000) : 1 / 60;
+    const moving = this.step(dt);
+    const busy = moving || this.held || performance.now() < this.awake;
+    if (busy) {
+      if (this.lastTime) this.watch.tick(now - this.lastTime); else this.watch.reset();
+      this.lastTime = now;
+      this.draw();
+      this.raf = requestAnimationFrame((t) => this.loop(t));
+    } else {
+      this.lastTime = 0;
+      if (!this.stillDrawn) this.draw({ still: true });
+    }
+  }
+
+  // Advances every animation by dt seconds; true while something still moves.
+  step(dt) {
+    let moving = false;
+    const cam = this.camera, ctl = this.controls;
     if (this.tween) {
       const tw = this.tween;
-      tw.t = Math.min(1, tw.t + dt / 0.7);
-      const e = 1 - (1 - tw.t) ** 3;
-      // move along an arc around the player rather than cutting through him
-      const a = new THREE.Spherical().setFromVector3(tw.fromPos.clone().sub(tw.fromT));
-      const b = new THREE.Spherical().setFromVector3(tw.pos.clone().sub(tw.target));
-      let dTheta = b.theta - a.theta;
-      if (dTheta > Math.PI) dTheta -= Math.PI * 2;
-      if (dTheta < -Math.PI) dTheta += Math.PI * 2;
-      const s = new THREE.Spherical(a.radius + (b.radius - a.radius) * e, a.phi + (b.phi - a.phi) * e, a.theta + dTheta * e);
-      const tgt = tw.fromT.clone().lerp(tw.target, e);
-      this.camera.position.setFromSpherical(s).add(tgt);
-      this.controls.target.copy(tgt);
+      tw.t = Math.min(1, tw.t + dt / tw.time);
+      const e = ease(tw.t), a = tw.from, b = tw.to;
+      // along an arc around the player rather than cutting through him
+      this.place({ theta: a.theta + tw.turn * e, phi: a.phi + (b.phi - a.phi) * e, r: a.r * (b.r / a.r) ** e, target: a.target.clone().lerp(b.target, e) });
       if (tw.t >= 1) this.tween = null;
+      moving = true;
     }
-    this.controls.update();
+    // turntable
+    this.spinWait = Math.max(0, this.spinWait - dt);
+    const goal = this.spin.on && !this.held && !this.tween && !this.spinWait ? 0.42 : 0;
+    this.spin.speed += (goal - this.spin.speed) * (1 - Math.exp(-dt / (this.held ? 0.08 : 0.55)));
+    if (!goal && Math.abs(this.spin.speed) < 0.004) this.spin.speed = 0;
+    if (this.spin.speed) {
+      const up = V(0, 1, 0), da = this.spin.speed * dt;
+      cam.position.applyAxisAngle(up, da);
+      ctl.target.applyAxisAngle(up, da);
+      moving = true;
+    }
+    if (this.spin.on) moving = true;
+    if (ctl.update(dt)) moving = true;
     if (!this.tween) this.clampView();
-    this.renderer.render(this.scene, this.camera);
+
+    // insets glide with the UI panels
+    const I = this.insets, to = this.insetsTo;
+    let gap = 0;
+    const k = 1 - Math.exp(-dt / 0.11);
+    for (const s of ['top', 'right', 'bottom', 'left']) { I[s] += (to[s] - I[s]) * k; gap = Math.max(gap, Math.abs(to[s] - I[s])); }
+    if (gap > 0) {
+      if (gap < 0.3) Object.assign(I, to);
+      this.layout();
+      this.peer?.layout();
+      this.peer?.wake();
+      moving = true;
+    }
+    if (this.set.stepTint(dt, false)) { moving = true; this.peer?.wake(); }
+    if (this.pulse.t < 1) {
+      this.pulse.t = Math.min(1, this.pulse.t + dt / 0.95);
+      moving = true;
+    }
+    return moving;
   }
 
-  resize() {
-    const w = this.container.clientWidth, h = this.container.clientHeight;
+  // One frame, drawn by hand (see `running`).
+  frame() {
+    if (this._running) { this.draw(); return; }
+    this.tween = null;
+    this.pulse.t = 1;
+    this.spin.speed = 0;
+    this.insets = { ...this.insetsTo };
+    this.controls.update();
+    this.clampView();
+    const worn = this.player.pending?.[0];      // dressed directly by a script: tint for that team
+    if (worn?.colors && worn !== this.wornTeam) { this.wornTeam = worn; if (this.lookTeam !== worn) this.set.setBackdrop({ primary: worn.colors[0], secondary: worn.colors[1] }); }
+    this.set.stepTint(0, true);
+    this.outfit++;          // the outfit may have been changed behind our back
+    this.draw({ still: true });
+  }
+
+  draw({ still = false, ratio = null } = {}) {
+    const { w, h } = this.size;
     if (!w || !h) return;
-    this.renderer.setSize(w, h, false);
-    this.camera.aspect = w / h;
-    // keep the whole player in frame on tall, narrow viewports
-    this.camera.fov = w / h < 0.62 ? 28 * Math.min(1.5, 0.62 / (w / h)) : 28;
-    this.camera.updateProjectionMatrix();
+    const r = this.renderer;
+    const q = still ? STILL : LEVELS[quality.level];
+    const pr = ratio ?? Math.min(window.devicePixelRatio || 1, q.dpr, Math.sqrt((q.pixels * (this.peer && !still ? 0.55 : 1)) / (w * h)));
+    const pw = Math.max(1, Math.round(w * pr)), ph = Math.max(1, Math.round(h * pr));
+    if (r.domElement.width !== pw || r.domElement.height !== ph) {
+      r.setPixelRatio(1);
+      r.setSize(pw, ph, false);
+    }
+    if (this.lastQ !== q) { this.post.trim(q); this.lastQ = q; }
+    r.transmissionResolutionScale = q.transmission;
+
+    // the rig follows the camera around the player
+    const az = this.controls.getAzimuthalAngle();
+    this.camera.updateMatrixWorld();
+    const p = this.pulse.t < 1 ? Math.sin(Math.PI * this.pulse.t) ** 2 : 0;
+    this.rig.rotation.y = az;
+    this.rig.updateMatrixWorld(true);
+    // during a change of clothes the reflections sweep across him and the rims flare
+    const sweep = this.pulse.t < 1 ? (1 - ease(this.pulse.t)) * -1.15 : 0;
+    this.scene.environmentRotation.y = az + sweep;
+    this.rimL.intensity = RIM_L * (1 + 0.9 * p);
+    this.rimR.intensity = RIM_R * (1 + 0.9 * p);
+    // the coloured haze behind him spills a little into the edge light
+    const haze = this.set.tint.a, peak = Math.max(haze.r, haze.g, haze.b, 1e-3);
+    this.rimL.color.setRGB(haze.r / peak, haze.g / peak, haze.b / peak).lerp(RIM, 0.86);
+    this.rimR.color.copy(this.rimL.color);
+
+    const shadowKey = `${az.toFixed(4)}|${this.outfit}`;
+    if (shadowKey !== this.shadowKey) { this.shadowKey = shadowKey; r.shadowMap.needsUpdate = true; }
+    if (this.player.loaded && this.baked !== this.outfit) {
+      this.baked = this.outfit;
+      this.scene.updateMatrixWorld();
+      this.set.bakeOcclusion(this.scene);
+    }
+
+    const local = this.camera.position.clone().applyMatrix4(new THREE.Matrix4().copy(this.rig.matrixWorld).invert());
+    let spots = new THREE.Vector4(this.shear * local.z, 0, 0, 0), peerTint = null;
+    if (this.peer) {
+      const o = this.peer, oz = o.camera.position.distanceTo(V(0, o.camera.position.y, 0));
+      spots.y = o.shear * oz;
+      peerTint = o.set.tint;
+    }
+    // looking down at the shoes, or from the side of the frame, there is floor to reflect in
+    const reflect = q.reflect > 0 && this.player.loaded;
+    if (reflect) this.set.renderReflection(this.scene, this.camera, this.player, pw, ph, q.reflect);
+    this.set.update({ camera: this.camera, rig: this.rig, key: this.key, shear: this.shear, spots, peerTint, pulse: p, bankX: this.bankX, reflect });
+    this.frameEdges();
+    this.post.render(this.scene, this.camera, pw, ph, q);
+    this.drawnOnce = true;
+    this.stillDrawn = still;
+    // the neighbour draws part of this player's light, and opens or closes the seam between them
+    const t = this.set.tint.a, shared = [this.controls.getDistance(), this.camera.position.y, this.shear, t.r, t.g, t.b].map((x) => x.toFixed(3)).join();
+    if (shared !== this.shared) { this.shared = shared; this.peer?.wake(80); }
   }
 
-  setUniform(team, sel, player) {
-    this.player.setUniform(team, sel, player);
-  }
-
-  snapshot() {
-    this.renderer.render(this.scene, this.camera);
-    return this.renderer.domElement.toDataURL('image/png');
-  }
-
-  dispose() {
-    this.running = false;
-    this.resizeObserver.disconnect();
-    this.player.disposeUniform();
-    this.renderer.dispose();
-    this.renderer.domElement.remove();
+  // Fades to the page colour. In a matchup the shared edge stays open unless
+  // the two cameras differ (one zoomed in), when the seam is melted instead.
+  frameEdges() {
+    const F = this.post.m.final.uniforms;
+    let l = 0, r = 0;
+    const wl = 0.11, wr = 0.11;
+    if (this.peer) {
+      const a = this.camera.position, b = this.peer.camera.position;
+      const da = this.controls.getDistance(), db = this.peer.controls.getDistance();
+      const off = Math.min(1, Math.abs(Math.log(da / db)) * 2.5 + Math.abs(a.y - b.y) * 0.9 + Math.abs(this.controls.getPolarAngle() - this.peer.controls.getPolarAngle()) * 3);
+      if (this.side < 0) r = off; else l = off;
+    }
+    F.uEdge.value.set(wl, wr, 0.13, 0.08);
+    F.uEdgeAmt.value.set(l, r, 0.6, 0.5);
   }
 }
