@@ -1338,77 +1338,90 @@ export const TEAMS = [
   })(),
 
   (() => {
-    const R = '#A6192E', PEW = '#34302B', BK = '#0A0A08', OR = '#FF7900';
+    const R = '#BE1522', PEW = '#34302B', BK = '#0A0A08', OR = '#FF7900';
+    // Creamsicle throwback inks
+    const TR = '#C8102E', TO = '#F47C2A', TM = '#F0963A';
+    // pants stripe: red with hairline orange edges between black bands
+    const side = sym([BK, 1.1], [OR, 0.25], [R, 2.2]);
     // chest wordmark: the red letter layer of the BUCCANEERS wordmark, tinted flat (the jersey lettering is one colour)
     const word = (c) => ({ img: `TB_word_name@${c}`, h: 0.03 });
     return {
       id: 'TB', city: 'Tampa Bay', name: 'Buccaneers', conf: 'NFC', div: 'South',
       colors: [R, PEW, OR], font: 'bucs',
       helmets: [
-        { id: 'pewter', nameplate: { bg: W, fg: '#D50A0A', text: 'BUCS', rear: { bg: W, fg: '#D50A0A', text: ' ' } }, name: 'Pewter', tag: 'Primary', shell: PEW, finish: 'metallic', mask: BK, stripe: null, logo: { img: 'TB', faces: 'left', size: 0.15, at: [0.46, 0.22] } },
-        { id: 'creamsicle', name: 'Creamsicle White', tag: 'Throwback', shell: W, finish: 'gloss', mask: OR, stripe: sym([R, 0.5], [OR, 2.6]),
+        { id: 'pewter', nameplate: { bg: W, fg: '#D50A0A', text: 'BUCS', rear: { bg: W, fg: '#D50A0A', text: 'BUCCANEERS' } }, name: 'Pewter', tag: 'Primary', shell: PEW, finish: 'metallic', mask: BK, stripe: null, logo: { img: 'TB', faces: 'left', size: 0.15, at: [0.46, 0.22] } },
+        { id: 'creamsicle', nameplate: { bg: W, fg: TR, text: ' ', rear: { bg: W, fg: TR, text: 'BUCCANEERS' } }, name: 'Creamsicle White', tag: 'Throwback', shell: W, finish: 'gloss', mask: TM, stripe: sym([TR, 1.3], [TM, 2.4]),
           logo: { img: 'TB_tb', faces: 'left', size: 0.14, at: [0.5, 0.28] } },
       ],
       jerseys: [
-        // black bar in the V-neck trim, black sleeve cuffs, white numbers edged in orange then black
-        { id: 'red', name: 'Red', tag: 'Home', base: R, num: [W, OR, BK], numO: [0.025, 0.03], numStyle: 'twill', tv: 'shoulder', plateOutline: [BK], word: word(BK), sleeveLogo: 'TB', swoosh: W,
-          collar: [[R, 0.8], [BK, 1.2], [R, 1]], sleeve: { stripes: [[BK, 3]], from: 0 } },
+        // black piping at the neck edge, black sleeve cuffs, white numbers edged in orange then black
+        { id: 'red', name: 'Red', tag: 'Home', base: R, num: [W, OR, BK], numO: [0.025, 0.03], numStyle: 'twill', tv: 'shoulder', word: word(BK), sleeveLogo: 'TB', swoosh: W,
+          collar: [[BK, 1.1], [R, 1.9]], sleeve: { stripes: [[BK, 3]], from: 0 } },
         { id: 'white', name: 'White', tag: 'Road', base: W, num: [R, OR, BK], numO: [0.025, 0.03], numStyle: 'twill', tv: 'shoulder', plateColor: BK, word: word(BK), sleeveLogo: 'TB', swoosh: R,
-          collar: [[W, 0.8], [BK, 1.2], [W, 1]], sleeve: { stripes: [[BK, 3]], from: 0 } },
+          collar: [[BK, 1.1], [W, 1.9]], sleeve: { stripes: [[BK, 3]], from: 0 } },
         { id: 'pewter', name: 'Pewter', tag: 'Alternate', debut: '2026-12-20', base: PEW, num: [W, R], numO: [0.03, 0], numStyle: 'twill', tv: 'shoulder', word: word(R), sleeveLogo: 'TB', swoosh: R,
-          collar: [[PEW, 0.8], [R, 1.2], [PEW, 1]], sleeve: { stripes: [[R, 3]], from: 0 } },
-        { id: 'creamwhite', name: 'Creamsicle White', tag: 'Throwback', debut: '2026-12-06', base: W, num: [OR, R], numO: [0.025, 0], numStyle: 'twill', font: 'block', tv: 'sleeve', swoosh: OR,
-          sleeve: { stripes: [[OR, 1.6], [R, 0.35]], from: 1 } },
+          collar: [[R, 1.1], [PEW, 1.9]], sleeve: { stripes: [[R, 3]], from: 0 } },
+        { id: 'creamwhite', name: 'Creamsicle White', tag: 'Throwback', debut: '2026-12-06', base: W, num: [TO, TR], numO: [0.03, 0], numStyle: 'twill', font: 'block', plateOutline: [TR], tv: 'sleeve', swoosh: TR,
+          neckTag: { s: 'HEY! HEY! TAMPA BAY!', c: TO, font: 'slab', at: 'inside' }, sleeve: { stripes: sym([TR, 1.1], [TO, 2]), from: 0 } },
       ],
       pants: [
-        { id: 'white', name: 'White', base: W, stripe: [[R, 0.8], [OR, 0.6], [BK, 0.9]], swoosh: R },
-        { id: 'pewter', name: 'Pewter', base: PEW, stripe: [[R, 0.8], [OR, 0.6], [BK, 0.9]], swoosh: R },
-        { id: 'pewteralt', name: 'Pewter (Red/White)', base: PEW, stripe: [[W, 0.4], [R, 0.9]], swoosh: R },
-        { id: 'creamsicle', name: 'Creamsicle White', tag: 'Throwback', base: W, stripe: [[OR, 1], [R, 0.8]], swoosh: OR },
+        { id: 'white', name: 'White', base: W, stripe: side, swoosh: R },
+        { id: 'pewter', name: 'Pewter', base: PEW, stripe: side, swoosh: R },
+        { id: 'pewteralt', name: 'Pewter (Red/White)', base: PEW, stripe: sym([R, 1.8], [W, 1.8]), stripeTaper: [1.1, 0.85], swoosh: R },
+        { id: 'creamsicle', name: 'Creamsicle White', tag: 'Throwback', base: W, stripe: sym([TR, 1.1], [TO, 2.2]), swoosh: TR },
       ],
       socks: [
         { id: 'black', name: 'Black', base: BK },
         { id: 'pewter', name: 'Pewter', base: PEW },
-        { id: 'cream', name: 'Throwback', base: W, stripes: [[R, 0.35], [OR, 1.6], [R, 0.35]], stripesFrom: 16 },
+        // one red / orange / red band just above the ankle
+        { id: 'cream', name: 'Throwback', base: W, stripes: sym([TR, 0.9], [TO, 1.9]), stripesFrom: 31 },
       ],
       looks: [
-        { name: 'Home', h: 'pewter', j: 'red', p: 'white', s: 'black', status: 'worn' },
-        { name: 'Road', h: 'pewter', j: 'white', p: 'pewter', s: 'black', status: 'worn' },
-        { name: 'All Pewter', h: 'pewter', j: 'pewter', p: 'pewteralt', s: 'pewter', debut: '2026-12-20', note: 'vs NO; red / white pants stripe, solid pewter socks' },
-        { name: 'Creamsicle Road', h: 'creamsicle', j: 'creamwhite', p: 'creamsicle', s: 'cream', debut: '2026-12-06', note: 'vs LAC (the home version sits out 2026)' },
+        { name: 'Home', h: 'pewter', j: 'red', p: 'pewter', s: 'black', status: 'worn', note: 'Nov 30 vs CAR' },
+        { name: 'Red Over White', h: 'pewter', j: 'red', p: 'white', s: 'black', status: 'worn', note: 'Oct 8 at DAL' },
+        { name: 'Road', h: 'pewter', j: 'white', p: 'pewter', s: 'black', status: 'worn', note: 'Sep 13 at CIN, Sep 27 vs MIN, Oct 25 at CAR, Nov 1 vs ATL, Nov 8 at CHI, Dec 13 at BAL' },
+        { name: 'All White', h: 'pewter', j: 'white', p: 'white', s: 'black', status: 'worn', note: 'Sep 20 vs CLE, Oct 4 vs GB, Oct 18 vs PIT, Nov 22 at DET' },
+        { name: 'All Pewter', h: 'pewter', j: 'pewter', p: 'pewteralt', s: 'pewter', status: 'worn', note: 'Dec 20 vs NO' },
+        { name: 'Creamsicle Road', h: 'creamsicle', j: 'creamwhite', p: 'creamsicle', s: 'cream', status: 'worn', note: 'Dec 6 vs LAC' },
       ],
     };
   })(),
 
   // ───────────────────────────── NFC WEST ─────────────────────────────
   (() => {
-    const R = '#97233F', BK = '#101010', SAND = '#F1E2CE', OR = '#E8702A', GR = '#A5ACAF', BAND = '#D9DADC';
+    const R = '#97233F', BK = '#101010', SAND = '#F1E2CE', OR = '#E8702A', GR = '#A5ACAF', SV = '#CBCDD0';
+    // Rivalries inks: a brighter red with a copper drop shadow
+    const RR = '#A81430';
     const logo = { img: 'ARI', faces: 'right', size: 0.155, at: [0.42, 0.22] };
-    // "CARDINALS" lettering band wrapped round the sleeve between two red pinstripe pairs
-    const cuff = (mid, text) => ({ stripes: [[R, 0.5], [null, 0.4], [R, 0.5], [mid, 3.4], [R, 0.5], [null, 0.4], [R, 0.5]], from: 1.5, textBand: { s: 'CARDINALS', c: text, at: 4.9 } });
+    // silver "CARDINALS" band wrapped round the sleeve, one red stripe above and one below (Dec 20 and Oct 11 2026 photos)
+    const cuff = (mid, text) => ({ stripes: sym([R, 0.9], [null, 0.7], [mid, 2.9]), from: 1, textBand: { s: 'CARDINALS', c: text, at: 4.05, h: 1.5 } });
+    // pants: wide silver stripe between two thin red ones
+    const side = (mid) => sym([R, 0.7], [null, 0.8], [mid, 2.3]);
+    // names: tall, chamfered athletic block in one colour, on a sewn bar under the cardinal head
+    const name = { plateFont: 'cardinalsPlate', plateBar: true };
     const spots = { t: 'spots', c: '#9C8B74' };
     return {
       id: 'ARI', city: 'Arizona', name: 'Cardinals', conf: 'NFC', div: 'West',
       colors: [R, BK, W], font: 'cardinals',
       helmets: [
         { id: 'white', nameplate: { bg: W, fg: '#97233F', text: 'CARDINALS', rear: { bg: W, fg: '#97233F', text: 'CARDINALS' } }, name: 'White', tag: 'Primary', shell: W, finish: 'gloss', mask: GR, stripe: null, logo },
-        { id: 'sand', name: 'Desert Sand', tag: 'Rivalries', shell: '#EAD9C0', finish: 'matte', mask: R, stripe: null, logo },
-        { id: 'black', name: 'Black', tag: 'Alternate', shell: BK, finish: 'gloss', mask: GR, stripe: null, logo },
+        { id: 'sand', nameplate: { bg: '#EFE4D2', fg: RR, text: 'ARIZONA' }, name: 'Desert Sand', tag: 'Rivalries', shell: '#EADCC6', finish: 'matte', mask: RR, stripe: null, logo },
+        { id: 'black', nameplate: { bg: W, fg: BK, text: 'ARIZONA' }, name: 'Black', tag: 'Alternate', shell: BK, finish: 'gloss', mask: BK, stripe: null, logo },
       ],
       jerseys: [
-        { id: 'red', name: 'Cardinal Red', tag: 'Home', base: R, num: [W, GR], numO: [0.03, 0], numStyle: 'twill', tv: 'shoulder', swoosh: W,
-          word: { img: 'ARI_word_city@#FFFFFF', h: 0.034 }, neckTag: { s: 'PROTECT THE NEST', c: W, at: 'inside' } },
-        { id: 'white', name: 'White', tag: 'Road', base: W, num: [R, BK], numO: [0.03, 0], numStyle: 'twill', swoosh: R, plateOutline: [BK], plateO: [0.03], neckTag: { s: 'BIRD GANG', c: R, at: 'inside' }, sleeve: cuff(BAND, BK) },
-        { id: 'black', name: 'Black', tag: 'Alternate', base: BK, num: [R, GR], numO: [0.03, 0], numStyle: 'twill', swoosh: W, neckTag: { s: 'BIRD GANG', c: R, at: 'inside' }, sleeve: cuff(W, BK) },
-        // Rivalries: sandstorm-speckled jersey, red numbers with a copper offset shadow, Arizona flag on the sleeves
-        { id: 'desert', name: 'Desert Rivalries', tag: 'Rivalries', base: SAND, num: [R, OR], numO: [0.03, 0], numShadow: { color: OR, dx: 0.04, dy: 0.04 }, numStyle: 'twill', swoosh: R,
-          word: { img: 'ARI_word_city@#97233F', h: 0.034 }, pattern: spots, sleevePatch: { t: 'azflag' }, neckTag: { s: '★', c: OR, font: 'block', at: 'inside' } },
+        { id: 'red', name: 'Cardinal Red', tag: 'Home', base: R, num: [W, GR], numO: [0.03, 0], numStyle: 'twill', tv: 'shoulder', swoosh: W, ...name,
+          word: { img: 'ARI_word_city@#FFFFFF', h: 0.034 }, neckTag: { img: 'ARI@#FFFFFF', w: 0.036 } },
+        { id: 'white', name: 'White', tag: 'Road', base: W, num: [R, BK], numO: [0.03, 0], numStyle: 'twill', swoosh: R, ...name, neckTag: { img: 'ARI', w: 0.036 }, sleeve: cuff(SV, BK) },
+        { id: 'black', name: 'Black', tag: 'Alternate', base: BK, num: [R, '#DADCDE'], numO: [0.03, 0], numStyle: 'twill', swoosh: W, ...name, neckTag: { img: 'ARI@#97233F', w: 0.036 }, sleeve: cuff('#DADCDE', BK) },
+        // Rivalries: sandstorm-speckled jersey, red numbers with a copper shadow down and to the left, Arizona flag on the sleeves
+        { id: 'desert', name: 'Desert Rivalries', tag: 'Rivalries', base: SAND, num: [RR], numShadow: { color: OR, dx: -0.045, dy: 0.03 }, numStyle: 'twill', swoosh: RR, ...name,
+          word: { img: 'ARI_word_city@#A81430', h: 0.034 }, pattern: spots, sleevePatch: { t: 'azflag' }, neckTag: { img: 'ARI@#A81430', w: 0.036 } },
       ],
       pants: [
         { id: 'red', name: 'Red', base: R, swoosh: W },
-        { id: 'white', name: 'White', base: W, stripe: [[GR, 0.8], [null, 0.4], [R, 0.8]], swoosh: R },
-        { id: 'black', name: 'Black', base: BK, stripe: [[GR, 0.8], [null, 0.4], [R, 0.8]], swoosh: W },
-        { id: 'sand', name: 'Desert Sand', tag: 'Rivalries', base: SAND, stripe: [[R, 0.9], [OR, 0.5]], pattern: spots, swoosh: R },
+        { id: 'white', name: 'White', base: W, stripe: side(SV), swoosh: R },
+        { id: 'black', name: 'Black', base: BK, stripe: side('#DADCDE'), swoosh: W },
+        { id: 'sand', name: 'Desert Sand', tag: 'Rivalries', base: SAND, stripe: [[OR, 1.1], [RR, 3.2]], pattern: spots, swoosh: RR },
       ],
       socks: [
         { id: 'red', name: 'Red', base: R },
@@ -1416,10 +1429,10 @@ export const TEAMS = [
         { id: 'black', name: 'Black', base: BK },
       ],
       looks: [
-        { name: 'All Red', h: 'white', j: 'red', p: 'red', s: 'red', status: 'worn', note: 'Seven games, home and road' },
-        { name: 'All White', h: 'white', j: 'white', p: 'white', s: 'white', status: 'worn' },
+        { name: 'All Red', h: 'white', j: 'red', p: 'red', s: 'red', status: 'worn', note: 'Oct 25 vs DEN, Nov 1 at DAL, Nov 15 at LAR, Dec 6 vs PHI; next Dec 27 at NO' },
+        { name: 'All White', h: 'white', j: 'white', p: 'white', s: 'white', status: 'worn', note: 'Seven games, home and road; last Dec 20 vs NYJ' },
         { name: 'All Black', h: 'black', j: 'black', p: 'black', s: 'black', status: 'worn', note: 'Oct 11 vs DET, Nov 29 vs WAS' },
-        { name: 'Desert Rivalries', h: 'sand', j: 'desert', p: 'sand', s: 'red', status: 'worn', note: 'Rivalries set; Sep 20 vs SEA' },
+        { name: 'Rivalries', h: 'sand', j: 'desert', p: 'sand', s: 'red', status: 'worn', note: 'Sep 20 vs SEA' },
       ],
     };
   })(),
@@ -1431,15 +1444,16 @@ export const TEAMS = [
     // Royal and Midnight jerseys: royal sleeve, Sol horn. White jersey: Sol sleeve, royal horn.
     // Every 2026 horn carries a thin ridge line in the sleeve colour inside its top limb.
     const rams = (cap, horn, sleeve = { cap, top: [cap, 0] }, weight = 1.1) => ({ sleeve, shoulder: { t: 'sleevehorn', fill: horn, line: cap, weight, at: 'outer', along: 0.02, lift: 0.4, minDot: 0.05, size: 0.25 } });
-    // 2026: a Sol "LA" monogram on royal backing sits over the back of the collar
-    const neck = { s: 'LA', c: ROY, bg: SOL, font: 'block' };
+    // 2026: a Sol "LA" monogram on a royal tab sits over the back of the collar
+    const neck = { s: 'LA', c: SOL, bg: ROY, font: 'block' };
+    const bumper = { bg: W, fg: ROY, text: 'RAMS', rear: { bg: W, fg: ROY, text: 'LOS ANGELES' } };
     return {
       id: 'LAR', city: 'Los Angeles', name: 'Rams', conf: 'NFC', div: 'West',
       colors: [ROY, SOL, W], font: 'rams',
       helmets: [
-        { id: 'royal', nameplate: { bg: W, fg: '#003594', text: 'RAMS', rear: { bg: W, fg: '#003594', text: ' ' } }, name: 'Royal Horns', tag: 'Primary', shell: ROY, finish: 'gloss', mask: ROY, stripe: null, logo: ramhorn(SOL) },
+        { id: 'royal', nameplate: bumper, name: 'Royal Horns', tag: 'Primary', shell: ROY, finish: 'gloss', mask: ROY, stripe: null, logo: ramhorn(SOL) },
         { id: 'black', name: 'Midnight Black', tag: 'Rivalries', shell: BK, finish: 'gloss', mask: BK, stripe: null, logo: ramhorn(SOL) },
-        { id: 'fearsome', name: 'Fearsome White Horns', tag: 'New 2026', debut: '2026-11-25', shell: ROY, finish: 'gloss', mask: W, stripe: null, logo: ramhorn(W) },
+        { id: 'fearsome', nameplate: bumper, name: 'Fearsome White Horns', tag: 'New 2026', debut: '2026-11-25', shell: ROY, finish: 'gloss', mask: W, stripe: null, logo: ramhorn(W) },
       ],
       jerseys: [
         // 2026 refresh: solid (gradient-free) numbers, no chest tag, horn sleeves on both primaries
@@ -1451,17 +1465,18 @@ export const TEAMS = [
           ...rams(ROY, SOL, { cap: BK, top: [ROY, 9, 6] }, 1.2) },
         // Fearsome Foursome tribute: royal horns over the shoulders, TV numbers on the sleeves, black names
         { id: 'fearsome', name: 'Fearsome White', tag: 'New 2026', debut: '2026-11-25', base: W, num: [ROY, BK], numO: [0.03, 0], font: 'block', numStyle: 'twill', tv: 'sleeve', swoosh: BK,
-          plateColor: BK, plateOutline: [], plateBar: true, sweep: { t: 'horn', c: ROY, lift: 0.7 } },
-        // 1951 championship tribute: royal satin triple stripes on a Sol jersey
-        { id: 'sol', name: 'Classic Sol', tag: '75th Anniversary', base: SOL, num: [ROY], font: 'block', numStyle: 'twill', neckTag: neck, swoosh: ROY, sleeve: { stripes: rep(ROY, 1, 0.7, 3), from: 3 } },
+          plateColor: BK, plateOutline: [], plateFont: 'falconsPlate', plateBar: true, neckTag: { ...neck, c: W }, sweep: { t: 'horn', c: ROY, lift: 0.7 } },
+        // 1951 championship tribute: a broad royal satin sleeve band between two thin ones on a Sol jersey
+        { id: 'sol', name: 'Classic Sol', tag: '75th Anniversary', base: SOL, num: [ROY], font: 'block', numStyle: 'twill', plateFont: 'falconsPlate', plateBar: true, neckTag: neck, swoosh: ROY, sleeve: { stripes: sym([ROY, 0.9], [null, 0.5], [ROY, 3.1]), from: 1 } },
       ],
       pants: [
-        { id: 'sol', name: 'Sol', base: SOL, stripe: [[ROY, 1], [W, 0.4]], swoosh: ROY },
-        { id: 'white', name: 'White', tag: 'New 2026', base: W, stripe: [[ROY, 0.5], [SOL, 0.8]], swoosh: ROY },
-        { id: 'royal', name: 'Royal', base: ROY, stripe: [[W, 0.6], [SOL, 0.9]], swoosh: W },
-        { id: 'black', name: 'Midnight', tag: 'Rivalries', base: BK, stripe: [[SOL, 0.7], [ROY, 0.6]], swoosh: W },
-        { id: 'fearsome', name: 'Fearsome White', debut: '2026-11-25', base: W, stripe: sym([BK, 0.3], [ROY, 1.8]), swoosh: BK },
-        { id: 'classic', name: 'Classic Sol White', tag: '75th Anniversary', base: W, stripe: sym([ROY, 0.5], [SOL, 0.8]), swoosh: ROY },
+        // two-colour side stripes: the thin colour sits in front of the wide one (Nov 1 and Dec 20 2026 photos)
+        { id: 'sol', name: 'Sol', base: SOL, stripe: [[W, 1.4], [ROY, 3.2]], swoosh: ROY },
+        { id: 'white', name: 'White', tag: 'New 2026', base: W, stripe: [[SOL, 1.4], [ROY, 3.2]], swoosh: ROY },
+        { id: 'royal', name: 'Royal', base: ROY, stripe: [[W, 1.4], [SOL, 3.2]], swoosh: W },
+        { id: 'black', name: 'Midnight', tag: 'Rivalries', base: BK, stripe: [[SOL, 1.2], [ROY, 3.1]], swoosh: W },
+        { id: 'fearsome', name: 'Fearsome White', debut: '2026-11-25', base: W, stripe: [[BK, 0.4], [ROY, 4.4]], swoosh: BK },
+        { id: 'classic', name: 'Classic Sol White', tag: '75th Anniversary', base: W, stripe: sym([ROY, 1.1], [SOL, 2.5]), swoosh: ROY },
       ],
       socks: [
         { id: 'royal', name: 'Royal', base: ROY },
@@ -1469,11 +1484,12 @@ export const TEAMS = [
         { id: 'black', name: 'Black', base: BK },
       ],
       looks: [
-        { name: 'Home', h: 'royal', j: 'royal', p: 'sol', s: 'royal', status: 'worn', note: 'Royal jersey five times in 2026' },
-        { name: 'Road', h: 'royal', j: 'white', p: 'white', s: 'white', status: 'worn', note: 'White jersey eight times in 2026' },
-        { name: 'Midnight Mode', h: 'black', j: 'midnight', p: 'black', s: 'black', status: 'worn', note: 'Rivalries set; Christmas night at SEA' },
-        { name: 'Fearsome White', h: 'fearsome', j: 'fearsome', p: 'fearsome', s: 'white', debut: '2026-11-25', note: 'Thanksgiving Eve vs GB' },
-        { name: 'Classic Sol', h: 'royal', j: 'sol', p: 'classic', s: 'royal', status: 'worn', note: 'Sep 21 vs NYG, Dec 3 vs KC' },
+        { name: 'Home', h: 'royal', j: 'royal', p: 'sol', s: 'royal', status: 'worn', note: 'Sep 10 vs SF in Melbourne, Oct 12 vs BUF, Oct 18 vs ARI, Nov 1 vs LAC' },
+        { name: 'White Over Royal', h: 'royal', j: 'white', p: 'royal', s: 'royal', status: 'worn', note: 'Oct 4 at PHI, Oct 25 at LV, Nov 8 at WAS, Dec 13 at SF' },
+        { name: 'All White', h: 'royal', j: 'white', p: 'white', s: 'white', status: 'worn', note: 'Sep 27 at DEN, Nov 15 vs ARI, Dec 20 vs DAL' },
+        { name: 'Classic Sol', h: 'royal', j: 'sol', p: 'classic', s: 'white', status: 'worn', note: 'Sep 21 vs NYG, Dec 3 vs KC' },
+        { name: 'Fearsome White', h: 'fearsome', j: 'fearsome', p: 'fearsome', s: 'white', status: 'worn', note: 'Nov 25 vs GB (Thanksgiving Eve)' },
+        { name: 'Midnight Mode', h: 'black', j: 'midnight', p: 'black', s: 'black', status: 'worn', note: 'Rivalries set from 2025; next Dec 25 at SEA' },
       ],
     };
   })(),

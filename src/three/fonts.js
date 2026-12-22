@@ -55,6 +55,8 @@ export const NUMBER_FONTS = {
   falconsPlate: { family: '"Big Shoulders Display", "Arial Narrow", Impact, sans-serif', weight: 800, scaleX: 0.96 },
   // Saints 2026 nameplate: heavy condensed gothic with oval O and straight stems
   saintsPlate: { family: '"Oswald", "Arial Narrow", Impact, sans-serif', weight: 700, scaleX: 0.92 },
+  // Cardinals nameplate: tall block with chamfered corners, a little wider than the Falcons'
+  cardinalsPlate: { family: '"Big Shoulders Display", "Arial Narrow", Impact, sans-serif', weight: 800, scaleX: 1.12 },
 
 };
 
@@ -77,7 +79,7 @@ const LETTERS = {
   falcons: 'falconsPlate',
   saints: 'saintsPlate',
   bucs: 'plate',
-  panthers: 'plate', cardinals: 'roundBlock', niners: 'plate', seahawks: 'plate',
+  panthers: 'plate', cardinals: 'cardinalsPlate', niners: 'plate', seahawks: 'plate',
 
 };
 export function letterFont(style) {
