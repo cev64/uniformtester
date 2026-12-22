@@ -4,7 +4,7 @@ import { Player } from './player.js';
 import { buildEnvironment } from './stage-env.js';
 import { StageSet } from './stage-set.js';
 import { StagePost, untone } from './stage-post.js';
-import { LEVELS, STILL, quality, guessLevel, FrameWatch } from './stage-quality.js';
+import { LEVELS, STILL, RES, quality, guessLevel, FrameWatch } from './stage-quality.js';
 
 // ─── cameras ──────────────────────────────────────────────────────────
 //
@@ -552,7 +552,7 @@ export class Stage {
     if (!w || !h) return;
     const r = this.renderer;
     const q = still ? STILL : LEVELS[quality.level];
-    const pr = ratio ?? Math.min(window.devicePixelRatio || 1, q.dpr, Math.sqrt((q.pixels * (this.peer && !still ? 0.55 : 1)) / (w * h)));
+    const pr = ratio ?? q.scale * Math.min(window.devicePixelRatio || 1, RES.dpr, Math.sqrt(RES.pixels / (w * h)));
     const pw = Math.max(1, Math.round(w * pr)), ph = Math.max(1, Math.round(h * pr));
     if (r.domElement.width !== pw || r.domElement.height !== ph) {
       r.setPixelRatio(1);
