@@ -15,6 +15,8 @@ socks, on a player under stadium lights.
   shows a rendered picture of every option.
 - **Combo status**: *Worn* (with the games), *Announced* (flips by itself once
   the debut date passes) or *Fantasy* (real pieces, never worn together).
+- **Super Bowl patch**: switch it on, pick any of the 61 logos and the side of the
+  chest. Until a side is picked it goes where the jersey has room.
 - Own number and name, skin tone, glove and cleat colours, camera angles and a
   turntable. Drag to orbit, scroll or pinch to zoom.
 - Works with mouse, touch, keyboard and gamepad. *Save image* exports the
@@ -49,7 +51,7 @@ Plain JavaScript + [three.js](https://threejs.org), bundled with Vite.
 | `src/three/player.js` | Loads the player, dresses him and places numbers, names and logos |
 | `src/three/project.js` | Decals cut from the garment's own mesh, so they follow every fold |
 | `src/three/body.js`, `src/three/fabric.js` | Materials: skin, gloves, cleats; knit, twill and rib cloth |
-| `src/three/garments.js`, `src/three/graphics.js`, `src/three/paint.js` | Painters for jerseys, sleeves, collars, pants, socks and drawn marks |
+| `src/three/garments.js`, `src/three/graphics.js`, `src/three/paint.js` | Painters for jerseys, sleeves, pants, socks and drawn marks |
 | `src/three/surface.js` | Where each texel of a garment sits on the body (stripes at true height) |
 | `src/three/numerals.js`, `src/three/fonts.js` | Per-team numeral styles; lettering fonts |
 | `src/three/applique.js`, `src/three/sdf.js` | Numbers, letters and logos as twill, pressed film or embroidery |
@@ -61,21 +63,28 @@ Plain JavaScript + [three.js](https://threejs.org), bundled with Vite.
   [MakeHuman](https://github.com/makehumancommunity/makehuman) assets (CC0),
   with slim modern shoulder pads under a tucked jersey. The jersey's folds
   (armpit tension, drag lines, gathers at the waist) are modelled, not painted;
-  the collar is a real knit band; gloves, wristbands and Nike Vapor-style cleats
+  the collar is Nike's flat Vapor F.U.S.E. band with its V insert (or the older
+  knit collar for the Packers); gloves, wristbands and Nike Vapor-style cleats
   are separate meshes. About 155k triangles.
 - **Helmet**: a Riddell SpeedFlex modelled from product photography: flex panel,
   vents, bumpers, SpeedFlex facemasks (`maskStyle`: `2BD`, `2EG`, `3BD`) on clear
   clips, chin strap, liner and pads. Paint comes as gloss, matte, satin, metallic
   or chrome under a clear coat; logos and numbers are vinyl that wraps the shell.
 - **Stage**: a dark stadium lit by floods and ribbon boards in the team's
-  colours, with a polished floor. Quality steps down by itself on slow devices,
+  colours, with a polished floor. Slow devices give up effects (contact shading,
+  reflections, glow), not sharpness: a moving picture is as sharp as a still one
+  until even that is too slow (`stage-quality.js`),
   and the picture stops redrawing when nothing moves.
 - **Numbers**: `src/three/numerals.js` draws jersey numbers as tackle-twill
-  shapes rather than typing them in a font. Each team has a style (pro block,
-  octagonal footed, round, Bears condensed, Steelers italic rounds, Vikings,
-  Chargers italic, Rams, ...) with real stacked outlines, drop shadows and
-  printed textures (Seahawks feathers, Lions carbon fibre, perforated
-  Rivalries numbers, Jaguars spots).
+  shapes from outlines traced off game-worn jerseys, one digit set per team and
+  one more for each throwback or Rivalries jersey that has its own. Outlines
+  are stacked and mitred like cut cloth, with block shadows and printed textures
+  (Seahawks feathers, Lions carbon fibre, perforated numbers, Jaguars spots).
+  Names on the back have drawn letter sets per team as well.
+- **Super Bowl patch**: `src/three/patch.js` turns the logo artwork into moulded
+  chrome on a clear plastic base (relief, sunk lettering, transparent inks over
+  metal, its own reflections); `src/data/superbowls.js` lists the games. Games
+  before XLV wear an embroidered patch.
 - **Uniforms**: stripes, collars, panels (yokes, raglan panels, V-bands,
   fins, sleeve text bands, knotwork, diamond plate) and numbers are painted
   per team at real sizes; logos, the NFL shield and swooshes are projected
@@ -112,9 +121,11 @@ or look announced but not yet worn.
   value, a grout colour for tiled stripes.
 - **Jerseys, front** (`jerseys[]`): `base`, `num: [fill, outline, outer]` with
   `numO` outline widths, `font`, `numStyle` (`twill | pressed | embroidered |
-  print`), `collar` bands, `tv` (TV numbers on the `shoulder` or `sleeve`),
+  print`), `numGap` (gap between shield and number), `wordPos` (where the wordmark sits
+  in that gap, 0 to 1), `collar` (stripes and seams, documented at the top of
+  `src/three/collar.js`), `frost`, `tv` (TV numbers on the `shoulder` or `sleeve`),
   `sleeve` (cap, top colour with optional halftone fade, `stripes`, `from`,
-  `pattern`), `loop`/`loopPattern`/`loopAt` arm-top stripes, `panels`
+  `pattern`, `wedge` horn, `art`), `loop`/`loopPattern`/`loopAt` arm-top stripes, `panels`
   (`yoke, sides, neck, vbars, wing, shapes`), `sweep` (raglan, horn and bullhorn
   graphics across the sleeve seam), `collarFeathers`, `fade`, `swoosh`,
   `jockTag`, and chest graphics: `word` (text or `img` wordmark),
@@ -164,7 +175,7 @@ node tools/shoot.mjs --team PIT --sel white,black,gold,black --number 7 --name S
 | `--skin` | Skin tone index 0 to 3 (default 0) |
 | `--url` | Use an already running dev server (for example `http://localhost:5173/`) |
 | `--bare 1` | Helmet off, to see collars |
-| `--patch` | JS run against `window.__teams` before dressing, to try data changes without editing files, e.g. `--patch "__teams.NYJ.jerseys[0].plateArch = 0.3"` |
+| `--patch` | `LX:left` (or `LVIII:right`, ...) puts on a Super Bowl patch. Anything else is JS run against `window.__teams` before dressing, to try data changes without editing files, e.g. `--patch "__teams.NYJ.jerseys[0].plateArch = 0.3"` |
 | `--out` | Output folder (default `shots/`, git-ignored) |
 
 `--w`/`--h` (canvas size, default 900 x 1100) and `--settle` (ms to wait
@@ -212,6 +223,8 @@ MAKEHUMAN_DATA=<dir>/makehuman/data npm run build:model
 4. `gltf-transform meshopt` on both `.glb` files into `public/models/`
    (the app loads them with the meshopt decoder).
 5. Copies `player.json`, `helmet.json` and `helmet_detail.png` to `public/models/`.
+6. `tools/build_collar.mjs`: replaces the collars in `player.glb`. Run it alone
+   (`node tools/build_collar.mjs`) after changing only the collar's shape.
 
 Helpers that are not part of that script:
 
@@ -232,7 +245,10 @@ Helpers that are not part of that script:
 
 `public/logos/<KEY>.png` are cleaned renders of Wikimedia artwork (never
 redrawn); the data refers to them by key, and `KEY@#hex` tints a one-colour
-mark at runtime. Scripts in `research/` (Python 3 with Pillow, NumPy, SciPy):
+mark at runtime. A few chest wordmarks that exist nowhere as artwork (Texans,
+Titans, Jaguars script, Lions and Bills Rivalries, 49ers, Vikings Rivalries, Bears
+GHS) were cut from product photos of the jerseys, and some marks were supplied by
+the site's owner; the manifest says which. Scripts in `research/` (Python 3 with Pillow, NumPy, SciPy):
 
 - `download.py`: one-off fetch of the 32 team uniform sheets (to
   `uniforms/`) and the primary logos (to `logos/`), relative to the current directory.

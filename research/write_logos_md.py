@@ -22,6 +22,7 @@ rows.sort(key=lambda r: (order.get(r[1], 99), r[0]))
 
 out = ['# Logo and wordmark library (`public/logos`)', '',
  'Every file is sourced artwork from Wikimedia (en.wikipedia.org / commons.wikimedia.org), cleaned and rasterized, never redrawn:',
+ 'Exceptions, named in the columns below: a few wordmarks cut from product photos of the jerseys, and marks supplied by the owner of the site.',
  'SVG originals are rendered with resvg (straight alpha, no matte), trimmed to the artwork bounds, edge pixels are colour-bled from the nearest',
  'solid pixel (no dark/white halos, checked on dark and light backgrounds) and saved as PNG (long side ~1024 px).',
  'Where upload.wikimedia.org rate-limited the download of the original SVG, the MediaWiki-rendered PNG of the same SVG (`thumb.php`) was used (column "render").',

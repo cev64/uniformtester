@@ -1,6 +1,7 @@
 # Logo and wordmark library (`public/logos`)
 
 Every file is sourced artwork from Wikimedia (en.wikipedia.org / commons.wikimedia.org), cleaned and rasterized, never redrawn:
+Exceptions, named in the columns below: a few wordmarks cut from product photos of the jerseys, and marks supplied by the owner of the site.
 SVG originals are rendered with resvg (straight alpha, no matte), trimmed to the artwork bounds, edge pixels are colour-bled from the nearest
 solid pixel (no dark/white halos, checked on dark and light backgrounds) and saved as PNG (long side ~1024 px).
 Where upload.wikimedia.org rate-limited the download of the original SVG, the MediaWiki-rendered PNG of the same SVG (`thumb.php`) was used (column "render").
@@ -21,6 +22,7 @@ The Super Bowl logos (`SB_<id>.webp`, from superbowl_logos.py) are saved as WebP
 |---|---|---|---|---|---|---|---|---|
 | `BUF.png` | Bills | primary logo | helmet; sleeve (Nickel City alt); pants hip | 1024x683 | svg | en:File:Buffalo_Bills_logo.svg | Fair use (non-free) | #0C3C84 #CC0C3C #FCFCFC |
 | `BUF_charge.png` | Bills | buffalo horn and streak, "The Charge" | helmet ("The Charge", new 2026) | 1536x898 | traced from uniform sheet, shaped for the helmet shell (research/trace_helmet_marks.py) |  | CC BY 4.0 or CC BY-SA 4.0 (uniform sheet, see its Commons page); mark itself trademarked | #FFFFFF #C60C30 |
+| `BUF_city.png` | Bills | Cold Front chest wordmark | chest | 1000x176 | cut from photo, flat colour, letters set level |  | Fair use (non-free) | #0531A0 |
 | `BUF_classic.png` | Bills | classic standing buffalo (1962-73) | red throwback helmet | 1024x753 | thumb.php | commons:File:Buffalo_Bills_classic_logo.svg | Public domain | #CC0C3C |
 | `BUF_word.png` | Bills | BILLS wordmark | chest above number (home/road) | 1023x263 | svg | commons:File:Buffalo_Bills_wordmark.svg | Public domain [trademarked] | #0C3C84 |
 | `MIA.png` | Dolphins | primary logo | helmet; sleeve | 1017x803 | svg | en:File:Miami_Dolphins_logo.svg | Fair use (non-free) | #FCFCFC #0C849C #FC540C |
@@ -29,6 +31,7 @@ The Super Bowl logos (`SB_<id>.webp`, from superbowl_logos.py) are saved as WebP
 | `MIA_word_city.png` | Dolphins | city line of the MIA wordmark | chest ("Dolphins" script), collar (MIAMI) | 421x63 | svg | commons:File:Miami_Dolphins_wordmark.svg | Public domain [trademarked] | #FC540C |
 | `MIA_word_name.png` | Dolphins | name line of the MIA wordmark | chest ("Dolphins" script), collar (MIAMI) | 1017x198 | svg | commons:File:Miami_Dolphins_wordmark.svg | Public domain [trademarked] | #0C9C9C |
 | `NE.png` | Patriots | primary logo | helmet (Flying Elvis); sleeve | 1014x490 | svg | en:File:New_England_Patriots_logo.svg | Fair use (non-free) | #0C243C #FCFCFC #CC0C3C #B4B4B4 |
+| `NE_mono.png` | Patriots | Nor'easter NE monogram | sleeves (Rivalries) | 900x675 | cut out of the supplied picture |  | Fair use (non-free), picture supplied by the project owner, 2026-12-22 | #FFFFFF #B8BFBE #1F2A42 |
 | `NE_ne.png` | Patriots | NE (with star) monogram | Rivalries 'Nor'easter' sleeves | 496x362 | raster | commons:File:New_England_Patriots_NE_logo.png | Public domain [trademarked] | #0C243C |
 | `NE_pat.png` | Patriots | Pat Patriot (1961-92) | throwback helmet; sleeves of the red throwback | 1024x1024 | svg | en:File:New_England_Patriots_logo_old.svg | Fair use (non-free) | #243C84 #FCFCFC #E4243C |
 | `NE_word.png` | Patriots | PATRIOTS wordmark | chest, collar | 1014x236 | thumb.php | commons:File:New_England_Patriots_wordmark.svg | Public domain [trademarked] | #0C243C |
@@ -59,17 +62,25 @@ The Super Bowl logos (`SB_<id>.webp`, from superbowl_logos.py) are saved as WebP
 | `PIT_crest.png` | Steelers | 1933 crest | 1933 throwback chest | 108x123 | cut from uniform sheet | commons:File:Pittsburgh_Steelers_Uniforms_2025.png | CC BY-SA 4.0 (uniform sheet); mark itself trademarked | #E4E4E4 #24240C #846C24 #848484 |
 | `PIT_word.png` | Steelers | Steelers bold wordmark | not worn on the 2026 jersey; helmet/sleeve alt use | 984x273 | thumb.php | commons:File:Pittsburgh_Steelers_Script.svg | Public domain [trademarked] | #0C0C0C |
 | `HOU.png` | Texans | primary logo | helmet; sleeve; pants hip | 1024x934 | svg | en:File:Houston_Texans_logo.svg | Fair use (non-free) | #0C0C24 #FCFCFC #E40C24 |
+| `HOU_25.png` | Texans | 25th season logo | chest patch (2026) | 649x532 | cut out of the announcement image | https://content.sportslogos.net/news/2026/03/houston-texans-25th-season-commemorative-logo-2026.jpg | Fair use (non-free) | #0C0C24 #F00028 #FCFCFC |
+| `HOU_city26.png` | Texans | HOUSTON chest wordmark | chest | 1000x100 | cut from photo, flat colour, letters set level |  | Fair use (non-free) | #EB0028 |
+| `HOU_htown.png` | Texans | H-TOWN chest wordmark | chest | 1000x123 | cut from photo, flat colour, letters set level |  | Fair use (non-free) | #0A79CF |
+| `HOU_name26.png` | Texans | TEXANS chest wordmark | chest | 1000x124 | cut from photo, flat colour, letters set level |  | Fair use (non-free) | #EB0028 |
 | `HOU_word.png` | Texans | HOUSTON / TEXANS wordmark | chest above number | 1013x155 | thumb.php | commons:File:Houston_Texans_wordmark.svg | Public domain [trademarked] | #0C2424 #B4243C |
 | `HOU_word_city.png` | Texans | city line of the HOU wordmark | chest above number | 479x36 | thumb.php | commons:File:Houston_Texans_wordmark.svg | Public domain [trademarked] | #B4243C |
 | `HOU_word_name.png` | Texans | name line of the HOU wordmark | chest above number | 1013x97 | thumb.php | commons:File:Houston_Texans_wordmark.svg | Public domain [trademarked] | #0C2424 |
 | `IND.png` | Colts | primary logo | helmet; sleeve | 1007x1059 | svg | commons:File:Indianapolis_Colts_logo.svg | Public domain [trademarked] | #0C3C6C #FCFCFC |
 | `IND_word.png` | Colts | COLTS wordmark (current) | chest / back collar | 1003x249 | thumb.php | commons:File:Indianapolis_Colts_new_wordmark.svg | Public domain [trademarked] | #0C3C6C |
 | `JAX.png` | Jaguars | primary logo | helmet; chest; sleeve | 1014x759 | svg | en:File:Jacksonville_Jaguars_logo.svg | Fair use (non-free) | #0C0C0C #FCFCFC #9C8424 #E49C24 |
+| `JAX_script.png` | Jaguars | Rivalries chest script | chest | 1000x302 | cut from photo, flat colour, letters set level |  | Fair use (non-free) | #101820 |
 | `JAX_tb.png` | Jaguars | 1995 Prowler jaguar | throwback helmet / sleeve | 291x236 | cut from uniform sheet | commons:File:Jacksonville_Jaguars_Uniforms_(2026).png | CC BY 4.0 (uniform sheet); mark itself trademarked | #CC9C3C #0C0C0C #FCFCFC #0C6C84 |
 | `JAX_word.png` | Jaguars | JACKSONVILLE / JAGUARS wordmark | chest above number | 1023x345 | svg | commons:File:Jacksonville_Jaguars_wordmark.svg | Public domain [trademarked] | #0C0C0C #9C8424 |
 | `JAX_word_city.png` | Jaguars | city line of the JAX wordmark | chest above number | 782x76 | svg | commons:File:Jacksonville_Jaguars_wordmark.svg | Public domain [trademarked] | #9C8424 |
 | `JAX_word_name.png` | Jaguars | name line of the JAX wordmark | chest above number | 1023x228 | svg | commons:File:Jacksonville_Jaguars_wordmark.svg | Public domain [trademarked] | #0C0C0C |
 | `TEN.png` | Titans | primary logo | helmet; sleeve | 1024x1024 | svg | en:File:Tennessee_Titans_Logo_2026.svg | Fair use (non-free) | #3C9CCC #FCFCFC #CC0C0C |
+| `TEN_city26.png` | Titans | TENNESSEE chest wordmark | chest | 1000x76 | cut from photo, flat colour, letters set level |  | Fair use (non-free) | #2F6DB5 |
+| `TEN_music.png` | Titans | Music City chest script | chest | 1000x218 | cut from photo, flat colour, letters set level |  | Fair use (non-free) | #FFFFFF |
+| `TEN_name26.png` | Titans | TITANS chest wordmark | chest | 1000x155 | cut from photo, flat colour, letters set level |  | Fair use (non-free) | #FFFFFF |
 | `TEN_word.png` | Titans | TENNESSEE / TITANS wordmark | chest above number | 1015x367 | svg | commons:File:Tennessee_Titans_wordmark.svg | Public domain [trademarked] | #0C243C #549CE4 #245484 #3C6CB4 |
 | `DEN.png` | Broncos | primary logo | helmet; sleeve | 1013x594 | svg | en:File:Denver_Broncos_logo.svg | Fair use (non-free) | #FCFCFC #0C243C #FC540C |
 | `DEN_tb.png` | Broncos | classic D with bucking horse | throwback helmet / sleeve | 129x133 | recut from full-size uniform sheet | commons:File:Denver_Broncos_Uniforms_2024-Present.png | CC BY-SA 4.0 (uniform sheet); mark itself trademarked | #FC540C #FCFCFC |
@@ -103,11 +114,14 @@ The Super Bowl logos (`SB_<id>.webp`, from superbowl_logos.py) are saved as WebP
 | `WAS_word_city.png` | Commanders | city line of the WAS wordmark | chest above number | 819x49 | thumb.php | commons:File:Washington_Commanders_wordmark.svg | Public domain [trademarked] | #540C0C |
 | `WAS_word_name.png` | Commanders | name line of the WAS wordmark | chest above number | 1015x152 | thumb.php | commons:File:Washington_Commanders_wordmark.svg | Public domain [trademarked] | #540C0C |
 | `CHI.png` | Bears | primary logo | helmet (C); sleeve | 1023x681 | svg | commons:File:Chicago_Bears_logo.svg | Public domain [trademarked] | #CC3C0C #FCFCFC #0C0C24 |
+| `CHI_GHS.png` | Bears | GHS memorial patch | chest (Rivalries) | 900x530 | cut from product photo, flat colours |  | Fair use (non-free) | #E64100 #FFFFFF #0B162A |
 | `CHI_bear.png` | Bears | Bear head | sleeve / alternate | 1024x1014 | thumb.php | en:File:Chicago_Bears_logo_primary.svg | Fair use (non-free) | #0C0C24 #E43C0C #FCFCFC |
 | `CHI_word.png` | Bears | BEARS wordmark | chest above number | 1015x145 | thumb.php | commons:File:Chicago_Bears_wordmark.svg | Public domain [trademarked] | #E43C0C |
 | `DET.png` | Lions | primary logo | helmet; sleeve | 1009x768 | svg | en:File:Detroit_Lions_logo.svg | Fair use (non-free) | #0C6CB4 #FCFCFC #B4B4B4 |
+| `DET_city26.png` | Lions | DETROIT chest wordmark | chest | 1000x225 | cut from photo, flat colour, letters set level |  | Fair use (non-free) | #0076B6 |
 | `DET_word.png` | Lions | LIONS wordmark | chest above number | 1014x268 | thumb.php | commons:File:Detroit_Lions_wordmark.svg | Public domain [trademarked] | #0C6CB4 |
 | `GB.png` | Packers | primary logo | helmet (G); sleeve | 1013x666 | svg | commons:File:Green_Bay_Packers_logo.svg | Public domain [trademarked] | #FCFCFC #243C3C |
+| `GB_mono.png` | Packers | GB monogram | chest (Rivalries) | 800x723 | cut out of the supplied picture |  | Fair use (non-free), picture supplied by the project owner, 2026-12-22 | #F2C744 |
 | `GB_word.png` | Packers | PACKERS wordmark | chest above number | 1014x299 | thumb.php | commons:File:Green_Bay_Packers_wordmark.svg | Public domain [trademarked] | #243C3C |
 | `MIN.png` | Vikings | primary logo | helmet (Viking head, horn variant on helmet); sleeve | 1008x1242 | svg | en:File:Minnesota_Vikings_logo.svg | Fair use (non-free) | #FCFCFC #FCCC24 #0C0C0C #542484 |
 | `MIN_horn.png` | Vikings | horn | helmet (purple; recoloured for Winter Warrior) | 1536x671 | traced from uniform sheet, shaped for the helmet shell (research/trace_helmet_marks.py) |  | CC BY 4.0 or CC BY-SA 4.0 (uniform sheet, see its Commons page); mark itself trademarked | #FFFFFF #0E0E10 #FFC62F |
@@ -116,6 +130,7 @@ The Super Bowl logos (`SB_<id>.webp`, from superbowl_logos.py) are saved as WebP
 | `MIN_runes.png` | Vikings | SKOL in runes | front bumper of the Rivalries helmet | 1024x317 | set in Noto Sans Runic, stroke thickened, letters spaced as on the bumper | https://www.vikings.com/news/unveiling-new-rivalries-uniform-2026 | SIL Open Font License 1.1 (Noto Sans Runic, The Noto Project Authors) | #181818 |
 | `MIN_word.png` | Vikings | VIKINGS wordmark | chest above number | 1023x331 | thumb.php | commons:File:Minnesota_Vikings_wordmark.svg | Public domain [trademarked] | #542484 #84546C #E4B43C #B48454 |
 | `MIN_word_1982.png` | Vikings | VIKINGS wordmark (1982-2003) | throwback | 1014x200 | thumb.php | commons:File:Minnesota_Vikings_wordmark_(1982_-_2003).svg | Public domain [trademarked] | #3C0C6C |
+| `MIN_word_riv.png` | Vikings | Rivalries wordmark | chest (Rivalries) | 1000x442 | cut from product photo, flat colours |  | Fair use (non-free) | #F1EAD8 |
 | `ATL.png` | Falcons | primary logo | helmet; sleeve | 1016x964 | svg | en:File:Atlanta_Falcons_logo.svg | Fair use (non-free) | #0C0C0C #FCFCFC #9CB4B4 |
 | `ATL_tb.png` | Falcons | 1966 black falcon (throwback) | throwback helmet / sleeve | 147x192 | recut from full-size uniform sheet | commons:File:Atlanta_Falcons_Uniforms_2026.png | CC BY-SA 4.0 (uniform sheet); mark itself trademarked | #242424 #FCFCFC |
 | `ATL_word.png` | Falcons | ATLANTA / FALCONS wordmark | chest above number (2026 redesign) | 1003x211 | thumb.php | commons:File:Atlanta_Falcons_wordmark.svg | Public domain [trademarked] | #0C0C0C #B4243C |
@@ -128,6 +143,8 @@ The Super Bowl logos (`SB_<id>.webp`, from superbowl_logos.py) are saved as WebP
 | `NO.png` | Saints | primary logo | helmet (fleur-de-lis); sleeve; pants hip | 1017x1240 | svg | commons:File:New_Orleans_Saints_logo.svg | Public domain [trademarked] | #0C0C0C #CCB484 #FCFCFC |
 | `NO_word.png` | Saints | SAINTS wordmark | chest above number | 1014x236 | thumb.php | commons:File:New_Orleans_Saints_wordmark.svg | Public domain [trademarked] | #0C0C0C |
 | `TB.png` | Buccaneers | primary logo | helmet (flag); sleeve | 1017x905 | svg | en:File:Tampa_Bay_Buccaneers_logo.svg | Fair use (non-free) | #9C243C #0C0C0C #B4CCCC #FCFCFC |
+| `TB_ship.png` | Buccaneers | pirate ship, black sails | sleeves (red and white jerseys) | 688x900 | cut out of the supplied picture |  | Fair use (non-free), picture supplied by the project owner, 2026-12-22 | #000000 #A71930 #B1BABF #FFFFFF |
+| `TB_ship_red.png` | Buccaneers | pirate ship, red sails | sleeves (pewter jersey) | 674x900 | cut out of the supplied picture |  | Fair use (non-free), picture supplied by the project owner, 2026-12-22 | #C8281E #000000 #B1BABF #FFFFFF |
 | `TB_tb.png` | Buccaneers | Bucco Bruce (1976-96) | throwback helmet | 285x303 | recut from full-size uniform sheet | commons:File:Tampa_Bay_Buccaneers_Uniforms_(2026).png | CC BY 4.0 (uniform sheet); mark itself trademarked | #CC0C24 #FC840C #FCFCFC |
 | `TB_word.png` | Buccaneers | TAMPA BAY / BUCCANEERS wordmark | chest above number | 1024x283 | thumb.php | commons:File:Tampa_Bay_Buccaneers_wordmark.svg | Public domain [trademarked] | #B4243C #B4B4CC |
 | `TB_word_name.png` | Buccaneers | (existing file, source not re-verified) |  | 1005x210 |  |  |  |  |
@@ -141,8 +158,12 @@ The Super Bowl logos (`SB_<id>.webp`, from superbowl_logos.py) are saved as WebP
 | `LAR_word.png` | Rams | LOS ANGELES / Rams script wordmark | chest above number | 1014x416 | thumb.php | commons:File:Los_Angeles_Rams_wordmark.svg | Public domain [trademarked] | #0C243C #FCFCFC #3C546C |
 | `LAR_word_alt.png` | Rams | LOS ANGELES / RAMS block wordmark | chest / sleeve | 1010x360 | thumb.php | commons:File:LA_Rams_wordmark.svg | Public domain [trademarked] | #0C3C9C |
 | `SF.png` | 49ers | primary logo | helmet (SF oval); sleeve | 1024x605 | svg | commons:File:San_Francisco_49ers_logo.svg | Public domain [trademarked] | #B40C0C #0C0C0C #FCFCFC #B49C54 |
+| `SF_faithful.png` | 49ers | Faithful chest script | chest | 1000x345 | cut from photo, flat colour, letters set level |  | Fair use (non-free) | #B3995D |
 | `SF_word.png` | 49ers | 49ERS wordmark | chest above number | 1015x194 | thumb.php | commons:File:San_Francisco_49ers_wordmark.svg | Public domain [trademarked] | #B40C0C #0C0C0C #84543C |
+| `SF_word_name26.png` | 49ers | 49ERS chest wordmark | chest | 1000x415 | cut from photo, flat colour, letters set level |  | Fair use (non-free) | #FFFFFF |
 | `SEA.png` | Seahawks | primary logo | helmet; sleeve | 1024x453 | svg | en:File:Seattle_Seahawks_logo.svg | Fair use (non-free) | #0C243C #FCFCFC #9CB4B4 |
+| `SEA_90.png` | Seahawks | 1983-2001 hawk with its white line | sleeves (90s throwback) | 900x498 | cut out of the supplied picture |  | Fair use (non-free), picture supplied by the project owner, 2026-12-22 | #102F82 #398245 #FFFFFF |
+| `SEA_90_helmet.png` | Seahawks | 1983-2001 hawk | helmet (90s throwback) | 900x468 | cut out of the supplied picture |  | Fair use (non-free), picture supplied by the project owner, 2026-12-22 | #102F82 #398245 #FFFFFF |
 | `SEA_word.png` | Seahawks | SEATTLE / SEAHAWKS wordmark | chest above number | 1015x156 | thumb.php | commons:File:Seattle_Seahawks_wordmark.svg | Public domain [trademarked] | #0C243C #9CB4B4 |
 | `SEA_word_city.png` | Seahawks | city line of the SEA wordmark | chest above number | 638x43 | thumb.php | commons:File:Seattle_Seahawks_wordmark.svg | Public domain [trademarked] | #B4B4B4 |
 | `SEA_word_name.png` | Seahawks | name line of the SEA wordmark | chest above number | 1015x108 | thumb.php | commons:File:Seattle_Seahawks_wordmark.svg | Public domain [trademarked] | #0C243C |

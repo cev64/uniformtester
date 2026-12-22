@@ -15,8 +15,9 @@ where they disagree with this file, this file wins.
 
 ## 2. State
 
-Rebuilt in this round: the player, the cloth and its folds, collars, the helmet, the stage and light,
-the interface, and a photo check of all 32 teams. The README describes how each part works;
+Latest round: digits, names, wordmarks, patches and collars of every team checked against photos; collars
+rebuilt as the real Vapor F.U.S.E. band; the Super Bowl patch; no loss of sharpness in motion.
+Before that: the player, cloth, helmet, stage and interface. The README describes how each part works;
 the header of `src/data/teams.js` documents every data field, `src/three/helmet.js` the helmet's.
 
 Superseded from earlier rounds: the "accepted" helmet and player, the turf, the belt and the towel
@@ -47,21 +48,36 @@ Superseded from earlier rounds: the "accepted" helmet and player, the turf, the 
 - **Wordmarks from artwork** default to embroidery; twill stitching is too coarse for small letters.
 - Phrases printed inside the collar are hidden by the neck on a dressed player, as in life.
 
+- **Chest sizes are relative to the NFL shield**, 0.03 m wide in the model: measure a mark in a straight-on photo as a
+  multiple of the shield. Chest numbers are 0.23 m high.
+- **Decals are pulled toward the camera** (`userData.pull` in `player.js`), so anything solid lying on the jersey, like
+  the Super Bowl patch, must draw after them (`transparent: true` and a higher `renderOrder`).
+- **Collar and yoke** come from `tools/build_collar.mjs`; `build_player.py` alone leaves the old collar in.
+- The Browns 1946, Packers and most throwbacks have their own digit sets: check `font` before changing a team's digits.
+
 ## 5. Open
 
 **Artwork nobody could source** (never draw it: ask the user for a file, then add it to `public/logos`)
-- TB pirate ship; SEA 1983 throwback head; NO 60th, SF 80th and HOU 25th season patches; LAR Thanksgiving patch.
-- JAX Prowler cat, GB and NE monograms (NE Nor'easter sleeves use slab letters), TEN "WE" tag, IND "C".
+- NO 60th and SF 80th season patches; Thanksgiving patches (DAL, DET, PHI, LAR).
+- PHI half-kelly bird; HOU Rivalries "H"; JAX Prowler sleeve jaguar; CLE 1946 orange end bands; TEN "WE" tag; IND "C".
 - `PHI_tb` is cut off at its right edge; BAL's sleeve crest is a drawn stand-in with a square top.
 
 **Known gaps**
 - DEN "5280" on the pants stripe, GB ear-hole stitching, one-game and captain patches are not modelled.
-- MIN Rivalries wordmark and the script bumpers (JAX "Duuuval") use a similar font.
-- BUF collar bands end square; photos show a nearly vertical cut.
+- MIN Winter Warrior wordmark and the script bumpers (JAX "Duuuval") use a similar font.
+- HOU Rivalries inside-collar text is all blue (really red and blue); the Texans mark under the back collar, the
+  Broncos label triangle, the Titans tag's star layout and the LAR Midnight stitch lines are missing or simplified.
+- The Super Bowl XLIX artwork is softer than the others.
 - PIT 1933 front number sits slightly high (height is set in `player.js`).
 - A digit-only text tag in a number font loses its background: give it `font: 'plate'`.
 
-**Not proven by a photo:** HOU H-Town pants and bumper, DEN navy pants, MIN winter look, DET throwback details,
+**Digits not seen in a photo** (built from the same set's other digits): NYG 0, DAL 6, CHI 0 and 6, NO 0, 6 and 8, SF 0 and 8,
+BUF 3, NE 7, CIN 0, KC 0; the sets of DEN Midnight Navy, NYJ Gotham, DET throwback and MIN Winter Warrior.
+
+**Collars without a clear photo:** BUF red, MIA 1966 aqua, CLE 1946, DEN Orange Crush, LV silver numbers, GB 1923; weak
+evidence for MIA aqua, DEN navy, LV white, HOU Rivalries and red, IND Nights, LAC gold.
+
+**Not proven by a photo:** the back of the SEA throwback helmet, HOU H-Town pants and bumper, DEN navy pants, MIN winter look, DET throwback details,
 MIA Dark Water pants stripe width, the exact NYJ Gotham cloth colour, NYJ Stealth helmet logo colours, plain white
 bumpers on some alternates, some rear helmet number colours, and the far ends of the traced MIN horn, PHI wing and
 BUF streak, which the source sheets hide.
