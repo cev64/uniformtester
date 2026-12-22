@@ -383,7 +383,7 @@ export const NUMERAL_STYLES = {
 
   // ── team styles: AFC South + AFC West ──
   // Colts: octagonal block with square ends notched into the bowls, clipped counters, footed 1, 4 and 7
-  colts: { gap: 0.03,
+  colts: { gap: 0.048,
     glyphs: {
       0: 'M0 .135L0 .848L.127 1L.473 1L.6 .848L.6 .135L.473 0L.127 0ZM.177 .204L.177 .802L.209 .833L.391 .833L.423 .802L.423 .204L.391 .178L.209 .178Z',
       1: 'M.014 0L.385 0L.385 .179L.295 .179L.295 1L.127 1L0 .921L0 .819L.11 .819L.11 .179L.014 .179Z',
@@ -458,18 +458,18 @@ export const NUMERAL_STYLES = {
     },
   },
   // Texans Rivalries: square block with one clipped corner, cut across the middle of each bar by a thin seam
-  texansRiv: { gap: 0.015,
+  texansRiv: { gap: 0.085,
     glyphs: {
-      0: 'M0 0L0 1L.5 1L.6 .905L.6 0ZM.2 .235L.2 .785L.4 .785L.4 .235ZM.288 .001L.288 .234L.312 .234L.312 .001ZM.288 .786L.288 .999L.312 .999L.312 .786Z',
-      1: 'M0 .775L0 1L.215 1L.315 .9L.315 0L.105 0L.105 .775Z',
-      2: 'M0 0L.6 0L.6 .24L.2 .24L.2 .45L.6 .45L.6 .91L.5 1L0 1L0 .79L.4 .79L.4 .66L.115 .66L0 .545ZM.288 .001L.288 .239L.312 .239L.312 .001ZM.288 .451L.288 .659L.312 .659L.312 .451ZM.288 .791L.288 .999L.312 .999L.312 .791Z',
-      3: 'M0 0L0 .235L.375 .235L.375 .43L.04 .43L.04 .64L.375 .64L.375 .78L0 .78L0 1L.48 1L.58 .905L.58 0ZM.268 .001L.268 .234L.292 .234L.292 .001ZM.268 .431L.268 .639L.292 .639L.292 .431ZM.268 .781L.268 .999L.292 .999L.292 .781Z',
-      4: 'M0 .33L0 1L.2 1L.2 .55L.4 .55L.4 1L.6 1L.6 0L.4 0L.4 .33ZM.288 .331L.288 .549L.312 .549L.312 .331Z',
-      5: 'M0 0L0 .24L.4 .24L.4 .45L0 .45L0 1L.6 1L.6 .79L.2 .79L.2 .66L.5 .66L.6 .565L.6 0ZM.288 .001L.288 .239L.312 .239L.312 .001ZM.288 .451L.288 .659L.312 .659L.312 .451ZM.288 .791L.288 .999L.312 .999L.312 .791Z',
-      6: 'M0 0L0 .895L.1 1L.6 1L.6 .78L.2 .78L.2 .635L.6 .635L.6 0ZM.2 .23L.2 .43L.4 .43L.4 .23ZM.288 .001L.288 .229L.312 .229L.312 .001ZM.288 .431L.288 .634L.312 .634L.312 .431ZM.288 .781L.288 .999L.312 .999L.312 .781Z',
-      7: 'M0 .779L0 1L.62 1L.62 .737L.275 0L0 0L.4 .779Z',
-      8: 'M0 0L0 1L.5 1L.6 .905L.6 0ZM.2 .225L.2 .395L.4 .395L.4 .225ZM.2 .61L.2 .77L.4 .77L.4 .61ZM.288 .001L.288 .224L.312 .224L.312 .001ZM.288 .396L.288 .609L.312 .609L.312 .396ZM.288 .771L.288 .999L.312 .999L.312 .771Z',
-      9: 'M0 0L.6 0L.6 .91L.51 1L0 1L0 .495L.112 .37L.4 .37L.4 .225L0 .225ZM.21 .575L.21 .765L.4 .765L.4 .575ZM.288 .001L.288 .224L.312 .224L.312 .001ZM.288 .371L.288 .574L.312 .574L.312 .371ZM.288 .766L.288 .999L.312 .999L.312 .766Z',
+      0: 'M0 0L0 1L.489 1L.578 .915L.578 0ZM.156 .193L.156 .828L.422 .828L.422 .193ZM.275 0L.275 .193L.303 .193L.303 0ZM.275 .828L.275 1L.303 1L.303 .828Z',
+      1: 'M0 .818L0 1L.188 1L.277 .911L.277 0L.111 0L.111 .818Z',
+      2: 'M0 0L.578 0L.578 .198L.156 .198L.156 .475L.578 .475L.578 .92L.489 1L0 1L0 .833L.422 .833L.422 .641L.105 .641L0 .536ZM.275 0L.275 .198L.303 .198L.303 0ZM.275 .475L.275 .641L.303 .641L.303 .475ZM.275 .833L.275 1L.303 1L.303 .833Z',
+      3: 'M0 0L0 .193L.396 .193L.396 .454L.042 .454L.042 .62L.396 .62L.396 .823L0 .823L0 1L.468 1L.557 .915L.557 0ZM.254 0L.254 .193L.282 .193L.282 0ZM.254 .454L.254 .62L.282 .62L.282 .454ZM.254 .823L.254 1L.282 1L.282 .823Z',
+      4: 'M0 .348L0 1L.156 1L.156 .525L.422 .525L.422 1L.578 1L.578 0L.422 0L.422 .348ZM.275 .348L.275 .525L.303 .525L.303 .348Z',
+      5: 'M0 0L0 .198L.422 .198L.422 .475L0 .475L0 1L.578 1L.578 .833L.156 .833L.156 .641L.489 .641L.578 .557L.578 0ZM.275 0L.275 .198L.303 .198L.303 0ZM.275 .475L.275 .641L.303 .641L.303 .475ZM.275 .833L.275 1L.303 1L.303 .833Z',
+      6: 'M0 0L0 .906L.09 1L.578 1L.578 .823L.156 .823L.156 .615L.578 .615L.578 0ZM.156 .188L.156 .454L.422 .454L.422 .188ZM.275 0L.275 .188L.303 .188L.303 0ZM.275 .454L.275 .615L.303 .615L.303 .454ZM.275 .823L.275 1L.303 1L.303 .823Z',
+      7: 'M0 .822L0 1L.599 1L.599 .756L.245 0L.017 0L.439 .822Z',
+      8: 'M0 0L0 1L.489 1L.578 .915L.578 0ZM.156 .182L.156 .417L.422 .417L.422 .182ZM.156 .589L.156 .812L.422 .812L.422 .589ZM.275 0L.275 .182L.303 .182L.303 0ZM.275 .417L.275 .589L.303 .589L.303 .417ZM.275 .812L.275 1L.303 1L.303 .812Z',
+      9: 'M0 0L.578 0L.578 .921L.499 1L0 1L0 .505L.103 .39L.422 .39L.422 .182L0 .182ZM.167 .552L.167 .807L.422 .807L.422 .552ZM.275 0L.275 .182L.303 .182L.303 0ZM.275 .39L.275 .552L.303 .552L.303 .39ZM.275 .807L.275 1L.303 1L.303 .807Z',
     },
   },
   // Raiders: narrow heavy octagonal block, square counters, footed 1, 4 and 7
@@ -950,6 +950,8 @@ export const NUMERAL_STYLES = {
 
 // Lions Rivalries: the home set leaning forward about six degrees (club shop photos)
 NUMERAL_STYLES.lionsItalic = { ...NUMERAL_STYLES.lions, slant: 0.11 };
+// Colts Anvil Strike: the same figures set further apart, to leave room for the outlines
+NUMERAL_STYLES.coltsWide = { ...NUMERAL_STYLES.colts, gap: 0.115 };
 
 export function numeralStyle(key) {
   const s = NUMERAL_STYLES[key];
@@ -1227,6 +1229,15 @@ export function numeralPattern(p) {
       // perforated twill: rows of small holes kept clear of the edge, full size at the foot (and the head, with
       // ends: 'both') and shrinking to nothing in between; shape 'tri' = triangles (Broncos), else round
       const step = px * (p.step || 0.042), r0 = step * (p.r || 0.24), m = px * (p.margin ?? 0.03), pad = (H - px) / 2;
+      if (p.rows) {
+        // small even holes in straight rows that close up from p.rows[0] apart at the head to p.rows[1] at the foot (Broncos)
+        const [g0, g1] = p.rows, r = px * (p.dot || 0.006);
+        for (let y = pad + px * 0.09; y < H - pad - px * 0.05; y += px * (g0 + (g1 - g0) * ((y - pad) / px))) for (let x = step / 2; x < W; x += step) {
+          if (sd && sd[(y | 0) * W + (x | 0)] > -(m + r)) continue;
+          ctx.beginPath(); ctx.arc(x, y, r, 0, Math.PI * 2); ctx.fill();
+        }
+        ctx.restore(); return;
+      }
       for (let row = 0, y = pad + step; y < H - pad - step / 2; row++, y += step * 0.87) {
         const t = (y - pad) / px, k = p.ends === 'both' ? Math.abs(t * 2 - 1) : t;
         const r = r0 * Math.min(1, Math.max(0, (k - (p.fade ?? 0.15)) / 0.45));

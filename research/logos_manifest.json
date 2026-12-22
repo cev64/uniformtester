@@ -738,6 +738,21 @@
   "what": "primary logo",
   "worn": "helmet; sleeve; pants hip"
  },
+ "HOU_25": {
+  "colors": "#0C0C24 #F00028 #FCFCFC",
+  "file": "HOU_25.png",
+  "license": "Fair use (non-free)",
+  "render": "cut out of the announcement image",
+  "size": [
+   649,
+   532
+  ],
+  "source_title": "Houston Texans 25th season commemorative logo 2026",
+  "source_url": "https://content.sportslogos.net/news/2026/03/houston-texans-25th-season-commemorative-logo-2026.jpg",
+  "team": "HOU",
+  "what": "25th season logo",
+  "worn": "chest patch (2026)"
+ },
  "HOU_word": {
   "colors": "#0C2424 #B4243C",
   "file": "HOU_word.png",

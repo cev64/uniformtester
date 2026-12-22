@@ -733,13 +733,13 @@ export class Player {
     if (jersey.centerLogo) this.image(torso, front(neckY - 0.17), 0.06, logos[logoKey(jersey.centerLogo)], { style: markStyle });
     if (jersey.numMarks) {
       // small arrowhead triangles stacked either side of the front number (Broncos)
-      const { c, n = 3 } = jersey.numMarks;
+      const { c, n = 3, at = [0.165, 0.03], gap = 0.028, size = 0.016 } = jersey.numMarks;   // at: [across, up from the middle of the number]
       const tri = document.createElement('canvas'); tri.width = tri.height = 64;
       const tctx = tri.getContext('2d'); tctx.fillStyle = c;
       tctx.beginPath(); tctx.moveTo(32, 6); tctx.lineTo(58, 56); tctx.lineTo(6, 56); tctx.fill();
       const y0 = numY;
       for (const sx of [-1, 1]) for (let k = 0; k < n; k++) {
-        this.canvasDecal(torso, front(y0 + 0.03 - k * 0.028, sx * 0.165), 0.016, tri, { style: patchStyle, key: `tri${c}` });
+        this.canvasDecal(torso, front(y0 + at[1] - k * gap, sx * at[0]), size, tri, { style: patchStyle, key: `tri${c}` });
       }
     }
     // NFL shield: embroidered at the bottom of the V-neck, its top tucked into the collar point
