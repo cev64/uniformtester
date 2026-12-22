@@ -708,6 +708,21 @@
   "what": "primary logo",
   "worn": "helmet (G); sleeve"
  },
+ "GB_mono": {
+  "colors": "#F2C744",
+  "file": "GB_mono.png",
+  "license": "Fair use (non-free), picture supplied by the project owner, 2026-12-22",
+  "render": "cut out of the supplied picture",
+  "size": [
+   800,
+   723
+  ],
+  "source_title": "GB monogram",
+  "source_url": "",
+  "team": "GB",
+  "what": "GB monogram",
+  "worn": "chest (Rivalries)"
+ },
  "GB_word": {
   "colors": "#243C3C",
   "file": "GB_word.png",
@@ -1344,6 +1359,21 @@
   "team": "NE",
   "what": "primary logo",
   "worn": "helmet (Flying Elvis); sleeve"
+ },
+ "NE_mono": {
+  "colors": "#FFFFFF #B8BFBE #1F2A42",
+  "file": "NE_mono.png",
+  "license": "Fair use (non-free), picture supplied by the project owner, 2026-12-22",
+  "render": "cut out of the supplied picture",
+  "size": [
+   900,
+   675
+  ],
+  "source_title": "Nor'easter NE monogram",
+  "source_url": "",
+  "team": "NE",
+  "what": "Nor'easter NE monogram",
+  "worn": "sleeves (Rivalries)"
  },
  "NE_ne": {
   "colors": "#0C243C",
@@ -2641,6 +2671,36 @@
   "what": "primary logo",
   "worn": "helmet; sleeve"
  },
+ "SEA_90": {
+  "colors": "#102F82 #398245 #FFFFFF",
+  "file": "SEA_90.png",
+  "license": "Fair use (non-free), picture supplied by the project owner, 2026-12-22",
+  "render": "cut out of the supplied picture",
+  "size": [
+   900,
+   498
+  ],
+  "source_title": "1983-2001 hawk with its white line",
+  "source_url": "",
+  "team": "SEA",
+  "what": "1983-2001 hawk with its white line",
+  "worn": "sleeves (90s throwback)"
+ },
+ "SEA_90_helmet": {
+  "colors": "#102F82 #398245 #FFFFFF",
+  "file": "SEA_90_helmet.png",
+  "license": "Fair use (non-free), picture supplied by the project owner, 2026-12-22",
+  "render": "cut out of the supplied picture",
+  "size": [
+   900,
+   468
+  ],
+  "source_title": "1983-2001 hawk",
+  "source_url": "",
+  "team": "SEA",
+  "what": "1983-2001 hawk",
+  "worn": "helmet (90s throwback)"
+ },
  "SEA_word": {
   "colors": "#0C243C #9CB4B4",
   "file": "SEA_word.png",
@@ -2730,6 +2790,36 @@
   "team": "TB",
   "what": "primary logo",
   "worn": "helmet (flag); sleeve"
+ },
+ "TB_ship": {
+  "colors": "#000000 #A71930 #B1BABF #FFFFFF",
+  "file": "TB_ship.png",
+  "license": "Fair use (non-free), picture supplied by the project owner, 2026-12-22",
+  "render": "cut out of the supplied picture",
+  "size": [
+   688,
+   900
+  ],
+  "source_title": "pirate ship, black sails",
+  "source_url": "",
+  "team": "TB",
+  "what": "pirate ship, black sails",
+  "worn": "sleeves (red and white jerseys)"
+ },
+ "TB_ship_red": {
+  "colors": "#C8281E #000000 #B1BABF #FFFFFF",
+  "file": "TB_ship_red.png",
+  "license": "Fair use (non-free), picture supplied by the project owner, 2026-12-22",
+  "render": "cut out of the supplied picture",
+  "size": [
+   674,
+   900
+  ],
+  "source_title": "pirate ship, red sails",
+  "source_url": "",
+  "team": "TB",
+  "what": "pirate ship, red sails",
+  "worn": "sleeves (pewter jersey)"
  },
  "TB_tb": {
   "cleaned": true,

@@ -391,6 +391,14 @@ export function paintSleeveTex(jersey, meta, surf = null, logos = {}) {
     }
   }
 
+  // a mark in line with the stripes, painted with them so that they meet exactly (90s Seahawks):
+  // { img, at: cm of its centre above the hem, w: cm wide }, its front to the left in the artwork's mirror
+  const mark = sl.art && logos[logoKey(sl.art.img)]?.image;
+  if (mark) {
+    const { at, w } = sl.art, x = (w / (circAt(R, at / Lcm) * 100)) * W, h = ((w * mark.height) / mark.width) * pxPerCmY;
+    ctx.drawImage(mark, W / 2 - x / 2, rowCm(at) - h / 2, x, h);
+  }
+
   if (sl.textBand) {
     // lettering wrapped round the sleeve inside the stripes (Cardinals)
     const { s: text, c: col, at = 4.8, h = 2.4 } = sl.textBand;

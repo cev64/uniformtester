@@ -327,7 +327,7 @@ export class Player {
     const socks = team.socks.find((x) => x.id === sel.s) || team.socks[0];
 
     // Logos load asynchronously; fetch them before tearing down the current look
-    const logoKeys = [jersey.chestLogo, jersey.sleeveLogo, jersey.centerLogo, jersey.shoulder?.img, jersey.seamArt?.img, jersey.word?.img, pants.hipLogo, 'NFL_shield',
+    const logoKeys = [jersey.chestLogo, jersey.sleeveLogo, jersey.sleeve?.art?.img, jersey.centerLogo, jersey.shoulder?.img, jersey.seamArt?.img, jersey.word?.img, pants.hipLogo, 'NFL_shield',
       ...[jersey.neckTag, jersey.chestPatches].flat().map((q) => q?.img)].map(logoKey).filter(Boolean);
     const logos = Object.fromEntries(await Promise.all(logoKeys.map(async (k) => [k, await loadLogo(k)])));
     // the chosen Super Bowl patch: { id, side: 'left' | 'right' } (the player's own side) or null
