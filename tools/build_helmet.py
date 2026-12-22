@@ -30,7 +30,7 @@ constants and the centre-line radius go along in the GLB's scene extras.
 
 Materials: shell, liner, pad, jawpad, mask, clip, clippad, button, screw,
 hardware (black plastic), ratchet, bumper, backplate, cup, cuppad, strap.
-Facemask meshes are named MALL_ (bars every style shares) and M2BD_, M2EG_, M3BD_.
+Facemasks are one mesh per style: M2BD_Mask, M2EG_Mask, M3BD_Mask.
 
 Run:  python3 tools/build_helmet.py --out /tmp/uniformlab-model [--head head.npz]
   --head: optional {v, i} arrays of the head mesh in helmet coordinates; the
@@ -52,7 +52,7 @@ os.makedirs(args.out, exist_ok=True)
 _T0 = time.time()
 A = np.array
 RNG = np.random.default_rng(5)
-K = 1.7 if args.draft else 1.0     # mesh size factor
+K = 2.4 if args.draft else 1.55     # mesh size factor (1 = 150k triangles)
 
 
 def tick(msg):
@@ -579,7 +579,7 @@ def chart_offset(q, r, f=surface):
     return out
 
 
-def edge_ring(q, P, N, holeside, r, wall, bev=5):
+def edge_ring(q, P, N, holeside, r, wall, bev=3):
     """Roll the boundary over with radius r and run a wall inwards. holeside:
     unit in-surface vectors pointing into the opening. Returns strips (V, N, F)
     whose first row coincides with the boundary."""
@@ -587,7 +587,7 @@ def edge_ring(q, P, N, holeside, r, wall, bev=5):
     for b in np.linspace(0, math.pi / 2, bev):
         rows.append(P + holeside * (r * math.sin(b)) - N * (r * (1 - math.cos(b))))
         nrm.append(N * math.cos(b) + holeside * math.sin(b))
-    for d in np.linspace(r, wall, 3)[1:]:
+    for d in [wall]:
         rows.append(P + holeside * r - N * d)
         nrm.append(holeside)
     n = len(P); m = len(rows)
@@ -762,7 +762,7 @@ def patch(outline, height, mat, name, r=.0011, spacing=.004, uv=None, h_fd=.0009
         d, _, _ = line.query(b, q)
         return ground(q) + o * height(b, np.where(inside(q, [qi]), d, 0))[:, None]
 
-    q, F, lid = triangulate([qi], hmax=spacing, hmin=step * .8, grow=.35, f=f)
+    q, F, lid = triangulate([qi], hmax=spacing, hmin=step * .8 * K, grow=.4, f=f)
     P = f(q)
     N = normals(q, f, h=h_fd)
     go = add_both if both_sides else add
@@ -787,7 +787,7 @@ def frame_at(p, n, along):
     return x, y, n
 
 
-def lathe(name, mat, prof, at, n, seg=24, both_sides=True):
+def lathe(name, mat, prof, at, n, seg=16, both_sides=True):
     """profile [(r, h), ...] (outer edge at the foot → centre) turned about n at `at`; creases where points repeat"""
     x, y, z = frame_at(at, n, A([.3, .5, 1.0]))
     V, N, F = [], [], []
@@ -825,7 +825,7 @@ def box(name, mat, c, x, y, z, size, both_sides=True):
     (add_both if both_sides else add)(name, mat, V, N, fix_winding(V, N, F))
 
 
-def tube(name, mat, P, r, sides=14, caps=False, closed=False, both_sides=False):
+def tube(name, mat, P, r, sides=10, caps=False, closed=False, both_sides=False):
     """round bar along P (N x 3); r is a radius or one per point"""
     P = np.asarray(P, float); n = len(P)
     r = np.broadcast_to(np.asarray(r, float), (n,))
@@ -851,11 +851,11 @@ def tube(name, mat, P, r, sides=14, caps=False, closed=False, both_sides=False):
     if caps:
         for i, s in ((0, -1), (-1, 1)):
             rows, nr = [], []
-            for b in np.linspace(0, math.pi / 2, 4):
+            for b in np.linspace(0, math.pi / 2, 3):
                 rows.append(P[i] + (nn[i] * math.cos(b)) * r[i] + T[i] * s * math.sin(b) * r[i] * .8)
                 nr.append(nn[i] * math.cos(b) + T[i] * s * math.sin(b))
             V, N = np.vstack(rows), np.vstack(nr)
-            go(name, mat, V, N, fix_winding(V, N, grid_faces(4, sides, wrap_m=True)))
+            go(name, mat, V, N, fix_winding(V, N, grid_faces(3, sides, wrap_m=True)))
 
 
 def ribbon(name, mat, P, N, width, thick, both_sides=True, r=.0007, uvscale=None, sub=1):
@@ -867,7 +867,7 @@ def ribbon(name, mat, P, N, width, thick, both_sides=True, r=.0007, uvscale=None
     # cross-section: rounded rectangle, from the lower left edge round the top
     sec, sn = [], []
     for (cx, cy), a0 in (((-1, 1), math.pi), ((1, 1), math.pi / 2), ((1, 0), 0), ((-1, 0), -math.pi / 2)):
-        for a in np.linspace(a0, a0 - math.pi / 2, 4):
+        for a in np.linspace(a0, a0 - math.pi / 2, 3 if cy else 2):
             sec.append((cx, cy, math.cos(a) * r, math.sin(a) * r)); sn.append((math.cos(a), math.sin(a)))
     m = len(sec)
     V = np.zeros((n, m, 3)); Nn = np.zeros((n, m, 3))
@@ -934,7 +934,7 @@ def loft(name, mat, rings, both_sides=False, cap=True, uv=None):
             (add_both if both_sides else add)(name, mat, v, nn, fix_winding(v, nn, f))
 
 
-def rrect(w0, w1, h0, h1, r, k=5):
+def rrect(w0, w1, h0, h1, r, k=3):
     """rounded rectangle loop [w0,w1] x [h0,h1]"""
     out = []
     for (cx, cy), a0 in (((w1 - r, h1 - r), 0), ((w0 + r, h1 - r), 90), ((w0 + r, h0 + r), 180), ((w1 - r, h0 + r), 270)):
@@ -945,14 +945,14 @@ def rrect(w0, w1, h0, h1, r, k=5):
 
 def build_inside(loops):
     f = lambda q: base(unstereo(q)) - unstereo(q) * DEPTH
-    q, F, _ = triangulate([resample(chart_offset(loops[0], .0012), n=150, closed=True)], hmax=.012, hmin=.004, f=f)
+    q, F, _ = triangulate([resample(chart_offset(loops[0], .0012), n=150, closed=True)], hmax=.013, hmin=.005, f=f)
     P = f(q); N = -normals(q, f)
     add('Liner', 'liner', P, N, fix_winding(P, N, F))
 
     # brow pad: fills the space between the shell and the forehead
     head = lambda az: np.interp(abs(math.degrees(az)), [0, 10, 20, 30, 40, 50, 60, 70], A([101, 101, 100, 96, 88, 81, 75, 73]) / 1000)
     rings = []
-    for az in np.radians(np.linspace(-66, 66, 45)):
+    for az in np.radians(np.linspace(-66, 66, 25)):
         d = A([math.sin(az), -math.cos(az), 0])
         x, z0 = d * .13, .0365
         out = np.linalg.norm(base(dirs(A([d[0] * .135, d[1] * .135, .05])))[0][:2]) - .0065
@@ -962,10 +962,10 @@ def build_inside(loops):
     loft('Pads', 'pad', rings)
 
     # jaw pads: white hard side against the shell, dark cushion against the cheek
-    zs = np.linspace(.031, -.108, 33)
+    zs = np.linspace(.031, -.108, 21)
     yf = lambda z: np.interp(-z, [-.034, -.012, .0, .02, .04, .06, .08, .10, .115], [-.0700, -.0620, -.0550, -.0490, -.0590, -.0760, -.0850, -.0760, -.0600])
-    k = np.ones(7) / 7
-    fr = np.convolve(np.pad([yf(z) for z in zs], 3, mode='edge'), k, 'valid')
+    k = np.ones(5) / 5
+    fr = np.convolve(np.pad([yf(z) for z in zs], 2, mode='edge'), k, 'valid')
     hard, soft = [], []
     for z, y0 in zip(zs, fr):
         y1 = y0 + .046
@@ -1058,12 +1058,12 @@ def build_hardware(bars):
 
     # jaw plug, and the two inflation ports on the centre line
     p, m = surf_at((.1090, -.0365, -.0755))
-    lathe('Hardware', 'hardware', [(.0082, -.0005), (.0082, .0010), (.0074, .0017), (.0074, .0017), (.0052, .0017), (.0052, .0008), (0, .0008)], p, m, 32)
+    lathe('Hardware', 'hardware', [(.0082, -.0005), (.0082, .0010), (.0074, .0017), (.0074, .0017), (.0052, .0017), (.0052, .0008), (0, .0008)], p, m, 24)
     a, b, c = frame_at(p, m, A([.2, .7, -.5]))
     box('Hardware', 'liner', p + c * .0010, a, b, c, (.0088, .0014, .0006))
     for nm, y_, z_ in (('PortTop', .0480, .1330), ('PortBack', .1520, .0440)):
         p, m = surf_at((0, y_, z_))
-        lathe(nm, 'hardware', [(.0050, -.0005), (.0050, .0006), (.0043, .0010), (.0018, .0010), (.0018, -.0004), (0, -.0004)], p, m, 24, both_sides=False)
+        lathe(nm, 'hardware', [(.0050, -.0005), (.0050, .0006), (.0043, .0010), (.0018, .0010), (.0018, -.0004), (0, -.0004)], p, m, 16, both_sides=False)
 
     # facemask clips: clear blocks from the snap button to the frame bar
     for bt in ((.1197, -.0525, .0033), (.1035, -.0822, -.0890)):
@@ -1095,7 +1095,7 @@ def build_hardware(bars):
         w = reach - .0052
         pad = on_tangent(fr, [(-.0084, -.0054), (-.0084, .0054), (-.0034, .0094), (w, .0094), (w, -.0094), (-.0034, -.0094)], [.004, .004, .005, .002, .002, .005])
         patch(pad, lambda p, d: np.full(len(p), .0030), 'clippad', 'Clips', r=.0008, spacing=.006, both_sides=True, step=.0016, seat=-.0024)
-        lathe('Clips', 'button', [(.0064, .0048), (.0064, .0064), (.0056, .0073), (.0040, .0073), (.0034, .0062), (.0034, .0062), (0, .0062)], P, n, 32)
+        lathe('Clips', 'button', [(.0064, .0048), (.0064, .0064), (.0056, .0073), (.0040, .0073), (.0034, .0062), (.0034, .0062), (0, .0062)], P, n, 20)
         lathe('Clips', 'screw', [(.0020, .0062), (.0020, .0068), (0, .0068)], P, n, 6)
 
 
@@ -1112,11 +1112,11 @@ def build_mask():
     # the frame is one closed bar: brow → temples → jaw → chin
     half = np.vstack([M['top'], M['upper'][1:], M['lower'][1:]])
     loop = np.vstack([half, mirror(half)[1:-1]])
-    frame = spline(loop, .0030, closed=True)
+    frame = spline(loop, .0062, closed=True)
     tube('MALL_Frame', 'mask', frame, BAR, closed=True)
     dense = {'frame': spline(loop, .001, closed=True)}
 
-    def bar(style, P, to, step=.0030, r=BAR, both_sides=False):
+    def bar(style, P, to, step=.0072, r=BAR, both_sides=False):
         """a bar welded at both ends: snap the ends to the bars in `to` and flare them"""
         P = A(P, float).copy()
         for e, t in ((0, to[0]), (-1, to[1])):
@@ -1125,7 +1125,7 @@ def build_mask():
         C = spline(P, step)
         L = poly_len(C); d0, d1 = L, L[-1] - L
         # extra rings where the weld flares
-        s = np.unique(np.r_[L, A([.0030, .0038, .0046, .0056, .0070]), L[-1] - A([.0030, .0038, .0046, .0056, .0070])])
+        s = np.unique(np.r_[L, A([.0030, .0042, .0070]), L[-1] - A([.0030, .0042, .0070])])
         s = s[(s >= 0) & (s <= L[-1])]
         C = np.stack([np.interp(s, L, C[:, k]) for k in range(3)], 1)
         fl = lambda d: .55 * np.clip(1 - d / .0072, 0, 1) ** 2.2
@@ -1173,7 +1173,7 @@ def cup_point(az, el, off=0.0):
 
 
 def build_chin():
-    n, m = 57, 29
+    n, m = 33, 19
     s, t = np.meshgrid(np.linspace(-1, 1, n), np.linspace(-1, 1, m), indexing='ij')
     # tighten the spacing at the rim so its rounding is smooth
     ease = lambda v: np.sin(v * math.pi / 2) * .55 + v * .45
@@ -1219,7 +1219,7 @@ def build_chin():
     free = [a, *[a + (b - a) * t + A([.004, -.006, -.002]) * math.sin(math.pi * t) for t in (.25, .5, .75)], b]
     on = lift([(.1125, -.0600, -.0215), (.1170, -.0450, -.0135), (.1205, -.0290, -.0050)], .0016)
     on += lift([(.1222, -.0125, .0065), (.1230, .0010, .0155), (.1215, .0130, .0236), (.1205, .0220, .0292)], .0018)
-    C = spline(np.vstack([free, on]), .0025)
+    C = spline(np.vstack([free, on]), .0050)
     nn = []
     L = poly_len(C)
     d, j = cKDTree(C).query(A(on[0]))
@@ -1236,7 +1236,7 @@ def build_chin():
     # lower strap: cup → under the jaw → buckle
     a = cup_point(A(math.radians(38)), A(math.radians(-40)), -.0030)
     path = [a, a + A([.0220, .0100, .0000]), (.0740, -.0600, -.1290), (.0900, -.0440, -.1270), (.1000, -.0290, -.1200)] + lift([(.1035, -.0170, -.1090), (.1050, -.0070, -.1010)], .0022)
-    C = spline(A([np.asarray(p, float) for p in path]), .0025)
+    C = spline(A([np.asarray(p, float) for p in path]), .0050)
     L = poly_len(C); nn = []
     for i, p in enumerate(C):
         w = float(S5(L[-1] - .050, L[-1] - .012, L[i]))
@@ -1282,6 +1282,11 @@ def write_glb(path, extras):
             d.update(min=a.min(0).tolist(), max=a.max(0).tolist())
         accs.append(d)
         return len(accs) - 1
+
+    # every facemask style is one mesh: the bars they share plus its own
+    common = MESH.pop(('MALL_Frame', 'mask')) + MESH.pop(('MALL_Bar', 'mask'))
+    for st in ('2BD', '2EG', '3BD'):
+        MESH[(f'M{st}_Mask', 'mask')] = common + MESH.pop((f'M{st}_Bar', 'mask'), [])
 
     for (name, mat), parts in sorted(MESH.items()):
         V, N, U, F, o = [], [], [], [], 0

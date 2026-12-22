@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
 import { paintLogo, makeCanvas, stripeTotal, rng } from './paint.js';
 import { numeralCanvas, numeralStyle } from './numerals.js';
@@ -500,26 +501,54 @@ function filmShader(mat) {
 
 // ─── model ─────────────────────────────────────────────────────────────
 
-// Geometry in helmet space as plain floats (the file stores quantised positions
-// with a transform per mesh): decals and the paint shader work in metres.
-function bake(root) {
+// Which material each part of the file is drawn with. Parts that share one become a
+// single mesh; the soft and dark parts are told apart by a colour per vertex.
+const DRAWN = {
+  liner: ['soft', '#0d0e10'], pad: ['soft', '#1a1b1e'], cuppad: ['soft', '#2a2b2e'],
+  jawpad: ['soft', '#dfe0df'], clippad: ['soft', '#55585c'], button: ['metal'], screw: ['metal'],
+};
+
+// The file's geometry (quantised, with a transform per mesh) as plain floats in
+// metres, merged into one mesh per material. Facemasks and the rear port stay on
+// their own, they are switched on and off.
+function assemble(root) {
   root.updateMatrixWorld(true);
-  const v = new THREE.Vector3();
+  const v = new THREE.Vector3(), sets = new Map();
+  let shell = null;
   root.traverse((o) => {
     if (!o.isMesh) return;
-    const g = o.geometry, src = g.attributes.position, nor = g.attributes.normal;
-    const p = new Float32Array(src.count * 3), n = new Float32Array(src.count * 3);
+    const [name, key] = o.name.split('__');
+    const [mat, tint] = DRAWN[key] || [key];
+    const g = o.geometry, { position: src, normal: nor, uv } = g.attributes, n = src.count;
+    const P = new Float32Array(n * 3), N = new Float32Array(n * 3), U = new Float32Array(n * 2);
     const nm = new THREE.Matrix3().getNormalMatrix(o.matrixWorld);
-    for (let i = 0; i < src.count; i++) {
-      v.fromBufferAttribute(src, i).applyMatrix4(o.matrixWorld).toArray(p, i * 3);
-      v.fromBufferAttribute(nor, i).applyMatrix3(nm).normalize().toArray(n, i * 3);
+    for (let i = 0; i < n; i++) {
+      v.fromBufferAttribute(src, i).applyMatrix4(o.matrixWorld).toArray(P, i * 3);
+      v.fromBufferAttribute(nor, i).applyMatrix3(nm).normalize().toArray(N, i * 3);
+      if (uv) { U[i * 2] = uv.getX(i); U[i * 2 + 1] = uv.getY(i); }
     }
-    g.setAttribute('position', new THREE.BufferAttribute(p, 3));
-    g.setAttribute('normal', new THREE.BufferAttribute(n, 3));
-    g.computeBoundingSphere(); g.computeBoundingBox();
+    const f = new THREE.BufferGeometry();
+    f.setAttribute('position', new THREE.BufferAttribute(P, 3));
+    f.setAttribute('normal', new THREE.BufferAttribute(N, 3));
+    f.setAttribute('uv', new THREE.BufferAttribute(U, 2));
+    if (tint) {
+      const c = new THREE.Color(tint), C = new Float32Array(n * 3);
+      for (let i = 0; i < n; i++) c.toArray(C, i * 3);
+      f.setAttribute('color', new THREE.BufferAttribute(C, 3));
+    }
+    f.setIndex(g.index.clone());
+    if (name === 'Shell') shell = f;
+    const own = /^M\w+_/.test(name) || name === 'PortBack' ? name : mat;
+    if (!sets.has(own)) sets.set(own, { mat, list: [] });
+    sets.get(own).list.push(f);
   });
-  root.traverse((o) => { o.position.set(0, 0, 0); o.quaternion.identity(); o.scale.set(1, 1, 1); o.updateMatrix(); });
-  return root;
+  const parts = [];
+  for (const [name, { mat, list }] of sets) {
+    const geometry = list.length > 1 ? mergeGeometries(list) : list[0];
+    geometry.computeBoundingSphere(); geometry.computeBoundingBox();
+    parts.push({ name, mat, geometry });
+  }
+  return { parts, shell };
 }
 
 const clearPlastic = { transparent: true, depthWrite: false };
@@ -533,46 +562,41 @@ export class Helmet {
     const std = (o) => new THREE.MeshStandardMaterial(o), phys = (o) => new THREE.MeshPhysicalMaterial(o);
     this.mats = {
       shell: phys({ clearcoat: 1, clearcoatRoughness: 0.03, roughness: 0.34 }),
-      liner: std({ color: '#0d0e10', roughness: 0.95, side: THREE.DoubleSide }),
-      pad: std({ color: '#1a1b1e', roughness: 0.78 }),
-      jawpad: std({ color: '#dfe0df', roughness: 0.62 }),
+      // liner, pads and the washers under the clips
+      soft: std({ vertexColors: true, roughness: 0.8, side: THREE.DoubleSide }),
       // powder-coated steel: even colour under a soft gloss
       mask: phys({ roughness: 0.42, metalness: 0, clearcoat: 0.8, clearcoatRoughness: 0.16 }),
       // quick-release clips: clear polycarbonate over a grey washer, nickel snap
       clip: phys({ color: '#a7adb3', roughness: 0.1, clearcoat: 1, clearcoatRoughness: 0.06, opacity: 0.7, ...clearPlastic }),
-      clippad: std({ color: '#55585c', roughness: 0.7 }),
-      button: std({ color: '#d2d5d8', roughness: 0.22, metalness: 1 }),
-      screw: std({ color: '#b4b8bc', roughness: 0.28, metalness: 1 }),
+      metal: std({ color: '#c8ccd0', roughness: 0.24, metalness: 1 }),
       hardware: phys({ color: '#121315', roughness: 0.48, clearcoat: 0.35, clearcoatRoughness: 0.35 }),
       ratchet: phys({ color: '#c3cace', roughness: 0.22, clearcoat: 0.6, clearcoatRoughness: 0.15, opacity: 0.8, ...clearPlastic }),
       bumper: phys({ roughness: 0.42, clearcoat: 0.35, clearcoatRoughness: 0.3 }),
       backplate: phys({ roughness: 0.42, clearcoat: 0.35, clearcoatRoughness: 0.3 }),
       cup: phys({ color: '#f2f2f2', roughness: 0.42, clearcoat: 0.4, clearcoatRoughness: 0.3 }),
-      cuppad: std({ color: '#2a2b2e', roughness: 0.85 }),
       strap: std({ color: '#f0f0ee', roughness: 0.82 }),
     };
     paintShader(this.mats.shell, this.paint);
     modelPromise ||= Promise.all([
-      loadGLB(loader, URL).then((gltf) => ({ root: bake(gltf.scene), meta: gltf.scene.userData.helmet })),
+      loadGLB(loader, URL).then((gltf) => ({ ...assemble(gltf.scene), meta: gltf.scene.userData.helmet })),
       new THREE.TextureLoader().loadAsync(DETAIL_URL).catch(() => null),
     ]);
-    this.ready = modelPromise.then(([{ root: model, meta }, weave]) => {
-      const root = model.clone(true);
+    this.ready = modelPromise.then(([{ parts, shell, meta }, weave]) => {
       this.meta = meta;
-      this.parts = {};                                   // material → meshes
-      this.named = {};                                   // mesh name → meshes
-      root.traverse((o) => {
-        if (!o.isMesh) return;
-        const [name, key] = o.name.split('__');
-        if (this.mats[key]) o.material = this.mats[key];
-        // clear plastic and hidden parts throw no shadow
-        o.castShadow = !['clip', 'ratchet', 'liner', 'clippad'].includes(key);
+      this.shell = shell;                                // the outer surface alone, for decals
+      this.masks = [];
+      for (const { name, mat, geometry } of parts) {
+        const o = new THREE.Mesh(geometry, this.mats[mat]);
+        o.name = name;
+        // the big outer shapes are enough for the shadows
+        o.castShadow = ['shell', 'mask', 'cup', 'strap'].includes(mat);
         o.receiveShadow = true;
         if (o.material.transparent) o.renderOrder = 3;
-        o.userData.maskStyle = /^M(ALL|2EG|3BD)_/.exec(name)?.[1];
-        (this.parts[key] ||= []).push(o);
-        (this.named[name] ||= []).push(o);
-      });
+        if (mat === 'mask') this.masks.push(o);
+        if (name === 'clip') this.clips = o;
+        if (name === 'PortBack') this.portBack = o;
+        this.group.add(o);
+      }
       if (weave) {
         // woven nylon webbing; strap UVs: u across the strap, v metres along it
         weave.flipY = false;
@@ -582,7 +606,6 @@ export class Helmet {
         this.mats.strap.normalMap = weave;
         this.mats.strap.normalScale.set(0.9, 0.9);
       }
-      this.group.add(root);
       this.loaded = true;
       if (this.pending) return this.set(...this.pending);
     });
@@ -628,8 +651,8 @@ export class Helmet {
 
     const hasMask = Boolean(helmet.mask);
     const style = MASK_STYLES.includes(helmet.maskStyle) ? helmet.maskStyle : '2BD';
-    for (const o of this.named.Clips || []) o.visible = hasMask;
-    for (const o of this.parts.mask || []) o.visible = hasMask && (o.userData.maskStyle === 'ALL' || o.userData.maskStyle === style);
+    this.clips.visible = hasMask;
+    for (const o of this.masks) o.visible = hasMask && o.name.startsWith(`M${style}_`);
     const steel = this.mats.mask;
     if (hasMask) steel.color.set(helmet.mask);
     const metal = helmet.maskFinish === 'metallic';
@@ -701,7 +724,7 @@ export class Helmet {
       }
     }
     if (rn) this.number(aim(rn.up ?? (rl ? -0.3 : 0.3), rn.h || 0.04), player, { h: 0.04, ...rn }, film);
-    for (const o of this.named.PortBack || []) o.visible = !covered;
+    this.portBack.visible = !covered;
   }
 
   // Steelers and Giants: the number on the front and the back, one digit on each side of
@@ -719,7 +742,7 @@ export class Helmet {
       this.number(this.hit(s * 0.05, 0.063, 0.115), { ...player, number: n }, spec, film);
       this.number(this.hit(-s * (half + 0.017), 0.045, -0.15), { ...player, number: n }, spec, film);
     });
-    for (const o of this.named.PortBack || []) o.visible = true;
+    this.portBack.visible = true;
   }
 
   number(at, player, { c, outline, font, h }, film) {
@@ -739,21 +762,19 @@ export class Helmet {
     const ray = new THREE.Ray(new THREE.Vector3(), new THREE.Vector3(x, y, z).normalize());
     const a = new THREE.Vector3(), b = new THREE.Vector3(), c = new THREE.Vector3(), p = new THREE.Vector3();
     let best = null;
-    for (const o of this.named.Shell || []) {
-      const { position: P } = o.geometry.attributes, I = o.geometry.index;
-      for (let i = 0; i < I.count; i += 3) {
-        a.fromBufferAttribute(P, I.getX(i));
-        if (a.dot(ray.direction) < 0.06) continue;
-        b.fromBufferAttribute(P, I.getX(i + 1)); c.fromBufferAttribute(P, I.getX(i + 2));
-        if (ray.intersectTriangle(a, b, c, false, p)) { best = p.clone(); break; }
-      }
-      if (!best) {                                       // aimed into a vent: nearest shell point
-        let d = Infinity;
-        for (let i = 0; i < P.count; i++) {
-          a.fromBufferAttribute(P, i);
-          const e = ray.distanceSqToPoint(a);
-          if (e < d) { d = e; best = a.clone(); }
-        }
+    const { position: P } = this.shell.attributes, I = this.shell.index;
+    for (let i = 0; i < I.count; i += 3) {
+      a.fromBufferAttribute(P, I.getX(i));
+      if (a.dot(ray.direction) < 0.06) continue;
+      b.fromBufferAttribute(P, I.getX(i + 1)); c.fromBufferAttribute(P, I.getX(i + 2));
+      if (ray.intersectTriangle(a, b, c, false, p)) { best = p.clone(); break; }
+    }
+    if (!best) {                                       // aimed into a vent: nearest shell point
+      let d = Infinity;
+      for (let i = 0; i < P.count; i++) {
+        a.fromBufferAttribute(P, i);
+        const e = ray.distanceSqToPoint(a);
+        if (e < d) { d = e; best = a.clone(); }
       }
     }
     return best;
@@ -771,13 +792,11 @@ export class Helmet {
     }
     const reach = Math.hypot(w, h) / 2;
     const v = new THREE.Vector3(), nv = new THREE.Vector3(), n = new THREE.Vector3();
-    const shell = this.named.Shell || [];
     // the film sits on the average plane under it, not on the slope of one dent
-    for (const { geometry: { attributes: { position: P, normal: N } } } of shell) {
-      for (let i = 0; i < P.count; i++) {
-        const d = v.fromBufferAttribute(P, i).distanceTo(at);
-        if (d < reach * 0.6) n.addScaledVector(nv.fromBufferAttribute(N, i), 1 - d / (reach * 0.6));
-      }
+    const { position: P, normal: N } = this.shell.attributes;
+    for (let i = 0; i < P.count; i++) {
+      const d = v.fromBufferAttribute(P, i).distanceTo(at);
+      if (d < reach * 0.6) n.addScaledVector(nv.fromBufferAttribute(N, i), 1 - d / (reach * 0.6));
     }
     if (!n.lengthSq()) n.copy(at);
     n.normalize();
@@ -787,50 +806,48 @@ export class Helmet {
       map: tex, transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -3, polygonOffsetUnits: -3, ...film,
     });
     filmShader(mat);
-    for (const { geometry: g } of shell) {
-      const { position: P, normal: N } = g.attributes, I = g.index;
-      const slot = new Int32Array(P.count).fill(-1);
-      const U = new Float32Array(P.count * 2), ok = new Uint8Array(P.count);
-      for (let i = 0; i < P.count; i++) {
-        v.fromBufferAttribute(P, i).sub(at);
-        const c = v.length();
-        if (c > reach * 1.1 + 0.012 || nv.fromBufferAttribute(N, i).dot(n) < -0.15) continue;
-        const x = v.dot(X), y = v.dot(Y), r = Math.hypot(x, y);
-        // chord → arc on the sphere through both points
-        const q = Math.acos(Math.min(1, r / Math.max(c, 1e-9)));
-        const k = r < 1e-7 ? 1 : (c * (q < 1e-4 ? 1 : q / Math.sin(q))) / r;
-        U[i * 2] = 0.5 + ((flip ? -1 : 1) * (x * k)) / w; U[i * 2 + 1] = 0.5 + (y * k) / h;
-        ok[i] = 1;
-      }
-      const pos = [], nor = [], uv = [], idx = [];
-      const use = (i) => {
-        if (slot[i] < 0) {
-          slot[i] = pos.length / 3;
-          pos.push(P.getX(i) + N.getX(i) * 1e-4, P.getY(i) + N.getY(i) * 1e-4, P.getZ(i) + N.getZ(i) * 1e-4);
-          nor.push(N.getX(i), N.getY(i), N.getZ(i)); uv.push(U[i * 2], U[i * 2 + 1]);
-        }
-        return slot[i];
-      };
-      for (let t = 0; t < I.count; t += 3) {
-        const a = I.getX(t), b = I.getX(t + 1), c = I.getX(t + 2);
-        if (!(ok[a] && ok[b] && ok[c])) continue;
-        const u0 = Math.min(U[a * 2], U[b * 2], U[c * 2]), u1 = Math.max(U[a * 2], U[b * 2], U[c * 2]);
-        const v0 = Math.min(U[a * 2 + 1], U[b * 2 + 1], U[c * 2 + 1]), v1 = Math.max(U[a * 2 + 1], U[b * 2 + 1], U[c * 2 + 1]);
-        if (u1 < 0 || u0 > 1 || v1 < 0 || v0 > 1) continue;
-        idx.push(use(a), use(b), use(c));
-      }
-      if (!idx.length) continue;
-      const geo = new THREE.BufferGeometry();
-      geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
-      geo.setAttribute('normal', new THREE.Float32BufferAttribute(nor, 3));
-      geo.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2));
-      geo.setIndex(idx);
-      const d = new THREE.Mesh(geo, mat);
-      d.renderOrder = 2;
-      d.receiveShadow = true;
-      this.group.add(d);
-      this.decals.push(d);
+    const I = this.shell.index;
+    const slot = new Int32Array(P.count).fill(-1);
+    const U = new Float32Array(P.count * 2), ok = new Uint8Array(P.count);
+    for (let i = 0; i < P.count; i++) {
+      v.fromBufferAttribute(P, i).sub(at);
+      const c = v.length();
+      if (c > reach * 1.1 + 0.012 || nv.fromBufferAttribute(N, i).dot(n) < -0.15) continue;
+      const x = v.dot(X), y = v.dot(Y), r = Math.hypot(x, y);
+      // chord → arc on the sphere through both points
+      const q = Math.acos(Math.min(1, r / Math.max(c, 1e-9)));
+      const k = r < 1e-7 ? 1 : (c * (q < 1e-4 ? 1 : q / Math.sin(q))) / r;
+      U[i * 2] = 0.5 + ((flip ? -1 : 1) * (x * k)) / w; U[i * 2 + 1] = 0.5 + (y * k) / h;
+      ok[i] = 1;
     }
+    const pos = [], nor = [], uv = [], idx = [];
+    const use = (i) => {
+      if (slot[i] < 0) {
+        slot[i] = pos.length / 3;
+        pos.push(P.getX(i) + N.getX(i) * 1e-4, P.getY(i) + N.getY(i) * 1e-4, P.getZ(i) + N.getZ(i) * 1e-4);
+        nor.push(N.getX(i), N.getY(i), N.getZ(i)); uv.push(U[i * 2], U[i * 2 + 1]);
+      }
+      return slot[i];
+    };
+    for (let t = 0; t < I.count; t += 3) {
+      const a = I.getX(t), b = I.getX(t + 1), c = I.getX(t + 2);
+      if (!(ok[a] && ok[b] && ok[c])) continue;
+      const u0 = Math.min(U[a * 2], U[b * 2], U[c * 2]), u1 = Math.max(U[a * 2], U[b * 2], U[c * 2]);
+      const v0 = Math.min(U[a * 2 + 1], U[b * 2 + 1], U[c * 2 + 1]), v1 = Math.max(U[a * 2 + 1], U[b * 2 + 1], U[c * 2 + 1]);
+      if (u1 < 0 || u0 > 1 || v1 < 0 || v0 > 1) continue;
+      idx.push(use(a), use(b), use(c));
+    }
+    if (!idx.length) return;
+    const geo = new THREE.BufferGeometry();
+    geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+    geo.setAttribute('normal', new THREE.Float32BufferAttribute(nor, 3));
+    geo.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2));
+    geo.setIndex(idx);
+    const d = new THREE.Mesh(geo, mat);
+    d.renderOrder = 2;
+    d.receiveShadow = true;
+    this.group.add(d);
+    this.decals.push(d);
   }
 }
 
