@@ -166,6 +166,51 @@
   "what": "Darkness raven head",
   "worn": "Darkness helmet"
  },
+ "BAL_left": {
+  "colors": "#0C0C0C #FCFCFC #240C54 #9C6C0C",
+  "file": "BAL_left.png",
+  "license": "Fair use (non-free)",
+  "render": "derived from BAL.png by research/left_marks.py",
+  "size": [
+   996,
+   482
+  ],
+  "source_title": "Baltimore Ravens logo.svg",
+  "source_url": "https://en.wikipedia.org/wiki/File:Baltimore_Ravens_logo.svg",
+  "team": "BAL",
+  "what": "primary logo, left-hand version: mirrored, with the B reading correctly",
+  "worn": "left side of the black helmet"
+ },
+ "BAL_purple": {
+  "colors": "#0C0C0C #FCFCFC #240C54 #9C6C0C",
+  "file": "BAL_purple.png",
+  "license": "Fair use (non-free)",
+  "render": "derived from BAL.png by research/left_marks.py",
+  "size": [
+   996,
+   482
+  ],
+  "source_title": "Baltimore Ravens logo.svg",
+  "source_url": "https://en.wikipedia.org/wiki/File:Baltimore_Ravens_logo.svg",
+  "team": "BAL",
+  "what": "primary logo without the white border",
+  "worn": "right side of the Purple Rising helmet"
+ },
+ "BAL_purple_left": {
+  "colors": "#0C0C0C #FCFCFC #240C54 #9C6C0C",
+  "file": "BAL_purple_left.png",
+  "license": "Fair use (non-free)",
+  "render": "derived from BAL.png by research/left_marks.py",
+  "size": [
+   996,
+   482
+  ],
+  "source_title": "Baltimore Ravens logo.svg",
+  "source_url": "https://en.wikipedia.org/wiki/File:Baltimore_Ravens_logo.svg",
+  "team": "BAL",
+  "what": "left-hand version without the white border",
+  "worn": "left side of the Purple Rising helmet"
+ },
  "BAL_word": {
   "colors": "#0C0C0C #6C540C",
   "file": "BAL_word.png",

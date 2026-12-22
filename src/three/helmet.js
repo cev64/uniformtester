@@ -39,6 +39,8 @@ import { loadLogo } from './logos.js';
 //   cup         chin cup colour (default white)
 //   logo        { img | t, size, at, side, faces, spear }: size = width in metres;
 //               at = [up, back] offsets of the aim from the ear; also for drawn marks;
+//               left = logo key of the artwork for the player's left side, used as it is
+//               (marks with a letter, which isn't mirrored with the rest: Ravens);
 //               spear = colour of a spear laid through the mark; turn = degrees, front up.
 //               Marks listed in SPOTS below use the size, place and turn measured on the
 //               real helmet instead of the data's; free: true switches that off
@@ -255,12 +257,12 @@ class ShellPainter {
 // data's own values. The last entry says which way the artwork points.
 const SPOTS = {
   ARI: [0.176, 0.52, 0.60, 28, 'right'], ATL: [0.192, 0.53, 0.25, -6, 'right'], BAL: [0.219, 0.72, -0.11, 7, 'right'],
-  BAL_dark: [0.125, 0.58, 0.20, 8],
+  BAL_purple: [0.210, 0.72, -0.11, 7, 'right'], BAL_dark: [0.125, 0.58, 0.20, 8],
   BUF: [0.203, 0.56, 0.17, 20, 'right'], CAR: [0.229, 0.52, 0.70, 18, 'right'], CHI: [0.115, 0.78, -0.06, 10],
   DAL: [0.156, 0.93, 0.12, 11], DEN: [0.224, 0.63, 0.45, 27, 'right'], DET: [0.188, 0.47, 0.30, 16, 'right'],
   GB: [0.144, 0.63, 0.18, 8], HOU: [0.185, 0.37, 0.34, 12, 'right'], IND: [0.104, 0.62, 0.09, 16],
   JAX: [0.170, 0.58, 0.40, 23, 'right'], KC: [0.154, 0.62, 0.14, 4], LAC: [0.250, 0.85, 0.0, 8, 'right'],
-  LV: [0.105, 0.18, 0.08, 6], MIA: [0.152, 0.54, 0.21, 32, 'left'], NE: [0.234, 0.59, 0.63, 29, 'right'],
+  LV: [0.105, 0.18, 0.08, 6], MIA: [0.164, 0.65, 0.17, -12, 'right'], NE: [0.234, 0.59, 0.63, 29, 'right'],
   NO: [0.113, 0.50, 0.24, 12], NYG: [0.100, 0.48, 0.24, 10], NYJ_word: [0.232, 1.0, 0.22, 14],
   PIT: [0.110, 0.38, 0.29, 8], SEA: [0.199, 0.40, 0.63, 27, 'right'], SF: [0.148, 0.60, 0.06, 6],
   TB: [0.150, 0.51, 0.30, 12, 'right'], WAS: [0.156, 0.67, 0.06, 9],
@@ -726,8 +728,8 @@ export class Helmet {
     const token = (this.token = Symbol('helmet'));
     const logo = helmet.logo || { t: 'none' };
     const np = helmet.nameplate || {};
-    const [img, shield, rimg, front, back] = await Promise.all([
-      loadMark(logo), loadLogo('NFL_shield'), loadMark(helmet.rearLogo), loadMark(np), loadMark(np.rear),
+    const [img, shield, rimg, front, back, limg] = await Promise.all([
+      loadMark(logo), loadLogo('NFL_shield'), loadMark(helmet.rearLogo), loadMark(np), loadMark(np.rear), logo.left ? loadLogo(logo.left) : null,
     ]);
     if (token !== this.token) return;
     this.clear();
@@ -785,7 +787,8 @@ export class Helmet {
         const [up, back] = logo.at || [0.5, 0.08];
         const [w, u, b, turn, faces = logo.faces] = spot || [logo.size || 0.125, up + 0.05, back + 0.08, logo.turn ?? 9];
         const at = this.hitSide(sx, [u, b]), t = turn * -sx;
-        this.decal(at, w, (w * img.image.height) / img.image.width, img, film, Boolean(faces && faces !== facing), t);
+        const own = sx > 0 && limg?.image ? limg : null, art = own || img;
+        this.decal(at, w, (w * art.image.height) / art.image.width, art, film, Boolean(!own && faces && faces !== facing), t);
         if (logo.spear) this.decal(at, w * 1.5, w * 0.75, this.canvasDecalTexture(spearCanvas(logo.spear, facing)), film, false, t);
       } else if (logo.t && logo.t !== 'none') {
         const c = paintLogo(logo, facing);
