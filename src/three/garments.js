@@ -494,7 +494,7 @@ export function paintPantsTex(pants, meta) {
     for (let y = Lcm; y >= 0; y -= 2) ctx.lineTo(...P(h + 0.2, y));
     ctx.clip();
     for (const pass of line ? [true, false] : [false]) for (let y = -pitch; y < Lcm + pitch; y += pitch) {
-      for (const args of [[-h, y, y + 4.2, h - 0.6, y + 6.6], [h, y + 7.7, y + 12, -h + 0.8, y + 5.3]]) {
+      for (const args of [[-h, y, y + 4.2, h - 0.6, y + 6.6], [h, y + 8.7, y + 12.7, -h + 0.8, y + 6.7]]) {
         blade(...args);
         if (pass) { ctx.strokeStyle = line; ctx.lineWidth = 0.5 * pxPerCmY; ctx.lineJoin = 'round'; ctx.stroke(); }
         else { ctx.fillStyle = col; ctx.fill(); }

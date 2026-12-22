@@ -162,10 +162,12 @@ export class Surface {
     });
   }
 
-  // The armhole seam of the left sleeve: its open edge away from the hem.
-  armhole() {
-    return this.get('armhole', () => {
-      const pts = rim(this.meshes.sleeve || [], (a, b) => a[0] > 0 && !(a[3] > 0.97 && b[3] > 0.97));
+  // The armhole seam of a sleeve (side: +1 the player's left): its open edge away from the hem. The right one is
+  // given mirrored, as the pose is not quite symmetrical.
+  armhole(side = 1) {
+    return this.get(`armhole${side}`, () => {
+      const pts = rim(this.meshes.sleeve || [], (a, b) => a[0] * side > 0 && !(a[3] > 0.97 && b[3] > 0.97));
+      if (side < 0) for (const p of pts) p[0] = -p[0];
       const c = [0, 1, 2].map((k) => pts.reduce((s, p) => s + p[k], 0) / (pts.length || 1));
       return { pts, c };
     });
@@ -177,13 +179,17 @@ export class Surface {
   sleeveField(W, H, region = 'sleeve') {
     if (W * H > 140000) return this.get(`sf${region}${W}x${H}`, () => { const w = W >> 2, h = H >> 2; return enlarge(this.sleeveField(w, h, region), w, h, 2, W, H); });
     return this.get(`sf${region}${W}x${H}`, () => {
-      const pos = this.positions(region, W, H), { pts, c } = this.armhole(), torso = region === 'jersey', far = torso ? 0.0225 : Infinity;
+      const pos = this.positions(region, W, H), torso = region === 'jersey', far = torso ? 0.0225 : Infinity;
       const out = new Float32Array(W * H * 2).fill(NaN);
-      if (!pts.length) return out;
-      const ang = pts.map((p) => (Math.atan2(p[2] - c[2], p[1] - c[1]) * 180) / Math.PI);
+      const sides = [1, -1].map((side) => {
+        const { pts, c } = this.armhole(torso ? side : 1);
+        return { pts, ang: pts.map((p) => (Math.atan2(p[2] - c[2], p[1] - c[1]) * 180) / Math.PI) };
+      });
+      if (!sides[0].pts.length || !sides[1].pts.length) return out;
       for (let i = 0; i < W * H; i++) {
         const x = torso ? Math.abs(pos[i * 3]) : pos[i * 3], y = pos[i * 3 + 1], z = pos[i * 3 + 2];
         if (Number.isNaN(x)) continue;
+        const { pts, ang } = sides[pos[i * 3] < 0 ? 1 : 0];
         // a soft nearest point: the angle is averaged over the closest stretch of seam so it runs smoothly
         let d0 = Infinity;
         for (const p of pts) { const d = (p[0] - x) ** 2 + (p[1] - y) ** 2 + (p[2] - z) ** 2; if (d < d0) d0 = d; }

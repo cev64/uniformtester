@@ -77,9 +77,11 @@ export function seamBands(ctx, W, H, field, spec) {
 //   spec: { c, o, claws: [[s, front, back, w], ...] }: s = cm from the seam at the top of the shoulder (+ down the
 //     arm, - toward the neck), front / back = angle round the armhole where its points lie, w = widest, cm;
 //     lean: cm it drifts toward the neck over 90 degrees at the front, and away from it at the back
-const CLAWS = [[-2.6, 74, -58, 2.9], [2.2, 66, -66, 3.1], [6.8, 58, -62, 2.8], [10.8, 44, -50, 2]];
+const CLAWS = [[-2.6, 74, -58, 2.9], [2.9, 66, -66, 3], [7.2, 58, -62, 2.8], [10.8, 44, -50, 2]];
 export function shoulderClaws(ctx, W, H, field, { c, claws = CLAWS, lean = 3.4 }) {
   const [r, g, b] = hex(c), soft = 0.06;
+  // straight over the top of the shoulder, where the front and back panels of the torso meet and share texels
+  const over = (a) => Math.sign(a) * Math.max(0, Math.abs(a) - 24) * 1.3;
   paintTexels(ctx, W, H, (i) => {
     const s = field[i * 2], a = field[i * 2 + 1];
     if (!(Math.abs(s) < 20)) return null;
@@ -89,7 +91,7 @@ export function shoulderClaws(ctx, W, H, field, { c, claws = CLAWS, lean = 3.4 }
       if (Math.abs(u) >= 1) continue;
       // fullest a little behind the front point, running out long and thin
       const t = (u + 1) / 2, hw = (w / 2) * Math.pow(Math.sin(Math.PI * Math.pow(t, 0.92)), 0.8);
-      const d = Math.abs(s - (s0 - (lean * a) / 90 + 1.1 * u * u));
+      const d = Math.abs(s - (s0 - (lean * over(a)) / 90 + 1.1 * over(a) * over(a) / 4000));
       cov = Math.max(cov, clamp01((hw - d) / soft / 2 + 0.5) * clamp01(hw / 0.05));
     }
     return cov > 0 ? [r, g, b, cov] : null;
@@ -208,7 +210,7 @@ export function braid(ctx, x0, x1, yc, h, { c, gap, line = null, pitch = null, o
 //   { t: 'knot', c }                interlaced Celtic braid
 //   { t: 'lines', c, n, w }         n fine lines along the stripe, w cm wide
 //   { t: 'diamonds', c, w }         crossed fine lines (Packers Stock Certificate gold band)
-//   { t: 'teeth', c, side }         a zigzag edge: teeth of colour c, 0.45 cm apart, cut in from side 0 (the first
+//   { t: 'teeth', c, side }         a zigzag edge: teeth of colour c, 0.5 cm apart, cut in from side 0 (the first
 //                                   edge: the hem side of a sleeve stripe) or 1
 // Drawn on a strip canvas w x len cm (length along x), which the callers map onto the cloth.
 export const hasFx = (stripes) => (stripes || []).some(([, , fx]) => fx);
@@ -247,7 +249,7 @@ export function fxStrip([col, w, fx], len, ppc = 28) {
     ctx.stroke();
   } else if (fx.t === 'teeth') {
     // strips are laid with their first edge at the bottom on sleeves
-    const p = 0.45, y0 = fx.side ? 0 : w, y1 = fx.side ? w * 0.72 : w * 0.28;
+    const p = 0.5, tall = 0.42, y0 = fx.side ? 0 : w, y1 = fx.side ? tall : w - tall;
     ctx.fillStyle = fx.c;
     ctx.beginPath();
     for (let x = 0; x < len; x += p) { ctx.moveTo(x, y0); ctx.lineTo(x + p / 2, y1); ctx.lineTo(x + p, y0); }
