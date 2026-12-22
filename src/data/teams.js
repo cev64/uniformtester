@@ -1670,7 +1670,7 @@ export const TEAMS = [
     // Every 2026 horn carries a thin ridge line in the sleeve colour inside its top limb.
     // The horn starts as a point at the front of the armpit, widens up the armhole and over the shoulder (seam),
     // and curls down the back and round under the swoosh (sleevehorn).
-    const armhole = (c) => ({ bands: [[c, 5.4]], taper: [[0, 1], [35, 0.95], [80, 0.62], [128, 0.1], [134, 0]], back: [[0, 1], [30, 0.75], [68, 0.1], [74, 0]] });
+    const armhole = (c) => ({ bands: [[c, 5.4]], taper: [[0, 1], [35, 0.95], [80, 0.6], [108, 0.22], [119, 0]], back: [[0, 1], [30, 0.75], [68, 0.1], [74, 0]] });
     const rams = (cap, horn, sleeve = { cap, top: [cap, 0] }, weight = 1.1) => ({ sleeve, seam: armhole(horn), shoulder: { t: 'sleevehorn', fill: horn, line: cap, weight, at: 'outer', along: 0.02, lift: 0.4, minDot: 0.05, size: 0.25 } });
     // 2026: a Sol "LA" monogram on a royal tab sits over the back of the collar
     const neck = { img: 'LAR', w: 0.03, bg: ROY, on: 'collar' };
