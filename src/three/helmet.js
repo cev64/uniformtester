@@ -38,7 +38,8 @@ import { loadLogo } from './logos.js';
 //               spear = colour of a spear laid through the mark; turn = degrees, front up.
 //               Marks listed in SPOTS below use the size, place and turn measured on the
 //               real helmet instead of the data's; free: true switches that off
-//   numbers, numAt    player number on each side: colour, position like logo.at
+//   numbers, numAt    player number, in this colour: on each side at numAt (like logo.at),
+//               or without numAt on the front and back, split by the stripe (PIT, NYG)
 //   nameplate   { bg, fg, text } front bumper (default black, white Riddell wordmark)
 //   nameplate.rear    the same for the rear bumper, in place of the moulded SPEEDFLEX.
 //               text ' ' leaves a bumper blank. Either also takes, in place of text,
@@ -249,6 +250,7 @@ class ShellPainter {
 // data's own values. The last entry says which way the artwork points.
 const SPOTS = {
   ARI: [0.176, 0.52, 0.60, 28, 'right'], ATL: [0.192, 0.53, 0.25, -6, 'right'], BAL: [0.219, 0.72, -0.11, 7, 'right'],
+  BAL_dark: [0.219, 0.72, -0.11, 7, 'right'],
   BUF: [0.203, 0.56, 0.17, 20, 'right'], CAR: [0.229, 0.52, 0.70, 18, 'right'], CHI: [0.115, 0.78, -0.06, 10],
   DAL: [0.156, 0.93, 0.12, 11], DEN: [0.224, 0.63, 0.45, 27, 'right'], DET: [0.188, 0.47, 0.30, 16, 'right'],
   GB: [0.144, 0.63, 0.18, 8], HOU: [0.185, 0.37, 0.34, 12, 'right'], IND: [0.104, 0.62, 0.09, 16],
@@ -307,19 +309,25 @@ const PATTERNS = {
       }
     }
   },
-  // Seahawks: rows of small overlapping feathers, a strip that narrows over the crown
+  // Seahawks: a tone-on-tone band of paired feathers that narrows over the crown
   feathers(P, g, { front = 9, back = 5 }) {
-    const a1 = P.span(0.76), a0 = P.span(0.4), step = 0.95;
-    for (let a = a1, row = 0; a > a0; a -= 2.5, row++) {
-      const t = (a1 - a) / (a1 - a0), half = (front + (back - front) * t) / 2;
-      for (let x = (row % 2) * step * 0.5; x <= half; x += step) {
-        for (const s of x ? [1, -1] : [1]) {
-          const w = step * 0.4, X = (c) => P.side(a, s * x + c);
-          P.poly(g, [[a + 1.7, X(0)], [a + 0.5, X(w)], [a - 0.9, X(w * 0.75)], [a - 2.1, X(0)], [a - 0.9, X(-w * 0.75)], [a + 0.5, X(-w)]]);
+    const a1 = P.span(0.8), a0 = P.span(0.32), da = 3.3, step = 1.12;
+    const half = (a) => (back + ((front - back) * (a - a0)) / (a1 - a0)) / 2;
+    g.globalAlpha = 0.34;
+    P.band(g, a0, a1, (a) => -half(a), half);
+    g.globalAlpha = 0.8;
+    for (let a = a1, row = 0; a > a0; a -= da, row++) {
+      const n = Math.ceil(half(a) / step);
+      for (let i = -n; i <= n; i++) {
+        const x = (i + (row % 2) / 2) * step;
+        if (Math.abs(x) > half(a) - 0.5) continue;
+        for (const s of [1, -1]) {                         // two leaves, tips up and out
+          P.poly(g, [[a - 1.5, 0.05], [a - 0.5, 0.42], [a + 1.6, 0.5], [a + 0.7, 0.1]].map(([q, c]) => [q, P.side(a, x + s * c)]));
           g.fill();
         }
       }
     }
+    g.globalAlpha = 1;
   },
 };
 
@@ -666,8 +674,9 @@ export class Helmet {
           this.decal(this.hitSide(sx, at), size, size, this.canvasDecalTexture(c), film);
         }
       }
-      if (helmet.numbers) this.number(this.hitSide(sx, helmet.numAt || [-0.25, -0.75]), player, { c: helmet.numbers, h: 0.045 }, film);
+      if (helmet.numbers && helmet.numAt) this.number(this.hitSide(sx, helmet.numAt), player, { c: helmet.numbers, h: 0.045 }, film);
     }
+    if (helmet.numbers && !helmet.numAt) this.splitNumbers(helmet, player, film);
   }
 
   // Marks on the centre of the back, clear of the ledge that crosses it at eye level.
@@ -693,6 +702,24 @@ export class Helmet {
     }
     if (rn) this.number(aim(rn.up ?? (rl ? -0.3 : 0.3), rn.h || 0.04), player, { h: 0.04, ...rn }, film);
     for (const o of this.named.PortBack || []) o.visible = !covered;
+  }
+
+  // Steelers and Giants: the number on the front and the back, one digit on each side of
+  // the stripe; a single digit sits on the centre line.
+  splitNumbers(helmet, player, film) {
+    const digits = String(player?.number ?? '').split(''), h = 0.03, half = helmet.stripe ? stripeTotal(helmet.stripe) / 200 : 0;
+    const spec = { c: helmet.numbers, h };
+    if (digits.length === 1) {
+      this.number(this.hit(0, 0.103, 0.092), player, spec, film);
+      this.number(this.hit(0, 0.045, -0.16), player, spec, film);
+      return;
+    }
+    digits.forEach((n, i) => {
+      const s = i ? 1 : -1;                              // the first digit is on the viewer's left
+      this.number(this.hit(s * 0.05, 0.063, 0.115), { ...player, number: n }, spec, film);
+      this.number(this.hit(-s * (half + 0.017), 0.045, -0.15), { ...player, number: n }, spec, film);
+    });
+    for (const o of this.named.PortBack || []) o.visible = true;
   }
 
   number(at, player, { c, outline, font, h }, film) {
