@@ -203,7 +203,7 @@
 // Helmet logo: { img: key, faces: 'left'|'right' } uses the real team mark;
 // `faces` says which way it points so it can face forward on both sides.
 // Helmet logo size (decal width in metres) and at ([up, back] on the shell)
-//   apply to image and drawn marks (t: 'horn', 'ramhorn', 'wing', ...) alike.
+//   apply to image and drawn marks alike.
 // Helmet nameplate: { bg, fg, text } colours the front bumper; text replaces 'Riddell'.
 //   nameplate.rear: { bg, fg, text } colours the rear bumper; text replaces the moulded SPEEDFLEX.
 // Helmet rearLogo: { img | t, size, up }: a mark at the back centre of the shell above the rear
@@ -231,12 +231,12 @@ export const TEAMS = [
       id: 'BUF', city: 'Buffalo', name: 'Bills', conf: 'AFC', div: 'East',
       colors: [R, RED, W], font: 'block',
       helmets: [
-        { id: 'white', nameplate: { bg: W, fg: R, text: ' ', rear: { bg: W, fg: '#00338D', text: 'BILLS' } }, name: 'White', tag: 'Primary', shell: W, finish: 'gloss', mask: W, stripe: sym([R, 0.8], [RED, 2.8]), logo },
-        { id: 'red', nameplate: { bg: W, fg: R, text: ' ', rear: { bg: W, fg: R, text: 'BILLS' } }, name: 'Red', tag: 'Alternate', shell: RED, finish: 'gloss', mask: W, stripe: sym([W, 1.0], [null, 1.0], [R, 1.4]), logo: { ...logo, img: 'BUF@/#FFFFFF:0.02' } },
-        { id: 'charge', nameplate: { bg: W, fg: RED, text: ' ', rear: { bg: W, fg: '#C60C30', text: 'BILLS' } }, name: '"The Charge"', tag: 'New 2026', debut: '2026-09-27', shell: R, finish: 'metallic', mask: R, stripe: null,
-          logo: { t: 'streak', fill: RED, stroke: W, size: 0.26, at: [0.45, 0.2] } },
-        { id: 'coldfront', nameplate: { bg: W, fg: R, text: ' ', rear: { bg: W, fg: R, text: 'BILLS' } }, name: 'Cold Front', tag: 'Rivalries', shell: W, finish: 'gloss', mask: W, stripe: null,
-          logo: { img: 'BUF@#A9B0B8/#00338D:0.018', faces: 'left', size: 0.14, at: [0.46, 0.22] } },
+        { id: 'white', nameplate: { bg: W, img: 'BUF', rear: { bg: W, fg: '#00338D', text: 'BILLS', img: 'BUF_word@#00338D' } }, name: 'White', tag: 'Primary', shell: W, finish: 'gloss', mask: W, stripe: sym([R, 0.8], [RED, 2.8]), stripeWidth: [[0.12, 1.25], [0.72, 0.7]], logo },
+        { id: 'red', nameplate: { bg: W, fg: R, text: ' ', rear: { bg: W, fg: R, text: 'BILLS', img: `BUF_word@${R}` } }, name: 'Red', tag: 'Alternate', shell: RED, finish: 'gloss', mask: W, stripe: sym([W, 1.0], [null, 1.0], [R, 1.4]), logo: { ...logo, img: 'BUF@/#FFFFFF:0.02' } },
+        { id: 'charge', nameplate: { bg: W, fg: RED, text: ' ', rear: { bg: W, fg: '#C60C30', text: 'BILLS', img: 'BUF_word@#C60C30' } }, name: '"The Charge"', tag: 'New 2026', debut: '2026-09-27', shell: R, finish: 'metallic', mask: R, stripe: null,
+          logo: { img: 'BUF_charge' } },
+        { id: 'coldfront', nameplate: { bg: W, fg: R, text: ' ', rear: { bg: W, fg: R, text: 'BILLS', img: `BUF_word@${R}` } }, name: 'Cold Front', tag: 'Rivalries', shell: W, finish: 'gloss', mask: W, stripe: null,
+          logo: { img: 'BUF@#A9B0B8/#00338D:0.018', faces: 'right', size: 0.14, at: [0.46, 0.22] } },
       ],
       jerseys: [
         { id: 'royal', name: 'Royal Blue', tag: 'Home', numStyle: 'twill', base: R, num: [W, RED, NAVY], numO: [0.035, 0.03], tv: 'shoulder', word: { img: 'BUF_word@white', h: 0.03 }, plateFont: 'condensed', neckTag: { img: 'BUF', w: 0.055 },
@@ -285,8 +285,8 @@ export const TEAMS = [
       id: 'MIA', city: 'Miami', name: 'Dolphins', conf: 'AFC', div: 'East',
       colors: [AQUA, OR, '#005778'], font: 'round',
       helmets: [
-        { id: 'white', nameplate: { bg: W, fg: OR, text: 'MIAMI', rear: { bg: W, fg: AQUA, text: 'Dolphins' } }, name: 'White', tag: 'Primary', shell: W, finish: 'gloss', mask: W, stripe: sym([OR, 0.6], [AQUA, 2.0]), logo },
-        { id: 'dark', nameplate: { bg: W, fg: OR, text: 'MIAMI', rear: { bg: W, fg: AQUA, text: 'Dolphins' } }, name: 'Dark Water', tag: 'Rivalries', shell: '#1B1E2A', finish: 'matte', mask: '#12141F', stripe: sym([OR, 0.5], [AQUA, 2.0]), logo: { ...logo, img: 'MIA@#008E97>#0E111C,#FFFFFF>#008E97' } },
+        { id: 'white', nameplate: { bg: W, fg: OR, text: 'MIAMI', img: `MIA_word_city@${OR}`, rear: { bg: W, fg: AQUA, text: 'Dolphins', img: `MIA_word_name@${AQUA}` } }, name: 'White', tag: 'Primary', shell: W, finish: 'gloss', mask: W, stripe: sym([OR, 0.6], [AQUA, 2.0]), logo },
+        { id: 'dark', nameplate: { bg: W, fg: OR, text: 'MIAMI', img: `MIA_word_city@${OR}`, rear: { bg: W, fg: AQUA, text: 'Dolphins', img: `MIA_word_name@${AQUA}` } }, name: 'Dark Water', tag: 'Rivalries', shell: '#1B1E2A', finish: 'matte', mask: '#12141F', stripe: sym([OR, 0.5], [AQUA, 2.0]), logo: { ...logo, img: 'MIA@#008E97>#0E111C,#FFFFFF>#008E97' } },
         { id: 'throwback', name: '1966 Throwback', tag: 'Throwback', shell: W, finish: 'gloss', mask: '#A9ACB0', stripe: sym([TBAQ, 1.0], [null, 0.6], [OR, 1.6]), logo: { img: 'MIA_tb', faces: 'left', size: 0.12, at: [0.4, 0.26] } },
       ],
       jerseys: [
@@ -330,9 +330,9 @@ export const TEAMS = [
       id: 'NE', city: 'New England', name: 'Patriots', conf: 'AFC', div: 'East',
       colors: [NAVY, RED, SIL], font: 'patriots',
       helmets: [
-        { id: 'silver', nameplate: { bg: '#C6CACE', fg: NAVY, text: 'PATRIOTS', rear: { bg: '#C6CACE', fg: NAVY, text: 'PATRIOTS' } }, name: 'Silver', tag: 'Primary', shell: '#C6CACE', finish: 'metallic', mask: RED, stripe: null, logo: { img: 'NE', faces: 'right', size: 0.15, at: [0.46, 0.3] } },
-        { id: 'white', nameplate: { bg: W, fg: RED, text: 'PATRIOTS', rear: { bg: W, fg: RED, text: 'NEW ENGLAND' } }, name: "Nor'easter White", tag: 'Rivalries', shell: W, finish: 'gloss', mask: '#C6CACE', stripe: null, logo: { img: 'NE@#002244>#4A5E86,#C60C30>#B4BBC2,#B0B7BC>#D5DADF', faces: 'right', size: 0.15, at: [0.46, 0.3] } },
-        { id: 'pat', nameplate: { bg: W, fg: RED, text: 'PATRIOTS', rear: { bg: W, fg: RED, text: 'PATRIOTS' } }, name: 'Pat Patriot', tag: 'Throwback', shell: W, finish: 'gloss', mask: W, stripe: sym([RED, 1.6], [null, 0.35], [BLUE, 1.6]), logo: { img: 'NE_pat', faces: 'left', size: 0.13, at: [0.5, 0.3] } },
+        { id: 'silver', nameplate: { bg: '#C6CACE', fg: NAVY, text: 'PATRIOTS', img: `NE_word@${NAVY}`, rear: { bg: '#C6CACE', fg: NAVY, text: 'PATRIOTS', img: `NE_word@${NAVY}` } }, name: 'Silver', tag: 'Primary', shell: '#C6CACE', finish: 'metallic', mask: RED, stripe: null, logo: { img: 'NE', faces: 'right', size: 0.15, at: [0.46, 0.3] } },
+        { id: 'white', nameplate: { bg: W, fg: RED, text: 'PATRIOTS', img: `NE_word@${RED}`, rear: { bg: W, fg: RED, text: 'NEW ENGLAND' } }, name: "Nor'easter White", tag: 'Rivalries', shell: W, finish: 'gloss', mask: '#C6CACE', stripe: null, logo: { img: 'NE@#002244>#4A5E86,#C60C30>#B4BBC2,#B0B7BC>#D5DADF', faces: 'right', size: 0.15, at: [0.46, 0.3] } },
+        { id: 'pat', nameplate: { bg: W, fg: RED, text: 'PATRIOTS', img: `NE_word@${RED}`, rear: { bg: W, fg: RED, text: 'PATRIOTS', img: `NE_word@${RED}` } }, name: 'Pat Patriot', tag: 'Throwback', shell: W, finish: 'gloss', mask: W, stripe: sym([RED, 1.6], [null, 0.35], [BLUE, 1.6]), logo: { img: 'NE_pat', faces: 'left', size: 0.13, at: [0.5, 0.3] } },
       ],
       jerseys: [
         { id: 'navy', name: 'Navy', tag: 'Home', numStyle: 'twill', base: NAVY, num: [W, RED, SIL], numO: [0.03, 0.03], word: { img: 'NE_word@white', h: 0.03 }, neckTag: { s: 'WE ARE ALL PATRIOTS', c: RED, font: 'condensed', at: 'inside' }, plateFont: 'heavyBlock', plateBar: true,
@@ -380,7 +380,7 @@ export const TEAMS = [
         { id: 'green', nameplate: { bg: W, fg: G, text: 'NY', rear: { bg: W, fg: G, text: 'NEW YORK' } }, name: 'Legacy Green', tag: 'Primary', shell: G, finish: 'metallic', mask: W, stripe: null, logo: { ...logo, img: 'NYJ_word@white' } },
         { id: 'white', nameplate: { bg: W, fg: G, text: 'NY', rear: { bg: W, fg: G, text: 'NEW YORK' } }, name: 'White Out', tag: 'New 2026', debut: '2026-09-20', shell: W, finish: 'gloss', mask: W, stripe: [[G, 2.4]], logo },
         { id: 'black', nameplate: { bg: W, fg: G, text: 'NY', rear: { bg: W, fg: G, text: 'NEW YORK' } }, name: 'Stealth Black', tag: 'Alternate', shell: K2, finish: 'matte', mask: G, stripe: null, logo },
-        { id: 'classic', nameplate: { bg: W, fg: CG, text: 'JETS', rear: { bg: W, fg: CG, text: 'NEW YORK' } }, name: 'Classic', tag: 'Throwback', shell: W, finish: 'gloss', mask: '#BFC2C5', stripe: sym([CG, 1.9], [null, 1.9]), logo: { img: 'NYJ_classic', size: 0.12, at: [0.46, 0.3] } },
+        { id: 'classic', nameplate: { bg: W, fg: CG, text: 'JETS', img: `NYJ_word_plain@${CG}`, rear: { bg: W, fg: CG, text: 'NEW YORK' } }, name: 'Classic', tag: 'Throwback', shell: W, finish: 'gloss', mask: '#BFC2C5', stripe: sym([CG, 1.9], [null, 1.9]), logo: { img: 'NYJ_classic', size: 0.12, at: [0.46, 0.3] } },
         { id: 'gotham', name: 'Gotham Black', tag: 'Rivalries', shell: '#1C1D1E', finish: 'matte', mask: K2, stripe: [['#2C2D31', 2.4]], logo: { ...logo, img: 'NYJ_word@#C4C3BE' } },
       ],
       jerseys: [
@@ -433,9 +433,9 @@ export const TEAMS = [
       id: 'BAL', city: 'Baltimore', name: 'Ravens', conf: 'AFC', div: 'North',
       colors: [P, K, GOLD], font: 'ravens',
       helmets: [
-        { id: 'black', nameplate: { bg: W, fg: '#B8942F', text: 'RAVENS', rear: { bg: W, fg: '#B8942F', text: 'RAVENS' } }, name: 'Black', tag: 'Primary', shell: '#0B0B0C', finish: 'gloss', mask: K, stripe: [['#4A35A8', 1.4], [null, 1.4], ['#4A35A8', 1.4]], stripeSpan: [0.5, 0.725], logo },
-        { id: 'rising', nameplate: { bg: W, fg: '#B8942F', text: 'RAVENS', rear: { bg: W, fg: '#B8942F', text: 'RAVENS' } }, name: 'Purple Rising', tag: 'Alternate', shell: '#34177A', finish: 'metallic', mask: GOLD, stripe: [[GOLD, 1.4], [null, 1.4], [GOLD, 1.4]], stripeSpan: [0.5, 0.725], logo },
-        { id: 'darkness', nameplate: { bg: W, fg: '#7A1420', text: 'RAVENS', rear: { bg: W, fg: '#7A1420', text: 'RAVENS' } }, name: 'Darkness', tag: 'New 2026', debut: '2026-11-16', shell: '#2C2D31', finish: 'matte', mask: K, stripe: [['#050506', 1.4], [null, 1.4], ['#050506', 1.4]], stripeSpan: [0.5, 0.725], logo: { img: 'BAL_dark', size: 0.1, at: [0.46, 0.3] } },
+        { id: 'black', nameplate: { bg: W, fg: '#B8942F', text: 'RAVENS', img: 'BAL_word_name', rear: { bg: W, fg: '#B8942F', text: 'RAVENS', img: 'BAL_word_name@#B8942F' } }, name: 'Black', tag: 'Primary', shell: '#0B0B0C', finish: 'gloss', mask: K, stripe: [['#4A35A8', 1.4], [null, 1.4], ['#4A35A8', 1.4]], stripeSpan: [0.5, 0.73], stripeWidth: [[0.5, 0], [0.62, 1]], logo },
+        { id: 'rising', nameplate: { bg: W, fg: '#B8942F', text: 'RAVENS', img: 'BAL_word_name', rear: { bg: W, fg: '#B8942F', text: 'RAVENS', img: 'BAL_word_name@#B8942F' } }, name: 'Purple Rising', tag: 'Alternate', shell: '#34177A', finish: 'metallic', mask: GOLD, stripe: [[GOLD, 1.4], [null, 1.4], [GOLD, 1.4]], stripeSpan: [0.5, 0.73], stripeWidth: [[0.5, 0], [0.62, 1]], logo },
+        { id: 'darkness', nameplate: { bg: W, fg: '#7A1420', text: 'RAVENS', img: 'BAL_word_name@#7A1420', rear: { bg: W, fg: '#7A1420', text: 'RAVENS', img: 'BAL_word_name@#7A1420' } }, name: 'Darkness', tag: 'New 2026', debut: '2026-11-16', shell: '#2C2D31', finish: 'matte', mask: K, stripe: [['#050506', 1.4], [null, 1.4], ['#050506', 1.4]], stripeSpan: [0.5, 0.73], stripeWidth: [[0.5, 0], [0.62, 1]], logo: { img: 'BAL_dark', size: 0.1, at: [0.46, 0.3] } },
       ],
       jerseys: [
         { id: 'purple', name: 'Purple', tag: 'Home · New 2026', numStyle: 'twill', base: P, num: [W, MID, K], numPattern: { t: 'bevel', c: '#C6C2D2', d: 0.022 }, numO: [0.018, 0.022], tv: 'shoulder', word: { img: 'BAL_word_name@white', h: 0.02 },
@@ -483,8 +483,8 @@ export const TEAMS = [
       id: 'CIN', city: 'Cincinnati', name: 'Bengals', conf: 'AFC', div: 'North',
       colors: [OR, BK, W], font: 'bengals',
       helmets: [
-        { id: 'tiger', nameplate: { bg: W, fg: OR, text: ' ', rear: { bg: W, fg: BK, text: 'BENGALS' } }, name: 'Tiger Stripe', tag: 'Primary', shell: OR, finish: 'gloss', mask: BK, pattern: { t: 'tiger', c: BK }, logo: { t: 'none' } },
-        { id: 'white', nameplate: { bg: W, fg: OR, text: ' ', rear: { bg: W, fg: BK, text: 'BENGALS' } }, name: 'White Bengal', tag: 'Alternate', shell: W, finish: 'gloss', mask: BK, pattern: { t: 'tiger', c: BK }, logo: { t: 'none' } },
+        { id: 'tiger', nameplate: { bg: W, img: 'CIN', rear: { bg: W, fg: BK, text: 'BENGALS', img: `CIN_word_name@${BK}` } }, name: 'Tiger Stripe', tag: 'Primary', shell: OR, finish: 'gloss', mask: BK, pattern: { t: 'tiger', c: BK }, logo: { t: 'none' } },
+        { id: 'white', nameplate: { bg: W, img: 'CIN', rear: { bg: W, fg: BK, text: 'BENGALS', img: `CIN_word_name@${BK}` } }, name: 'White Bengal', tag: 'Alternate', shell: W, finish: 'gloss', mask: BK, pattern: { t: 'tiger', c: BK }, logo: { t: 'none' } },
       ],
       jerseys: [
         { id: 'black', name: 'Black', tag: 'Home', numStyle: 'twill', base: BK, num: [W, OR], numO: [0.025, 0], neckTag: { s: 'Paul Brown', c: OR, font: 'script', at: 'inside' }, word: { img: 'CIN_word_name@#FB4F14', h: 0.019 }, sleeve: { pattern: { t: 'tiger', c: OR } } },
@@ -523,8 +523,8 @@ export const TEAMS = [
       id: 'CLE', city: 'Cleveland', name: 'Browns', conf: 'AFC', div: 'North',
       colors: [BR, OR, W], font: 'browns',
       helmets: [
-        { id: 'orange', nameplate: { bg: W, fg: '#111111', text: 'BROWNS', rear: { bg: W, fg: '#111111', text: 'CLEVELAND' } }, name: 'Orange', tag: 'Primary', shell: OR, finish: 'gloss', mask: W, stripe: sym([BR, 2.1], [W, 2.1]), logo: { t: 'none' } },
-        { id: 'brown', nameplate: { bg: W, fg: '#111111', text: 'BROWNS', rear: { bg: W, fg: '#111111', text: 'CLEVELAND' } }, name: 'Alpha Dawg', tag: 'Alternate', shell: BR, finish: 'matte', mask: BR, stripe: sym([OR, 2.1], [BR, 2.1]), logo: { t: 'none' } },
+        { id: 'orange', nameplate: { bg: W, fg: '#111111', text: 'BROWNS', img: 'CLE_word_name@#111111', rear: { bg: W, fg: '#111111', text: 'CLEVELAND', img: 'CLE_word_city@#111111' } }, name: 'Orange', tag: 'Primary', shell: OR, finish: 'gloss', mask: W, stripe: sym([BR, 2.1], [W, 2.1]), logo: { t: 'none' } },
+        { id: 'brown', nameplate: { bg: W, fg: '#111111', text: 'BROWNS', img: 'CLE_word_name@#111111', rear: { bg: W, fg: '#111111', text: 'CLEVELAND', img: 'CLE_word_city@#111111' } }, name: 'Alpha Dawg', tag: 'Alternate', shell: BR, finish: 'matte', mask: BR, stripe: sym([OR, 2.1], [BR, 2.1]), logo: { t: 'none' } },
         { id: 'white', name: 'White', tag: 'Throwback', shell: W, finish: 'gloss', mask: BR, stripe: sym([OR, 1.8], [BR, 2.6]), logo: { t: 'none' } },
       ],
       jerseys: [
@@ -569,8 +569,8 @@ export const TEAMS = [
       id: 'PIT', city: 'Pittsburgh', name: 'Steelers', conf: 'AFC', div: 'North',
       colors: [BK, GOLD, W], font: 'steelers',
       helmets: [
-        { id: 'black', nameplate: { bg: W, fg: '#101010', text: 'Steelers', rear: { bg: W, fg: '#101010', text: 'Steelers' } }, name: 'Black', tag: 'Primary', shell: BK, finish: 'gloss', mask: K, stripe: [[GOLD, 2.4]], logo: steel, numbers: W },
-        { id: 'gold1933', nameplate: { bg: W, fg: '#101010', text: 'Steelers', rear: { bg: W, fg: '#101010', text: 'Steelers' } }, name: '1933 Gold', tag: 'Throwback', shell: GOLD, finish: 'gloss', mask: '#B4B8BA', stripe: [[BK, 2.4]], logo: steel },
+        { id: 'black', nameplate: { bg: W, fg: '#101010', text: 'Steelers', img: 'PIT_word@#101010', rear: { bg: W, fg: '#101010', text: 'Steelers', img: 'PIT_word@#101010' } }, name: 'Black', tag: 'Primary', shell: BK, finish: 'gloss', mask: K, stripe: [[GOLD, 2.4]], logo: steel, numbers: W },
+        { id: 'gold1933', nameplate: { bg: W, fg: '#101010', text: 'Steelers', img: 'PIT_word@#101010', rear: { bg: W, fg: '#101010', text: 'Steelers', img: 'PIT_word@#101010' } }, name: '1933 Gold', tag: 'Throwback', shell: GOLD, finish: 'gloss', mask: '#B4B8BA', stripe: [[BK, 2.4]], logo: steel },
       ],
       jerseys: [
         { id: 'black', name: 'Black', tag: 'Home', base: BK, num: [W], numStyle: 'twill', tv: 'shoulder', chestLogo: 'PIT', sleeve: { stripes, from: 0.8 },
@@ -626,16 +626,16 @@ export const TEAMS = [
       id: 'HOU', city: 'Houston', name: 'Texans', conf: 'AFC', div: 'South',
       colors: [NAVY, RED, LB], font: 'texans',
       helmets: [
-        { id: 'navy', nameplate: { bg: W, fg: '#0B1B2B', text: 'TEXANS', rear: { bg: W, fg: '#0B1B2B', text: 'HOUSTON' } }, name: 'Deep Steel Blue', tag: 'Primary', shell: NAVY, finish: 'gloss', mask: NAVY, stripe: null, logo,
+        { id: 'navy', nameplate: { bg: W, fg: '#0B1B2B', text: 'TEXANS', img: 'HOU_word_name@#0B1B2B', rear: { bg: W, fg: '#0B1B2B', text: 'HOUSTON', img: 'HOU_word_city@#0B1B2B' } }, name: 'Deep Steel Blue', tag: 'Primary', shell: NAVY, finish: 'gloss', mask: NAVY, stripe: null, logo,
           rearLogo: { ...H, fill: RED, star: null, size: 0.055 } },
         // candy red shell and mask
-        { id: 'red', nameplate: { bg: W, fg: RED, text: 'TEXANS', rear: { bg: W, fg: RED, text: 'HOUSTON' } }, name: 'Battle Red', tag: 'Alternate', shell: '#D2001F', finish: 'metallic', mask: '#D2001F', rearLogo: { img: 'HOU@#031825', size: 0.04 }, stripe: null, logo: { t: 'bullhorn', fill: NAVY, line: RED, size: 0.21 } },
+        { id: 'red', nameplate: { bg: W, fg: RED, text: 'TEXANS', img: `HOU_word_name@${RED}`, rear: { bg: W, fg: RED, text: 'HOUSTON', img: `HOU_word_city@${RED}` } }, name: 'Battle Red', tag: 'Alternate', shell: '#D2001F', finish: 'metallic', mask: '#D2001F', maskFinish: 'metallic', rearLogo: { img: 'HOU@#031825', size: 0.04 }, stripe: null, logo: { t: 'bullhorn', fill: NAVY, line: RED, size: 0.21 } },
         { id: 'htown', name: 'H-Town', tag: 'Alternate', shell: NAVY, finish: 'gloss', mask: NAVY, stripe: null,
           logo: { ...H, fill: LB, stroke: NAVY, stroke2: RED } },
         // Liberty White shell; centre stripe: Battle Red between two tiled H-Town Blue strips;
         // chrome H-Town Blue mask; street-tile "H-TOWN" on the front bumper
-        { id: 'riv', name: 'Rivalries White', tag: 'New 2026', debut: '2026-11-19', shell: W, finish: 'gloss', mask: LB,
-          stripe: [[LB, 1, W], [W, 0.25], [RED, 2.8], [W, 0.25], [LB, 1, W]], nameplate: { bg: W, fg: LB, text: 'H-TOWN', rear: { bg: W, fg: LB, text: 'TEXANS' } }, rearLogo: { img: RIV, size: 0.045 },
+        { id: 'riv', name: 'Rivalries White', tag: 'New 2026', debut: '2026-11-19', shell: W, finish: 'gloss', mask: LB, maskFinish: 'metallic',
+          stripe: [[LB, 1, W], [W, 0.25], [RED, 2.8], [W, 0.25], [LB, 1, W]], nameplate: { bg: W, fg: LB, text: 'H-TOWN', rear: { bg: W, fg: LB, text: 'TEXANS', img: `HOU_word_name@${LB}` } }, rearLogo: { img: RIV, size: 0.045 },
           logo: { ...H, fill: '#E9ECF0', stroke: LB, stroke2: RED } },
       ],
       jerseys: [
@@ -677,7 +677,7 @@ export const TEAMS = [
     const B = '#0A3A8F', NIGHT = '#143FB4', GRAY = '#A2AAAD', ANV = '#42464E', BK = '#0E0E0F';
     // the helmet's double blue stripe repeats on the pants: two equal stripes with an equal gap, waist to hem
     const twin = (c) => [[c, 2.9], [null, 2.2], [c, 2.9]];
-    const COLTS = { bg: W, fg: '#002C5F', text: 'COLTS', rear: { bg: W, fg: '#002C5F', text: 'COLTS' } };
+    const COLTS = { bg: W, fg: '#002C5F', text: 'COLTS', img: 'IND_word@#002C5F', rear: { bg: W, fg: '#002C5F', text: 'COLTS', img: 'IND_word@#002C5F' } };
     // the two UCLA stripes over each shoulder: bars running front to back (edged in `edge` when given)
     const ucla = (c, edge, more) => {
       const one = edge ? [[edge, 0.03], [c, 0.075], [edge, 0.03]] : [[c, 0.125]];
@@ -687,10 +687,10 @@ export const TEAMS = [
       id: 'IND', city: 'Indianapolis', name: 'Colts', conf: 'AFC', div: 'South',
       colors: [B, W, GRAY], font: 'colts',
       helmets: [
-        { id: 'white', nameplate: COLTS, name: 'White', tag: 'Primary', shell: W, finish: 'gloss', mask: '#B9BDC1', stripe: [[B, 2.4]], logo: { img: 'IND', size: 0.12, at: [0.46, 0.32] } },
-        { id: 'nights', nameplate: COLTS, name: 'Indiana Nights', tag: 'Alternate', shell: BK, finish: 'gloss', mask: BK, stripe: [[W, 0.3], [NIGHT, 2.4], [W, 0.3]], logo: { img: 'IND@#013369>#143FB4', size: 0.12, at: [0.46, 0.32] } },
-        { id: 'anvil', nameplate: { ...COLTS, text: 'INDY' }, name: 'Anvil Metallic Blue', tag: 'Rivalries · New', debut: '2026-09-27', shell: '#0F3AA6', finish: 'metallic', mask: BK, stripe: [[BK, 2.4]],
-          logo: { img: 'IND@#FFFFFF', size: 0.12, at: [0.46, 0.32] } },
+        { id: 'white', nameplate: COLTS, name: 'White', tag: 'Primary', shell: W, finish: 'gloss', mask: '#B9BDC1', stripe: [[B, 2.4]], logo: { img: 'IND', size: 0.12, at: [0.46, 0.32] }, rearNumber: { c: B, split: true } },
+        { id: 'nights', nameplate: COLTS, name: 'Indiana Nights', tag: 'Alternate', shell: BK, finish: 'gloss', mask: BK, stripe: [[W, 0.3], [NIGHT, 2.4], [W, 0.3]], logo: { img: 'IND@#013369>#143FB4', size: 0.12, at: [0.46, 0.32] }, rearNumber: { c: W, split: true } },
+        { id: 'anvil', nameplate: { ...COLTS, text: 'INDY', img: null }, name: 'Anvil Metallic Blue', tag: 'Rivalries · New', debut: '2026-09-27', shell: '#0F3AA6', finish: 'metallic', mask: BK, stripe: [[BK, 2.4]],
+          logo: { img: 'IND@#013369>#C3C7CB,#FFFFFF>none', size: 0.12, at: [0.46, 0.32] }, rearNumber: { c: W, split: true } },
       ],
       jerseys: [
         // two UCLA stripes over each shoulder, TV numbers on the outside of the sleeves, plain same-colour V collar
@@ -735,10 +735,10 @@ export const TEAMS = [
       id: 'JAX', city: 'Jacksonville', name: 'Jaguars', conf: 'AFC', div: 'South',
       colors: [T, BK, GOLD], font: 'jaguars',
       helmets: [
-        { id: 'black', nameplate: { bg: W, fg: '#006778', text: 'JAX', rear: { bg: W, fg: '#006778', text: 'JAGUARS' } }, name: 'Black', tag: 'Primary', shell: BK, finish: 'gloss', mask: BK, stripe: null, logo },
+        { id: 'black', nameplate: { bg: W, fg: '#006778', text: 'JAX', rear: { bg: W, fg: '#006778', text: 'JAGUARS', img: 'JAX_word_name@#006778' } }, name: 'Black', tag: 'Primary', shell: BK, finish: 'gloss', mask: BK, stripe: null, logo },
         { id: 'white', name: 'White', tag: 'Alternate', shell: W, finish: 'gloss', mask: BK, stripe: null, logo },
-        { id: 'teal', nameplate: { bg: W, fg: BK, text: '904', rear: { bg: W, fg: BK, text: 'Duuuval' } }, name: 'Rivalries Teal', tag: 'New 2026', debut: '2026-11-01', shell: T, finish: 'gloss', mask: '#B8954A', stripe: null, logo: { ...logo, img: 'JAX@#D7A22A>#F1ECE0,#9F792C>#C9C3B4,#000000>#22383C,#006778>#0A8A9C' } },
-        { id: 'prowler', nameplate: { bg: W, fg: BK, text: 'JAGUARS', rear: { bg: W, fg: '#006778', text: 'JAGUARS' } }, name: 'Prowler Black', tag: 'Throwback', shell: BK, finish: 'gloss', mask: BK, stripe: null, logo: { img: 'JAX_tb', faces: 'left', size: 0.13, at: [0.42, 0.3] } },
+        { id: 'teal', nameplate: { bg: W, fg: BK, text: '904', rear: { bg: W, fg: BK, text: 'Duuuval', font: 'script' } }, name: 'Rivalries Teal', tag: 'New 2026', debut: '2026-11-01', shell: T, finish: 'gloss', mask: '#B8954A', stripe: null, logo: { ...logo, img: 'JAX@#D7A22A>#F1ECE0,#9F792C>#C9C3B4,#000000>#22383C,#006778>#0A8A9C' } },
+        { id: 'prowler', nameplate: { bg: W, fg: BK, text: 'JAGUARS', img: `JAX_word_name@${BK}`, rear: { bg: W, fg: '#006778', text: 'JAGUARS', img: 'JAX_word_name@#006778' } }, name: 'Prowler Black', tag: 'Throwback', shell: BK, finish: 'gloss', mask: BK, stripe: null, logo: { img: 'JAX_tb', faces: 'left', size: 0.13, at: [0.42, 0.3] } },
       ],
       jerseys: [
         // inner collar band in the body colour, black outside it; black sleeve cuffs; jaguar head on the player's left chest
@@ -795,8 +795,8 @@ export const TEAMS = [
       id: 'TEN', city: 'Tennessee', name: 'Titans', conf: 'AFC', div: 'South',
       colors: [LB, RED, NAVY], font: 'titans',
       helmets: [
-        { id: 'white', nameplate: { bg: W, fg: '#0C2340', text: 'TITANS', rear: { bg: W, fg: '#0C2340', text: 'TENNESSEE' } }, name: 'White', tag: 'Primary · New 2026', shell: W, finish: 'gloss', mask: W, stripe: guitar(0.82), logo: { img: 'TEN', size: 0.125, at: [0.46, 0.34] } },
-        { id: 'blue', nameplate: { bg: W, fg: '#0C2340', text: 'Titans', rear: { bg: W, fg: '#0C2340', text: 'Tennessee' } }, name: 'Music City Blue', tag: 'Rivalries · New', debut: '2026-11-15', shell: LB, finish: 'gloss', mask: NAVY, stripe: [[NAVY, 0.4], [W, 0.6], [NAVY, 0.5], ...rep(LB, 0.1, 0.5, 4, NAVY), [NAVY, 0.5], [W, 0.6], [NAVY, 0.4]], logo: { img: 'TEN@#4495D2>#0C2340,#D50A0A>#0C2340', size: 0.125, at: [0.46, 0.34] } },
+        { id: 'white', nameplate: { bg: W, fg: '#0C2340', text: 'TITANS', img: 'TEN_word', rear: { bg: W, fg: '#0C2340', text: 'TENNESSEE' } }, name: 'White', tag: 'Primary · New 2026', shell: W, finish: 'gloss', mask: W, stripe: guitar(0.82), logo: { img: 'TEN', size: 0.125, at: [0.46, 0.34] } },
+        { id: 'blue', nameplate: { bg: W, fg: '#0C2340', text: 'Titans', font: 'script', rear: { bg: W, fg: '#0C2340', text: 'Tennessee', font: 'script' } }, name: 'Music City Blue', tag: 'Rivalries · New', debut: '2026-11-15', shell: LB, finish: 'gloss', mask: '#0A1526', stripe: [[NAVY, 0.4], [W, 0.6], [NAVY, 0.5], ...rep(LB, 0.1, 0.5, 4, NAVY), [NAVY, 0.5], [W, 0.6], [NAVY, 0.4]], logo: { img: 'TEN@#4495D2>#0C2340,#D50A0A>#0C2340', size: 0.125, at: [0.46, 0.34] } },
       ],
       jerseys: [
         { id: 'blue', name: 'Titans Blue', tag: 'Home · New 2026', base: LB, num: [W, RED], numO: [0.021, 0], numStyle: 'twill', tv: 'shoulder', tvAt: [-0.026, 0.028], word: { s: 'TITANS', c: W, font: 'slab', h: 0.021, tracking: 0.16 }, swoosh: NAVY, ...name(W), neckTag: tag(NAVY, LB), chestPatches: triStar(NAVY), sleeve: { stripes: guitar(), from: 2.2 } },
@@ -847,8 +847,8 @@ export const TEAMS = [
       colors: [OR, NAVY, W], font: 'broncos',
       helmets: [
         // satin metallic shells (club release, April 2024)
-        { id: 'navy', nameplate: BUMP, name: 'Midnight Navy', tag: 'Primary', shell: NAVY, finish: 'satin', mask: NAVY, pattern: { t: 'triangles', c: OR }, logo },
-        { id: 'white', nameplate: BUMP, name: 'Snowcapped White', tag: 'Alternate', shell: W, finish: 'satin', mask: W, pattern: { t: 'triangles', c: NAVY }, logo },
+        { id: 'navy', nameplate: BUMP, name: 'Midnight Navy', tag: 'Primary', shell: NAVY, finish: 'satin', mask: NAVY, pattern: { t: 'triangles', c: OR }, logo, rearNumber: { c: W } },
+        { id: 'white', nameplate: BUMP, name: 'Snowcapped White', tag: 'Alternate', shell: W, finish: 'satin', mask: W, pattern: { t: 'triangles', c: NAVY }, logo, rearNumber: { c: NAVY, outline: OR } },
         { id: 'crush', name: 'Orange Crush Blue', tag: 'Throwback', shell: '#0B53C8', finish: 'gloss', mask: W, stripe: sym([W, 1], [OR, 2]),
           logo: { img: 'DEN_tb', size: 0.11, at: [0.46, 0.3] } },
       ],
@@ -931,7 +931,7 @@ export const TEAMS = [
       colors: [BK, SIL, W], font: 'raiders',
       helmets: [
         // silver metallic shell, one black centre stripe, shield on both sides, grey mask (no second shell announced for 2026)
-        { id: 'silver', nameplate: { bg: W, fg: '#000000', text: 'RAIDERS', rear: { bg: W, fg: '#000000', text: 'RAIDERS' } }, name: 'Silver', tag: 'Primary', shell: SIL, finish: 'metallic', mask: '#858C92', stripe: [[BK, 2.5]], logo: { img: 'LV', size: 0.12, at: [0.5, 0.34] } },
+        { id: 'silver', nameplate: { bg: W, fg: '#000000', text: 'RAIDERS', img: 'LV_word@#000000', rear: { bg: W, fg: '#000000', text: 'RAIDERS', img: 'LV_word@#000000' } }, name: 'Silver', tag: 'Primary', shell: SIL, finish: 'metallic', mask: '#858C92', stripe: [[BK, 2.5]], logo: { img: 'LV', size: 0.12, at: [0.5, 0.34] }, rearNumber: { c: BK, split: true } },
       ],
       jerseys: [
         // plain same-colour V collar, no sleeve stripes or sleeve logos; large TV numbers on the outside of each
@@ -966,7 +966,7 @@ export const TEAMS = [
       colors: [PB, GOLD, NAVY], font: 'chargers',
       helmets: [
         { id: 'white', nameplate: { bg: W, fg: '#0080C6', text: 'LA', rear: { bg: W, fg: '#0080C6', text: 'CHARGERS' } }, name: 'White', tag: 'Primary', shell: W, finish: 'gloss', mask: GOLD, stripe: null, logo: { img: 'LAC', faces: 'right', size: 0.16, at: [0.55, 0.2] }, numbers: PB, numAt: [0.0, 0.5] },
-        { id: 'navy', nameplate: { bg: W, fg: '#0B1F4D', text: 'LA', rear: { bg: W, fg: '#0B1F4D', text: 'CHARGERS' } }, name: 'Navy', tag: 'Alternate', shell: NAVY, finish: 'gloss', mask: NAVY, stripe: null, logo: { img: 'LAC@#FFC20E>#FFFFFF,#0080C6>#0B1F4D,#FFFFFF>#FFC20E', faces: 'right', size: 0.16, at: [0.55, 0.2] }, numbers: W, numAt: [0.0, 0.5] },
+        { id: 'navy', nameplate: { bg: W, fg: '#0B1F4D', text: 'LA', rear: { bg: W, fg: '#0B1F4D', text: 'CHARGERS' } }, name: 'Navy', tag: 'Alternate', shell: NAVY, finish: 'gloss', mask: '#0A142E', stripe: null, logo: { img: 'LAC@#FFC20E>#FFFFFF,#0080C6>#0B1F4D,#FFFFFF>#FFC20E', faces: 'right', size: 0.16, at: [0.55, 0.2] }, numbers: W, numAt: [0.0, 0.5] },
       ],
       jerseys: [
         { id: 'powder', name: 'Powder Blue', tag: 'Home', base: PB, num: [W, GOLD], numO: [0.024, 0], numStyle: 'twill', plateArch: 0.1, neckTag: { s: 'BOLT UP', c: W, bg: PB, font: 'italic', at: 'inside' }, ...bolt('#0080C6>#FFFFFF,#FFFFFF>#0080C6') },
@@ -1007,7 +1007,7 @@ export const TEAMS = [
     const fwd = (s) => s && [[null, 3], ...s];
     const NAVY = '#041E42', ROY = '#003594', SB = '#9CA7AE', GR = '#B4B8BC', MASK = '#A3ABB1', RED = '#C41E3A';
     const logo = { img: 'DAL', size: 0.13, at: [0.45, 0.18] };
-    const bumper = (fg) => ({ bg: W, fg, text: 'COWBOYS', rear: { bg: W, fg, text: 'COWBOYS' } });
+    const bumper = (fg) => ({ bg: W, fg, text: 'COWBOYS', img: `DAL_word@${fg}`, rear: { bg: W, fg, text: 'COWBOYS', img: `DAL_word@${fg}` } });
     // navy / white / navy down the middle of the shell, the white about half as wide again
     const crown = sym([NAVY, 1.6], [W, 2.4]);
     // home sleeve: two broad royal bands, each with a hairline black edge
@@ -1065,7 +1065,7 @@ export const TEAMS = [
       id: 'NYG', city: 'New York', name: 'Giants', conf: 'NFC', div: 'East',
       colors: [B, RED, GR], font: 'giants',
       helmets: [
-        { id: 'blue', nameplate: { bg: W, fg: B, text: 'ny', rear: { bg: W, fg: B, text: ' ' } }, name: 'Blue', tag: 'Primary', shell: '#123C8C', finish: 'metallic', mask: GR, stripe: [[RED, 2.6]], logo: { img: 'NYG@white', size: 0.11, at: [0.44, 0.27] }, numbers: W },
+        { id: 'blue', nameplate: { bg: W, img: 'NYG', rear: { bg: W, fg: B, text: ' ' } }, name: 'Blue', tag: 'Primary', shell: '#123C8C', finish: 'metallic', mask: GR, stripe: [[RED, 2.6]], logo: { img: 'NYG@white', size: 0.11, at: [0.44, 0.27] }, numbers: W },
         { id: 'legacy', nameplate: { bg: W, fg: ROY, text: 'GIANTS', rear: { bg: W, fg: ROY, text: ' ' } }, name: 'Legacy', tag: 'Throwback', shell: NAVY, finish: 'gloss', mask: W, stripe: [[SCAR, 2.6]],
           logo: { img: 'NYG_word@white', size: 0.14, at: [0.46, 0.27] }, numbers: W },
       ],
@@ -1101,16 +1101,15 @@ export const TEAMS = [
     // pants stripes sit on the side seam, which is ~1.5 cm behind the front-view silhouette: nudge them forward
     const fwd = (s) => s && [[null, 3], ...s];
     const MG = '#004C54', SIL = '#A5ACAF', KG = '#087A3B', BK = '#0B0B0B', CHAR = '#3B4043';
-    const wing = (fill, stroke) => ({ t: 'wing', fill, stroke, size: 0.2, at: [0.35, 0.22] });
-    const bumper = { bg: W, fg: '#000000', text: 'EAGLES', rear: { bg: W, fg: '#000000', text: 'EAGLES' } };
+    const bumper = { bg: W, fg: '#000000', text: 'EAGLES', img: 'PHI_word_wing', rear: { bg: W, fg: '#000000', text: 'EAGLES', img: 'PHI_word@#000000' } };
     const eaglesJersey = { numStyle: 'twill', numO: [0.018, 0], plateFont: 'clarendon', plateArch: 0.05, plateTracking: 0.06, tv: 'shoulder', sleeveLogo: 'PHI', sleeveLogoFaces: 'left', sleeveLogoSize: 0.092, sleeveLogoAt: 7 };
     return {
       id: 'PHI', city: 'Philadelphia', name: 'Eagles', conf: 'NFC', div: 'East',
       colors: [MG, SIL, BK], font: 'eagles',
       helmets: [
-        { id: 'green', nameplate: bumper, name: 'Midnight Green', tag: 'Primary', shell: MG, finish: 'metallic', mask: BK, stripe: null, logo: wing('#E3E6E8', K) },
-        { id: 'black', nameplate: bumper, name: 'Black', tag: 'Alternate', shell: BK, finish: 'gloss', mask: BK, stripe: null, logo: wing('#E3E6E8', K) },
-        { id: 'kelly', nameplate: { bg: W, fg: KG, text: ' ', rear: { bg: W, fg: KG, text: ' ' } }, name: 'Kelly Green', tag: 'Throwback', shell: KG, finish: 'gloss', mask: '#AEB2B6', stripe: null, logo: wing('#D9DCDF', W) },
+        { id: 'green', nameplate: bumper, name: 'Midnight Green', tag: 'Primary', shell: MG, finish: 'metallic', mask: BK, stripe: null, logo: { img: 'PHI_wing' } },
+        { id: 'black', nameplate: bumper, name: 'Black', tag: 'Alternate', shell: BK, finish: 'gloss', mask: BK, stripe: null, logo: { img: 'PHI_wing' } },
+        { id: 'kelly', nameplate: { bg: W, fg: KG, text: ' ', rear: { bg: W, fg: KG, text: ' ' } }, name: 'Kelly Green', tag: 'Throwback', shell: KG, finish: 'gloss', mask: '#AEB2B6', stripe: null, logo: { img: 'PHI_wing_kelly' } },
       ],
       jerseys: [
         { id: 'green', name: 'Midnight Green', tag: 'Home', base: MG, num: [W, SIL], numShadow: { color: BK, dx: 0.045, dy: 0.045 }, ...eaglesJersey,
@@ -1160,7 +1159,7 @@ export const TEAMS = [
       id: 'WAS', city: 'Washington', name: 'Commanders', conf: 'NFC', div: 'East',
       colors: [BUR, GOLD, W], font: 'commanders',
       helmets: [
-        { id: 'burgundy', nameplate: bumper, name: 'Burgundy', tag: 'Primary · New 2026', shell: BUR, finish: 'gloss', mask: GOLD, stripe: sym([W, 1.3], [null, 0.45], [GOLD, 1.7]), logo: { img: 'WAS@#FFB612', size: 0.12, at: [0.42, 0.28] } },
+        { id: 'burgundy', nameplate: bumper, name: 'Burgundy', tag: 'Primary · New 2026', shell: BUR, finish: 'gloss', mask: GOLD, stripe: sym([W, 1.3], [null, 0.45], [GOLD, 1.7]), logo: { img: 'WAS@#5A1414>#FFB612,#FFB612>none', size: 0.12, at: [0.42, 0.28] } },
         // the W carries a gold spear through it
         { id: 'black', nameplate: bumper, name: 'Hail Raiser Black', tag: 'New 2026', shell: BK, finish: 'matte', mask: BK, stripe: sym([BUR, 1.6], [null, 0.45], [GOLD, 1.7]),
           logo: { img: 'WAS', spear: GOLD, size: 0.115, at: [0.42, 0.28] } },
@@ -1211,10 +1210,10 @@ export const TEAMS = [
       id: 'CHI', city: 'Chicago', name: 'Bears', conf: 'NFC', div: 'North',
       colors: [NAVY, OR, W], font: 'bears',
       helmets: [
-        { id: 'navy', nameplate: { bg: W, fg: OR, text: 'BEARS', rear: { bg: W, fg: OR, text: 'BEARS' } }, name: 'Navy', tag: 'Primary', shell: NAVY, finish: 'gloss', mask: NAVY, stripe: null, logo: { img: 'CHI', size: 0.12, at: [0.46, 0.22] } },
+        { id: 'navy', nameplate: { bg: W, fg: OR, text: 'BEARS', img: `CHI_word@${OR}`, rear: { bg: W, fg: OR, text: 'BEARS', img: `CHI_word@${OR}` } }, name: 'Navy', tag: 'Primary', shell: NAVY, finish: 'gloss', mask: NAVY, stripe: null, logo: { img: 'CHI', size: 0.12, at: [0.46, 0.22] } },
         // the C is navy with a white outline; four red Chicago stars on the rear bumper
-        { id: 'orange', nameplate: { bg: W, fg: NAVY, text: 'BEARS', rear: { bg: W, fg: NAVY, text: ' ' } }, name: 'Orange', tag: 'Rivalries', shell: OR, finish: 'gloss', mask: NAVY, stripe: null, logo: { img: 'CHI@#C83803>#0B162A,#0B162A>#FFFFFF', size: 0.12, at: [0.46, 0.22] } },
-        { id: 'throwback', nameplate: { bg: W, fg: NAVY, text: ' ', rear: { bg: W, fg: NAVY, text: ' ' } }, name: '1936 Navy', tag: 'Throwback', shell: NAVY, finish: 'gloss', mask: NAVY, stripe: rep(OR, 2.6, 2.6, 3), logo: { t: 'none' } },
+        { id: 'orange', nameplate: { bg: W, fg: NAVY, text: 'BEARS', img: `CHI_word@${NAVY}`, rear: { bg: W, stars: { n: 4, c: '#C8102E', points: 6 } } }, name: 'Orange', tag: 'Rivalries', shell: OR, finish: 'gloss', mask: NAVY, stripe: null, logo: { img: 'CHI@#C83803>#0B162A,#0B162A>#FFFFFF', size: 0.12, at: [0.46, 0.22] } },
+        { id: 'throwback', nameplate: { bg: W, fg: NAVY, text: ' ', rear: { bg: W, fg: NAVY, text: ' ' } }, name: '1936 Navy', tag: 'Throwback', shell: NAVY, finish: 'gloss', mask: NAVY, stripe: rep(OR, 2.6, 2.6, 3), stripeGap: [[0.72, 1], [0.45, 1.9], [0.12, 0]], rearText: { s: 'GSH', c: W, outline: OR, font: 'collegeSlab' }, logo: { t: 'none' } },
       ],
       jerseys: [
         { id: 'navy', name: 'Navy', tag: 'Home', base: NAVY, num: [W, OR], numO: [0.03, 0], numStyle: 'twill', tv: 'shoulder', plateOutline: [OR], sleeve: navyHem, sleeveText: gsh([W, OR]), ...memorial },
@@ -1264,9 +1263,9 @@ export const TEAMS = [
       id: 'DET', city: 'Detroit', name: 'Lions', conf: 'NFC', div: 'North',
       colors: [HB, SIL, BK], font: 'lions',
       helmets: [
-        { id: 'silver', nameplate: { bg: W, fg: HB, text: 'LIONS', rear: { bg: W, fg: HB, text: 'DETROIT' } }, name: 'Silver', tag: 'Primary', shell: '#BCC2C6', finish: 'metallic', mask: HB, stripe: sym([HB, 0.25], [W, 0.45], [HB, 2.1], [W, 0.55]), logo: { img: 'DET', faces: 'right', size: 0.15, at: [0.46, 0.22] } },
+        { id: 'silver', nameplate: { bg: W, fg: HB, text: 'LIONS', img: `DET_word@${HB}`, rear: { bg: W, fg: HB, text: 'DETROIT' } }, name: 'Silver', tag: 'Primary', shell: '#BCC2C6', finish: 'metallic', mask: HB, stripe: sym([HB, 0.25], [W, 0.45], [HB, 2.1], [W, 0.55]), logo: { img: 'DET', faces: 'right', size: 0.15, at: [0.46, 0.22] } },
         // black lion and split black stripe, both edged in silver
-        { id: 'blue', nameplate: { bg: W, fg: BK, text: 'DETROIT', rear: { bg: W, fg: BK, text: 'LIONS' } }, name: 'Honolulu Blue', tag: 'Alternate', shell: HB, finish: 'satin', mask: BK, stripe: sym([BK, 0.25], [SIL, 0.35], [BK, 2.1], [SIL, 0.5]), logo: { img: 'DET@#0076B6>#0D0D0D,#FFFFFF>#B0B7BC', faces: 'right', size: 0.15, at: [0.46, 0.22] } },
+        { id: 'blue', nameplate: { bg: W, fg: BK, text: 'DETROIT', rear: { bg: W, fg: BK, text: 'LIONS', img: `DET_word@${BK}` } }, name: 'Honolulu Blue', tag: 'Alternate', shell: HB, finish: 'satin', mask: BK, stripe: sym([BK, 0.25], [SIL, 0.35], [BK, 2.1], [SIL, 0.5]), logo: { img: 'DET@#0076B6>#0D0D0D,#FFFFFF>#B0B7BC', faces: 'right', size: 0.15, at: [0.46, 0.22] } },
         { id: 'throwback', nameplate: { bg: W, fg: HB, text: ' ', rear: { bg: W, fg: HB, text: ' ' } }, name: 'Throwback Silver', tag: 'Throwback', shell: '#BCC2C6', finish: 'metallic', mask: '#C4C8CB', stripe: null, logo: { t: 'none' } },
       ],
       jerseys: [
@@ -1319,11 +1318,11 @@ export const TEAMS = [
       id: 'GB', city: 'Green Bay', name: 'Packers', conf: 'NFC', div: 'North',
       colors: [G, GOLD, W], font: 'packers',
       helmets: [
-        { id: 'gold', nameplate: { bg: W, fg: G, text: 'PACKERS', rear: { bg: W, fg: G, text: 'PACKERS' } }, name: 'Gold', tag: 'Primary', shell: GOLD, finish: 'gloss', mask: G, stripe: sym([G, 1.6], [W, 2]), logo: { img: 'GB', size: 0.115, at: [0.46, 0.22] } },
+        { id: 'gold', nameplate: { bg: W, fg: G, text: 'PACKERS', img: `GB_word@${G}`, rear: { bg: W, fg: G, text: 'PACKERS', img: `GB_word@${G}` } }, name: 'Gold', tag: 'Primary', shell: GOLD, finish: 'gloss', mask: G, stripe: sym([G, 1.6], [W, 2]), logo: { img: 'GB', size: 0.115, at: [0.46, 0.22] } },
         // leather-look shell with lighter stitched strips over the crown
-        { id: 'leather', nameplate: { bg: W, fg: '#18191B', text: 'PACKERS', rear: { bg: W, fg: '#18191B', text: 'PACKERS' } }, name: '1923 Leather', tag: 'Throwback · New', debut: '2026-12-13', shell: '#523425', finish: 'matte', mask: '#141A2A', stripe: [['#6E4428', 3]], pattern: { t: 'leather' }, logo: { t: 'none' } },
+        { id: 'leather', nameplate: { bg: W, fg: '#18191B', text: 'PACKERS', img: 'GB_word@#18191B', rear: { bg: W, fg: '#18191B', text: 'PACKERS', img: 'GB_word@#18191B' } }, name: '1923 Leather', tag: 'Throwback · New', debut: '2026-12-13', shell: '#4C332C', finish: 'satin', mask: '#141A2A', stripe: null, pattern: { t: 'leather', c: '#5E3A24' }, logo: { t: 'none' } },
         // cream shell; green G outlined in gold; green / gold / green stripe with a small monogram at the back
-        { id: 'alabaster', nameplate: { bg: W, fg: DS, text: 'PACKERS', rear: { bg: W, fg: DS, text: 'PACKERS' } }, name: 'Alabaster', tag: 'Rivalries · New', debut: '2026-10-11', shell: ALB, finish: 'matte', mask: '#1F3730', stripe: sym(['#1F3730', 1.6], [GOLD, 1.6]), logo: { img: 'GB@#FFFFFF>#EFE6CC,#203731>#1F3730', size: 0.115, at: [0.46, 0.22] } },
+        { id: 'alabaster', nameplate: { bg: W, fg: DS, text: 'PACKERS', img: `GB_word@${DS}`, rear: { bg: W, fg: DS, text: 'PACKERS', img: `GB_word@${DS}` } }, name: 'Alabaster', tag: 'Rivalries · New', debut: '2026-10-11', shell: ALB, finish: 'matte', mask: '#1F3730', stripe: sym(['#1F3730', 1.6], [GOLD, 1.6]), logo: { img: 'GB@#FFFFFF>#EFE6CC,#203731>#1F3730', size: 0.115, at: [0.46, 0.22] } },
       ],
       jerseys: [
         { id: 'green', name: 'Green', tag: 'Home', base: G, num: [W], numStyle: 'twill', tv: 'shoulder', swoosh: W, collar: [[GOLD, 0.75], [G, 0.25], [W, 0.75], [G, 0.25], [GOLD, 0.8]], sleeve: bands(GOLD, W) },
@@ -1359,18 +1358,17 @@ export const TEAMS = [
     // pants stripes sit on the side seam, which is ~1.5 cm behind the front-view silhouette: nudge them forward
     const fwd = (s) => s && [[null, 3], ...s];
     const P = '#4F2683', GOLD = '#FFC62F', DP = '#2F2050', DKP = '#2A1552', TP = '#42217A', GR = '#C4C8CB', CR = '#F1EBD8', BR = '#A6854A';
-    const horn = (fill, stroke) => ({ t: 'horn', fill, stroke, size: 0.24, at: [0.5, 0.2] });
     const rail2 = [[BR, 0.35], [CR, 0.65], [BR, 0.35]];
     const rail = [[BR, 0.45], [CR, 0.75], [BR, 0.45]];
     return {
       id: 'MIN', city: 'Minnesota', name: 'Vikings', conf: 'NFC', div: 'North',
       colors: [P, GOLD, W], font: 'vikings',
       helmets: [
-        { id: 'purple', nameplate: { bg: W, fg: P, text: 'VIKINGS', rear: { bg: W, fg: P, text: 'VIKINGS' } }, name: 'Purple', tag: 'Primary', shell: P, finish: 'matte', mask: K, stripe: null, logo: horn(W, GOLD) },
-        { id: 'winter', nameplate: { bg: W, fg: '#A9AEB2', text: ' ', rear: { bg: W, fg: '#A9AEB2', text: ' ' } }, name: 'Winter Warrior', tag: 'Alternate', shell: W, finish: 'gloss', mask: '#C0C4C8', stripe: [[GR, 1.8]], logo: horn(W, P) },
-        { id: 'classic', nameplate: { bg: W, fg: TP, text: ' ', rear: { bg: W, fg: TP, text: ' ' } }, name: 'Purple People Eater', tag: 'Throwback', shell: TP, finish: 'matte', mask: '#C0C4C8', stripe: null, logo: horn(W, GOLD) },
-        // knotwork stripe between cream rails edged in bronze (the braid itself is drawn as a plain bronze line)
-        { id: 'riv', nameplate: { bg: W, fg: '#18191B', text: ' ', rear: { bg: W, fg: '#18191B', text: 'VIKINGS' } }, name: 'Rivalries', tag: 'New 2026', debut: '2026-12-20', shell: DP, finish: 'satin', mask: BR, stripe: sym([BR, 0.15], [CR, 0.45], [BR, 0.15], [DP, 0.35], [BR, 0.9]), logo: horn(CR, BR) },
+        { id: 'purple', nameplate: { bg: W, fg: P, text: 'VIKINGS', img: `MIN_word@${P}`, rear: { bg: W, fg: P, text: 'VIKINGS', img: `MIN_word@${P}` } }, name: 'Purple', tag: 'Primary', shell: P, finish: 'matte', mask: K, stripe: null, logo: { img: 'MIN_horn' } },
+        { id: 'winter', nameplate: { bg: W, fg: '#A9AEB2', text: ' ', rear: { bg: W, fg: '#A9AEB2', text: ' ' } }, name: 'Winter Warrior', tag: 'Alternate', shell: W, finish: 'gloss', mask: '#C0C4C8', stripe: [[GR, 1.8]], logo: { img: `MIN_horn@#0E0E10>${P},#FFC62F>#C0C4C8` } },
+        { id: 'classic', nameplate: { bg: W, fg: TP, text: ' ', rear: { bg: W, fg: TP, text: ' ' } }, name: 'Purple People Eater', tag: 'Throwback', shell: TP, finish: 'matte', mask: '#C0C4C8', stripe: null, logo: { img: 'MIN_horn_classic' } },
+        // knotwork stripe between cream rails edged in bronze, closing to a point; SKOL in Younger Futhark runes on the bumper
+        { id: 'riv', nameplate: { bg: W, fg: '#18191B', text: 'SKOL', img: 'MIN_runes', rear: { bg: W, fg: '#18191B', text: 'VIKINGS', font: 'condensed' } }, name: 'Rivalries', tag: 'New 2026', debut: '2026-12-20', shell: DP, finish: 'satin', mask: BR, stripe: [...rail2, [DP, 2.3, { t: 'knot', c: BR }], ...rail2], stripeSpan: [0.1, 0.668], stripeTip: 3, logo: { img: 'MIN_horn_riv' } },
       ],
       jerseys: [
         // the upper sleeve band swells behind the arm into a horn-shaped wedge
@@ -1427,7 +1425,7 @@ export const TEAMS = [
       colors: [R, BK, SIL], font: 'falcons',
       helmets: [
         // low-gloss black shell, plain silver facemask (replaces the satin black / brushed nickel of 2020-25)
-        { id: 'black', nameplate: { bg: W, fg: '#000000', text: 'ATL', rear: { bg: W, fg: '#000000', text: 'FALCONS' } }, name: 'Black', tag: 'Primary', shell: BK, finish: 'matte', mask: SIL, stripe: null, logo: { img: 'ATL', faces: 'right', size: 0.15, at: [0.46, 0.22] } },
+        { id: 'black', nameplate: { bg: W, fg: '#000000', text: 'ATL', rear: { bg: W, fg: '#000000', text: 'FALCONS', img: 'ATL_word_name@#000000' } }, name: 'Black', tag: 'Primary', shell: BK, finish: 'matte', mask: SIL, stripe: null, logo: { img: 'ATL', faces: 'right', size: 0.15, at: [0.46, 0.22] } },
         // 1966 throwback: red shell, black centre stripe flanked by white then old gold, silver mask, blank white bumpers
         { id: 'red', nameplate: { bg: W, fg: '#000000', text: ' ', rear: { bg: W, fg: '#000000', text: ' ' } }, name: '1966 Red', tag: 'Throwback', shell: TR, finish: 'gloss', mask: SIL, stripe: sym([TG, 0.8], [W, 1.3], [BK, 2.6]), logo: { img: 'ATL_tb', faces: 'left', size: 0.11, at: [0.46, 0.24] } },
       ],
@@ -1480,9 +1478,9 @@ export const TEAMS = [
       colors: [BLUE, BK, SIL], font: 'panthers',
       helmets: [
         // metallic silver flake shell; two black stripes with process-blue edges, black mask
-        { id: 'silver', nameplate: { bg: W, fg: '#0085CA', text: 'CAROLINA', rear: { bg: W, fg: '#0085CA', text: 'PANTHERS' } }, name: 'Silver', tag: 'Primary', shell: '#C4C6C8', finish: 'metallic', mask: BK, stripe: pair([BLUE, 0.25], [BK, 1.6], [BLUE, 0.25]), logo },
+        { id: 'silver', nameplate: { bg: W, fg: '#0085CA', text: 'CAROLINA', img: 'CAR_word_city@#0085CA', rear: { bg: W, fg: '#0085CA', text: 'PANTHERS', img: 'CAR_word_name@#0085CA' } }, name: 'Silver', tag: 'Primary', shell: '#C4C6C8', finish: 'metallic', mask: BK, stripe: pair([BLUE, 0.25], [BK, 1.6], [BLUE, 0.25]), stripeGap: [[0.72, 1], [0.12, 2.2]], stripeWidth: [[0.72, 1], [0.35, 1], [0.12, 0]], logo },
         // satin black shell, two plain process-blue stripes
-        { id: 'black', nameplate: { bg: W, fg: '#0085CA', text: 'CAROLINA', rear: { bg: W, fg: '#0085CA', text: 'PANTHERS' } }, name: 'Black', tag: 'Alternate', shell: BK, finish: 'matte', mask: BK, stripe: pair([BLUE, 1.9]), logo: { ...logo, img: 'CAR@#000000>none' } },
+        { id: 'black', nameplate: { bg: W, fg: '#0085CA', text: 'CAROLINA', img: 'CAR_word_city@#0085CA', rear: { bg: W, fg: '#0085CA', text: 'PANTHERS', img: 'CAR_word_name@#0085CA' } }, name: 'Black', tag: 'Alternate', shell: BK, finish: 'matte', mask: BK, stripe: pair([BLUE, 1.9]), stripeGap: [[0.72, 1], [0.12, 2.2]], stripeWidth: [[0.72, 1], [0.35, 1], [0.12, 0]], logo: { ...logo, img: 'CAR@#000000>none' } },
       ],
       jerseys: [
         { id: 'black', name: 'Black', tag: 'Home', base: INK, num: [W, BLUE], numO: [0.032, 0], numStyle: 'twill', tv: 'shoulder', collar: [[BLUE, 2.6]], collarPanel: {}, neckTag: { s: 'KEEP POUNDING', c: INK, at: 'inside' }, plateBar: true, plateOutline: [BLUE], sleeveLogo: 'CAR@#000000>none', sleeveLogoFaces: 'right', sleeveLogoSize: 0.092, sleeveLogoAt: 6.8, swoosh: W,
@@ -1526,15 +1524,15 @@ export const TEAMS = [
     const fleurInk = 'NO@#D3BC8D>#101820';
     // names are straight, tightly condensed heavy letters with a thin edge in the number's outline colour (RATTLER, OLAVE, RUMPH II, Dec 2026)
     const saintsPlate = { plateFont: 'saintsPlate', plateBar: true };
-    const bumper = { bg: W, fg: '#101820', text: 'SAINTS', rear: { bg: W, fg: '#101820', text: 'NEW ORLEANS' } };
+    const bumper = { bg: W, fg: '#101820', text: 'SAINTS', img: 'NO_word@#101820', rear: { bg: W, fg: '#101820', text: 'NEW ORLEANS' } };
     return {
       id: 'NO', city: 'New Orleans', name: 'Saints', conf: 'NFC', div: 'South',
       colors: [GOLD, BK, W], font: 'saints',
       helmets: [
-        // metallic old gold, black fleur-de-lis; white centre stripe between two black ones
-        { id: 'gold', nameplate: bumper, name: 'Old Gold', tag: 'Primary', shell: '#C6AE7C', finish: 'metallic', mask: BK, stripe: sym([BK, 1.5], [W, 1.9]), logo: { img: fleurBlack, size: 0.11, at: [0.5, 0.2] } },
+        // metallic old gold, black fleur-de-lis with a white keyline; white centre stripe between two black ones
+        { id: 'gold', nameplate: bumper, name: 'Old Gold', tag: 'Primary', shell: '#C4B189', finish: 'metallic', mask: BK, stripe: sym([BK, 1.5], [W, 1.9]), logo: { img: 'NO@#D3BC8D>#101820', size: 0.11, at: [0.5, 0.2] } },
         // gloss black shell with a band of gold dots over the crown, gold fleur edged in white
-        { id: 'black', nameplate: bumper, name: 'Black', tag: 'Alternate', shell: BK, finish: 'gloss', mask: BK, stripe: null, pattern: { t: 'halftone', c: GOLD }, logo: { img: 'NO', size: 0.11, at: [0.5, 0.2] } },
+        { id: 'black', nameplate: bumper, name: 'Black', tag: 'Alternate', shell: BK, finish: 'gloss', mask: BK, stripe: null, pattern: { t: 'halftone', c: GOLD, along: true }, logo: { img: 'NO', size: 0.11, at: [0.5, 0.2] } },
         // Color Rush white shell: gold facemask, broad gold centre stripe set off from its black edges by white
         { id: 'white', nameplate: bumper, name: 'White', tag: 'Color Rush', shell: W, finish: 'gloss', mask: '#A9843A', stripe: sym([BK, 0.9], [null, 0.35], ['#C9AC68', 3.3]), logo: { img: 'NO', size: 0.11, at: [0.5, 0.2] } },
       ],
@@ -1584,8 +1582,8 @@ export const TEAMS = [
       id: 'TB', city: 'Tampa Bay', name: 'Buccaneers', conf: 'NFC', div: 'South',
       colors: [R, PEW, OR], font: 'bucs',
       helmets: [
-        { id: 'pewter', nameplate: { bg: W, fg: '#D50A0A', text: 'BUCS', rear: { bg: W, fg: '#D50A0A', text: 'BUCCANEERS' } }, name: 'Pewter', tag: 'Primary', shell: PEW, finish: 'metallic', mask: BK, stripe: null, logo: { img: 'TB', faces: 'left', size: 0.15, at: [0.46, 0.22] } },
-        { id: 'creamsicle', nameplate: { bg: W, fg: TR, text: ' ', rear: { bg: W, fg: TR, text: 'BUCCANEERS' } }, name: 'Creamsicle White', tag: 'Throwback', shell: W, finish: 'gloss', mask: TM, stripe: sym([TR, 1.3], [TM, 2.4]),
+        { id: 'pewter', nameplate: { bg: W, fg: '#D50A0A', text: 'BUCS', rear: { bg: W, fg: '#D50A0A', text: 'BUCCANEERS', img: 'TB_word_name@#D50A0A' } }, name: 'Pewter', tag: 'Primary', shell: PEW, finish: 'metallic', mask: BK, stripe: null, logo: { img: 'TB', faces: 'right', size: 0.15, at: [0.46, 0.22] } },
+        { id: 'creamsicle', nameplate: { bg: W, fg: TR, text: ' ', rear: { bg: W, fg: TR, text: 'BUCCANEERS', img: `TB_word_name@${TR}` } }, name: 'Creamsicle White', tag: 'Throwback', shell: W, finish: 'gloss', mask: TM, stripe: sym([TR, 1.3], [TM, 2.4]),
           logo: { img: 'TB_tb', faces: 'left', size: 0.14, at: [0.5, 0.28] } },
       ],
       jerseys: [
@@ -1639,7 +1637,7 @@ export const TEAMS = [
       id: 'ARI', city: 'Arizona', name: 'Cardinals', conf: 'NFC', div: 'West',
       colors: [R, BK, W], font: 'cardinals',
       helmets: [
-        { id: 'white', nameplate: { bg: W, fg: '#97233F', text: 'CARDINALS', rear: { bg: W, fg: '#97233F', text: 'CARDINALS' } }, name: 'White', tag: 'Primary', shell: W, finish: 'gloss', mask: GR, stripe: null, logo },
+        { id: 'white', nameplate: { bg: W, fg: '#97233F', text: 'CARDINALS', img: 'ARI_word_name@#97233F', rear: { bg: W, fg: '#97233F', text: 'CARDINALS', img: 'ARI_word_name@#97233F' } }, name: 'White', tag: 'Primary', shell: W, finish: 'gloss', mask: GR, stripe: null, logo, rearNumber: { c: '#97233F', split: true, h: 0.029 } },
         { id: 'sand', nameplate: { bg: '#EFE4D2', fg: RR, text: 'ARIZONA' }, name: 'Desert Sand', tag: 'Rivalries', shell: '#EADCC6', finish: 'matte', mask: RR, stripe: null, logo: { ...logo, img: 'ARI@#97233F>#A81430,#000000>#EADCC6,#FFB612>#E8702A,#FFFFFF>#A81430/#A81430:0.012' } },
         { id: 'black', nameplate: { bg: W, fg: BK, text: 'ARIZONA' }, name: 'Black', tag: 'Alternate', shell: BK, finish: 'gloss', mask: BK, stripe: null, logo },
       ],
@@ -1675,7 +1673,6 @@ export const TEAMS = [
 
   (() => {
     const ROY = '#003594', SOL = '#FFD100', BK = '#0B0B0B';
-    const ramhorn = (fill) => ({ t: 'ramhorn', fill, stroke: fill, size: 0.2, at: [0.2, -0.1] });
     // horn sleeve: the sleeve in one colour (cap) with the horn curling round it in the other.
     // Royal and Midnight jerseys: royal sleeve, Sol horn. White jersey: Sol sleeve, royal horn.
     // Every 2026 horn carries a thin ridge line in the sleeve colour inside its top limb.
@@ -1690,9 +1687,9 @@ export const TEAMS = [
       id: 'LAR', city: 'Los Angeles', name: 'Rams', conf: 'NFC', div: 'West',
       colors: [ROY, SOL, W], font: 'rams',
       helmets: [
-        { id: 'royal', nameplate: bumper, name: 'Royal Horns', tag: 'Primary', shell: ROY, finish: 'gloss', mask: ROY, stripe: null, logo: ramhorn(SOL) },
-        { id: 'black', name: 'Midnight Black', tag: 'Rivalries', shell: BK, finish: 'gloss', mask: BK, stripe: null, logo: ramhorn(SOL) },
-        { id: 'fearsome', nameplate: bumper, name: 'Fearsome White Horns', tag: 'New 2026', debut: '2026-11-25', shell: ROY, finish: 'gloss', mask: W, stripe: null, logo: ramhorn(W) },
+        { id: 'royal', nameplate: bumper, name: 'Royal Horns', tag: 'Primary', shell: ROY, finish: 'gloss', mask: ROY, stripe: null, logo: { img: `LAR_horn@${SOL}` } },
+        { id: 'black', name: 'Midnight Black', tag: 'Rivalries', shell: BK, finish: 'gloss', mask: BK, stripe: null, logo: { img: `LAR_horn@${SOL}` } },
+        { id: 'fearsome', nameplate: bumper, name: 'Fearsome White Horns', tag: 'New 2026', debut: '2026-11-25', shell: ROY, finish: 'gloss', mask: W, stripe: null, logo: { img: `LAR_horn@${W}` } },
       ],
       jerseys: [
         // 2026 refresh: solid (gradient-free) numbers, no chest tag, horn sleeves on both primaries
@@ -1755,10 +1752,10 @@ export const TEAMS = [
       id: 'SF', city: 'San Francisco', name: '49ers', conf: 'NFC', div: 'West',
       colors: [SC, GOLD, BK], font: 'niners',
       helmets: [
-        { id: 'gold', nameplate: bumper(SC), name: 'Metallic Gold', tag: 'Primary', shell: '#B8935A', finish: 'metallic', mask: '#A9AEB3', stripe: crown, logo },
+        { id: 'gold', nameplate: { ...bumper(SC), img: 'SF' }, name: 'Metallic Gold', tag: 'Primary', shell: '#B8935A', finish: 'metallic', mask: '#A9AEB3', stripe: crown, logo },
         // satin black shell, two red stripes with black between, gold mask
-        { id: 'black', nameplate: bumper(GOLD, 'FAITHFUL'), name: 'Faithful Black', tag: 'Rivalries', shell: BK, finish: 'matte', mask: GOLD, stripe: sym([SC, 1.3], [null, 1.9]), logo },
-        { id: 'tb94', nameplate: bumper(SC), name: '1994 Gold', tag: 'Throwback', shell: '#B8935A', finish: 'metallic', mask: '#A9AEB3', stripe: crown, logo: { ...logo, size: 0.15 } },
+        { id: 'black', nameplate: { ...bumper(GOLD), rear: { bg: W, fg: SC, text: 'Faithful', font: 'script' } }, name: 'Faithful Black', tag: 'Rivalries', shell: BK, finish: 'matte', mask: GOLD, stripe: sym([SC, 1.3], [null, 1.9]), logo },
+        { id: 'tb94', nameplate: { ...bumper(SC), img: 'SF' }, name: '1994 Gold', tag: 'Throwback', shell: '#B8935A', finish: 'metallic', mask: '#A9AEB3', stripe: crown, logo: { ...logo, size: 0.15 } },
       ],
       jerseys: [
         { id: 'scarlet', name: 'Scarlet', tag: 'Home', base: SC, num: [W], ...name, numStyle: 'twill', tv: 'shoulder', word: word('#FFFFFF'), swoosh: W, sleeve: three(W) },
@@ -1806,9 +1803,9 @@ export const TEAMS = [
       colors: [NAVY, G, WG], font: 'seahawks',
       helmets: [
         // the crown carries only a tone-on-tone feather print that widens toward the front, no coloured stripe
-        { id: 'navy', nameplate: { bg: W, fg: NAVY, text: 'SEAHAWKS', rear: { bg: W, fg: NAVY, text: 'SEATTLE' } }, name: 'Navy', tag: 'Primary', shell: NAVY, finish: 'metallic', mask: NAVY, stripe: null, logo },
+        { id: 'navy', nameplate: { bg: W, fg: NAVY, text: 'SEAHAWKS', img: `SEA_word_name@${NAVY}`, rear: { bg: W, fg: NAVY, text: 'SEATTLE' } }, name: 'Navy', tag: 'Primary', shell: NAVY, finish: 'metallic', mask: NAVY, stripe: null, pattern: { t: 'feathers', c: '#5A7290', front: 9, back: 5 }, logo },
         // Rivalries: iridescent green chrome shell, dark green mask
-        { id: 'chrome', nameplate: { bg: W, fg: NAVY, text: 'SEAHAWKS', rear: { bg: W, fg: '#0F3A3C', text: '12 AS ONE' } }, name: 'Rivalries Green', tag: 'Rivalries', shell: '#12464A', finish: 'chrome', mask: '#0F3A3C', stripe: null, logo: { ...logo, img: 'SEA@#002244>none,#A5ACAF>none,#69BE28>none,#FFFFFF>#B9C0C4' } },
+        { id: 'chrome', nameplate: { bg: W, fg: NAVY, text: 'SEAHAWKS', img: `SEA_word_name@${NAVY}`, rear: { bg: W, fg: '#0F3A3C', text: '12 AS ONE' } }, name: 'Rivalries Green', tag: 'Rivalries', shell: '#12464A', finish: 'chrome', mask: '#0F3A3C', stripe: null, logo: { ...logo, img: 'SEA@#002244>none,#A5ACAF>none,#69BE28>none,#FFFFFF>#B9C0C4' } },
         // 1983-2001 plain silver shell, royal facemask, no centre stripe
         { id: 'silver', nameplate: { bg: W, fg: NAVY, text: 'Seahawks', rear: { bg: W, fg: NAVY, text: 'Seahawks' } }, name: '90s Silver', tag: 'Throwback', shell: '#BFC3C6', finish: 'metallic', mask: ROY, stripe: null, logo },
       ],

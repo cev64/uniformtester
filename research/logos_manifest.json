@@ -226,6 +226,22 @@
   "what": "primary logo",
   "worn": "helmet; sleeve (Nickel City alt); pants hip"
  },
+ "BUF_charge": {
+  "cleaned": true,
+  "colors": "#FFFFFF #C60C30",
+  "file": "BUF_charge.png",
+  "license": "CC BY 4.0 or CC BY-SA 4.0 (uniform sheet, see its Commons page); mark itself trademarked",
+  "render": "traced from uniform sheet, shaped for the helmet shell (research/trace_helmet_marks.py)",
+  "size": [
+   1536,
+   898
+  ],
+  "source_title": "Commons uniform sheet of the Buffalo Bills, saved as research/uniforms/BUF.png (page title not recorded)",
+  "source_url": "",
+  "team": "BUF",
+  "what": "buffalo horn and streak, \"The Charge\"",
+  "worn": "helmet (\"The Charge\", new 2026)"
+ },
  "BUF_classic": {
   "colors": "#CC0C3C",
   "file": "BUF_classic.png",
@@ -843,21 +859,6 @@
   "what": "primary logo",
   "worn": "helmet; sleeve"
  },
- "KC_kc": {
-  "colors": "#B40C3C #0C0C0C",
-  "file": "KC_kc.png",
-  "license": "Public domain [trademarked]",
-  "render": "svg",
-  "size": [
-   944,
-   608
-  ],
-  "source_title": "Kansas City Chiefs KC logo.svg",
-  "source_url": "https://commons.wikimedia.org/wiki/File:Kansas_City_Chiefs_KC_logo.svg",
-  "team": "KC",
-  "what": "KC monogram",
-  "worn": "sleeve / alternate"
- },
  "KC_LH": {
   "colors": "#A71930 #F2E3B6 #0033A0",
   "file": "KC_LH.png",
@@ -872,6 +873,21 @@
   "team": "KC",
   "what": "Lamar Hunt memorial patch",
   "worn": "jersey chest (Home, Road)"
+ },
+ "KC_kc": {
+  "colors": "#B40C3C #0C0C0C",
+  "file": "KC_kc.png",
+  "license": "Public domain [trademarked]",
+  "render": "svg",
+  "size": [
+   944,
+   608
+  ],
+  "source_title": "Kansas City Chiefs KC logo.svg",
+  "source_url": "https://commons.wikimedia.org/wiki/File:Kansas_City_Chiefs_KC_logo.svg",
+  "team": "KC",
+  "what": "KC monogram",
+  "worn": "sleeve / alternate"
  },
  "KC_word": {
   "colors": "#E4243C",
@@ -977,6 +993,22 @@
   "team": "LAR",
   "what": "primary logo",
   "worn": "primary logo (LA monogram); sleeve / pants"
+ },
+ "LAR_horn": {
+  "cleaned": true,
+  "colors": "#FFD100",
+  "file": "LAR_horn.png",
+  "license": "CC BY 4.0 or CC BY-SA 4.0 (uniform sheet, see its Commons page); mark itself trademarked",
+  "render": "traced from uniform sheet, shaped for the helmet shell (research/trace_helmet_marks.py)",
+  "size": [
+   1536,
+   1158
+  ],
+  "source_title": "Commons uniform sheet of the Los Angeles Rams, saved as research/uniforms/LAR.png (page title not recorded)",
+  "source_url": "",
+  "team": "LAR",
+  "what": "ram horn",
+  "worn": "helmet (tinted per helmet)"
  },
  "LAR_ram": {
   "colors": "#0C243C #B49C54 #FCFCFC",
@@ -1143,6 +1175,70 @@
   "team": "MIN",
   "what": "primary logo",
   "worn": "helmet (Viking head, horn variant on helmet); sleeve"
+ },
+ "MIN_horn": {
+  "cleaned": true,
+  "colors": "#FFFFFF #0E0E10 #FFC62F",
+  "file": "MIN_horn.png",
+  "license": "CC BY 4.0 or CC BY-SA 4.0 (uniform sheet, see its Commons page); mark itself trademarked",
+  "render": "traced from uniform sheet, shaped for the helmet shell (research/trace_helmet_marks.py)",
+  "size": [
+   1536,
+   671
+  ],
+  "source_title": "Commons uniform sheet of the Minnesota Vikings, saved as research/uniforms/MIN.png (page title not recorded)",
+  "source_url": "",
+  "team": "MIN",
+  "what": "horn",
+  "worn": "helmet (purple; recoloured for Winter Warrior)"
+ },
+ "MIN_horn_classic": {
+  "cleaned": true,
+  "colors": "#FFFFFF #FFC62F",
+  "file": "MIN_horn_classic.png",
+  "license": "CC BY 4.0 or CC BY-SA 4.0 (uniform sheet, see its Commons page); mark itself trademarked",
+  "render": "traced from uniform sheet, shaped for the helmet shell (research/trace_helmet_marks.py)",
+  "size": [
+   1536,
+   675
+  ],
+  "source_title": "Commons uniform sheet of the Minnesota Vikings, saved as research/uniforms/MIN.png (page title not recorded)",
+  "source_url": "",
+  "team": "MIN",
+  "what": "horn, throwback",
+  "worn": "Purple People Eater helmet"
+ },
+ "MIN_horn_riv": {
+  "cleaned": true,
+  "colors": "#F6F2E6 #A6854A",
+  "file": "MIN_horn_riv.png",
+  "license": "CC BY 4.0 or CC BY-SA 4.0 (uniform sheet, see its Commons page); mark itself trademarked",
+  "render": "traced from uniform sheet, shaped for the helmet shell (research/trace_helmet_marks.py)",
+  "size": [
+   1536,
+   640
+  ],
+  "source_title": "Commons uniform sheet of the Minnesota Vikings, saved as research/uniforms/MIN.png (page title not recorded)",
+  "source_url": "",
+  "team": "MIN",
+  "what": "horn, Rivalries",
+  "worn": "Rivalries helmet"
+ },
+ "MIN_runes": {
+  "cleaned": true,
+  "colors": "#181818",
+  "file": "MIN_runes.png",
+  "license": "SIL Open Font License 1.1 (Noto Sans Runic, The Noto Project Authors)",
+  "render": "set in Noto Sans Runic, stroke thickened, letters spaced as on the bumper",
+  "size": [
+   1024,
+   317
+  ],
+  "source_title": "Runes U+16CB U+16B4 U+16AC U+16DA (SKOL in Younger Futhark), read off the front bumper in vikings.com photos of the Rivalries helmet",
+  "source_url": "https://www.vikings.com/news/unveiling-new-rivalries-uniform-2026",
+  "team": "MIN",
+  "what": "SKOL in runes",
+  "worn": "front bumper of the Rivalries helmet"
  },
  "MIN_word": {
   "colors": "#542484 #84546C #E4B43C #B48454",
@@ -1348,7 +1444,7 @@
    1024,
    311
   ],
-  "source_title": "New York Jets logo (1978\u20131997).svg",
+  "source_title": "New York Jets logo (1978–1997).svg",
   "source_url": "https://commons.wikimedia.org/wiki/File:New_York_Jets_logo_(1978%E2%80%931997).svg",
   "team": "NYJ",
   "what": "JETS wordmark with swoosh (1978-97)",
@@ -1447,6 +1543,38 @@
   "what": "Kelly-green throwback eagle",
   "worn": "throwback sleeve"
  },
+ "PHI_wing": {
+  "cleaned": true,
+  "colors": "#FFFFFF #B9C9D2 #161616",
+  "file": "PHI_wing.png",
+  "license": "CC BY 4.0 (uniform sheet); mark itself trademarked",
+  "render": "traced from uniform sheet, shaped for the helmet shell (research/trace_helmet_marks.py)",
+  "size": [
+   1536,
+   564
+  ],
+  "source_title": "Philadelphia Eagles Uniforms (2026).png",
+  "source_url": "https://commons.wikimedia.org/wiki/File:Philadelphia_Eagles_Uniforms_(2026).png",
+  "team": "PHI",
+  "what": "eagle wing",
+  "worn": "helmet (midnight green, black)"
+ },
+ "PHI_wing_kelly": {
+  "cleaned": true,
+  "colors": "#FFFFFF #C9CCCE",
+  "file": "PHI_wing_kelly.png",
+  "license": "CC BY 4.0 (uniform sheet); mark itself trademarked",
+  "render": "traced from uniform sheet, shaped for the helmet shell (research/trace_helmet_marks.py)",
+  "size": [
+   1536,
+   485
+  ],
+  "source_title": "Philadelphia Eagles Uniforms (2026).png",
+  "source_url": "https://commons.wikimedia.org/wiki/File:Philadelphia_Eagles_Uniforms_(2026).png",
+  "team": "PHI",
+  "what": "eagle wing, Kelly green throwback",
+  "worn": "throwback helmet"
+ },
  "PHI_word": {
   "colors": "#0C5454",
   "file": "PHI_word.png",
@@ -1456,7 +1584,7 @@
    1016,
    165
   ],
-  "source_title": "Philadelphia Eagles wordmark (2022\u2013present).svg",
+  "source_title": "Philadelphia Eagles wordmark (2022–present).svg",
   "source_url": "https://commons.wikimedia.org/wiki/File:Philadelphia_Eagles_wordmark_(2022%E2%80%93present).svg",
   "team": "PHI",
   "what": "EAGLES wordmark (2022-present)",
