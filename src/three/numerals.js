@@ -62,9 +62,9 @@ export const NUMERAL_STYLES = {
   bears: { W: 0.37, th: 0.1, tv: 0.105, ro: 0.185, ri: 0.08, rt: 0.05, hook: 0.14, notch: 0, one: { flag: 0, base: false }, gap: 0.09 },
   // Steelers: Futura-like, fully round bowls
   futura: { W: 0.55, th: 0.19, tv: 0.21, ro: 0.275, ri: 0.18, rt: 0.1, one: { flag: 0.12, base: false }, four: 'open', notch: 0 },
-  // Steelers: tall stadium-shaped rounds, UPRIGHT (the Commons sheet draws them slanted; shop
-  // and game photos of the Elite jersey and practice jerseys show an upright face).
-  steelers: { W: 0.48, th: 0.17, tv: 0.185, ro: 0.24, ri: 0.1, rt: 0.08, one: { flag: 0.12, base: false }, four: 'open', notch: 0, gap: 0.06 },
+  // Steelers: Futura-like, square terminals, light horizontals, and a very slight lean (2026 game photos:
+  // 51, 2, 41; the Commons sheet's strong slant is overdrawn).
+  steelers: { W: 0.5, th: 0.145, tv: 0.18, ro: 0.245, ri: 0.13, rt: 0.012, slant: 0.04, one: { flag: 0.13, base: false }, four: 'open', notch: 0, gap: 0.06 },
   // Sharp, angular sets with notched waists (Vikings, Titans, Panthers, Broncos, Cardinals)
   angular: { cut: 'chamfer', ro: 0.17, ri: 0.03, rt: 0.02, notch: 0.6, one: { flag: 0.2, base: false }, slant: 0.04 },
   // Eagles: angular, slightly italic
@@ -78,12 +78,14 @@ export const NUMERAL_STYLES = {
   italic: { slant: 0.2, ro: 0.1, ri: 0.04 },
 
   // ── team styles: AFC East + AFC North ──
+  // Bills, Dolphins throwbacks: classic octagonal block, every corner clipped, footed 1 (2026 game photos: 17, 22, 94, 0; 18, 34)
+  octagon: { cut: 'chamfer', W: 0.5, th: 0.165, tv: 0.18, ro: 0.13, ri: 0.05, rt: 0.012, gap: 0.09, one: { flag: 0.13, base: true, bw: 0.36 } },
   // Jets 2024: chamfered heavy block, octagonal 0, footed 1 with a long flag
   jets: { cut: 'chamfer', W: 0.62, th: 0.2, tv: 0.235, ro: 0.12, ri: 0.04, rt: 0.02, one: { flag: 0.16, base: true } },
   // Jets Gotham City FC: the same block, softened and slightly rough-cut
   gotham: { W: 0.58, th: 0.2, tv: 0.22, ro: 0.2, ri: 0.1, rt: 0.06, slant: 0.03, one: { flag: 0.14, base: false } },
-  // Dolphins 2018+: heavy rounded-square block, flat-topped 2 and 5, no hook on the 1
-  dolphins: { W: 0.5, th: 0.2, tv: 0.18, ro: 0.14, ri: 0.05, rt: 0.03, one: { flag: 0.15, base: false } },
+  // Dolphins 2018+: heavy narrow block with small clipped corners, flat-topped 2 and 5, no hook on the 1
+  dolphins: { cut: 'chamfer', W: 0.5, th: 0.19, tv: 0.18, ro: 0.13, ri: 0.04, rt: 0.015, one: { flag: 0.15, base: false } },
   // Patriots: pro block with small clipped (chamfered) corners all round
   patriots: { cut: 'chamfer', W: 0.6, th: 0.17, tv: 0.2, ro: 0.1, ri: 0.035, rt: 0.025, one: { flag: 0.17, base: false } },
   // Browns: heavy squared block, tight corners, heavy verticals
