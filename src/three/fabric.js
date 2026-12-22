@@ -558,27 +558,34 @@ export function torsoLayout(meta, W, H) {
   return { V, armU, armpit, seams, sides, vV, P };
 }
 
-// The front yoke seam of the F.U.S.E. cut and the bar tack under the point of its collar, in canvas pixels
-function yokeSeam(meta, W, H) {
-  const { yoke, tack } = meta.collar || {};
-  if (!yoke) return null;
-  const u0 = 0.5 - 22 / 120, pts = yoke.filter(([u]) => u > u0 - 0.004 && u < 1 - u0 + 0.004).map(([u, v]) => [u * W, v * H]);
-  return { pts: pts.map((p, i) => (i && i < pts.length - 1 ? [p[0], (pts[i - 1][1] + 2 * p[1] + pts[i + 1][1]) / 4] : p)), tack: [tack[0] * W, tack[1] * H] };
+// The seams that go with the collar, in canvas pixels: the front yoke seam ('v', or level at a height in m: read off the
+// model's own table) and the bar tack under the point of the F.U.S.E. collar. cut: yokeCut() of collar.js
+function yokeSeam(meta, W, H, cut) {
+  const { yoke, yokes, tack } = meta.collar || {};
+  let pts = [];
+  if (cut.y === 'v') pts = yoke;
+  else if (cut.y != null) {
+    const r = Math.min(yokes.rows.length - 1.001, Math.max(0, (yokes.top - cut.y) / yokes.step)), i = r | 0, f = r - i;
+    pts = yokes.rows[i].map((a, k) => { const b = yokes.rows[i + 1][k]; return a && b ? [a[0] + (b[0] - a[0]) * f, a[1] + (b[1] - a[1]) * f] : null; }).filter(Boolean);
+  }
+  const u0 = 0.5 - 22 / 120; pts = pts.filter(([u]) => u > u0 - 0.004 && u < 1 - u0 + 0.004).map(([u, v]) => [u * W, v * H]);
+  return { pts: pts.map((p, i) => (i && i < pts.length - 1 ? [p[0], (pts[i - 1][1] + 2 * p[1] + pts[i + 1][1]) / 4] : p)), tack: cut.tack && [tack[0] * W, tack[1] * H] };
 }
 function barTack(ctx, [x, y], k) {
   ctx.lineWidth = 0.14 * k;
   ctx.beginPath(); ctx.moveTo(x - 0.5 * k, y); ctx.lineTo(x + 0.5 * k, y); ctx.moveTo(x - 0.3 * k, y); ctx.lineTo(x - 0.3 * k, y + 0.4 * k); ctx.moveTo(x + 0.3 * k, y); ctx.lineTo(x + 0.3 * k, y + 0.4 * k); ctx.stroke();
 }
 
-export function torsoDetail(meta, aniso = 8, yoke = false) {
+export function torsoDetail(meta, cut = { y: 'v', tack: true }, aniso = 8) {
   const W = 2048, H = 1024;
   const R = meta.regions.jersey;
   const pxPerCm = H / (R.length * 100);
   const L = torsoLayout(meta, W, H);
   const { c: hc, ctx } = heightCanvas(W, H);
   for (const [pts, rows] of L.seams) seam(ctx, polyPath(pts), pxPerCm, { rows });
-  const Y = yoke && yokeSeam(meta, W, H);
-  if (Y) { seam(ctx, polyPath(Y.pts), pxPerCm, { rows: 2 }); ctx.strokeStyle = 'rgba(255,255,255,0.5)'; barTack(ctx, Y.tack, pxPerCm); }
+  const Y = yokeSeam(meta, W, H, cut);
+  if (Y.pts.length) seam(ctx, polyPath(Y.pts), pxPerCm, { rows: 2 });
+  if (Y.tack) { ctx.strokeStyle = 'rgba(255,255,255,0.5)'; barTack(ctx, Y.tack, pxPerCm); }
   // hem: folded edge with a twin-needle cover stitch
   ctx.fillStyle = 'rgba(255,255,255,0.25)';
   ctx.fillRect(0, H - 2.2 * pxPerCm, W, 2.2 * pxPerCm);
@@ -592,7 +599,7 @@ export function torsoDetail(meta, aniso = 8, yoke = false) {
 
 // Thread and panel colour on the jersey's colour map: the cover stitching
 // shows as fine lines a shade off the cloth.
-export function paintTorsoConstruction(ctx, meta, W, H, base, shadeFn, lum, yoke = false) {
+export function paintTorsoConstruction(ctx, meta, W, H, base, shadeFn, lum, cut = { y: 'v', tack: true }) {
   const R = meta.regions.jersey;
   const pxPerCm = H / (R.length * 100);
   const L = torsoLayout(meta, W, H);
@@ -602,17 +609,17 @@ export function paintTorsoConstruction(ctx, meta, W, H, base, shadeFn, lum, yoke
   ctx.strokeStyle = thread; ctx.globalAlpha = 0.4;
   ctx.lineWidth = Math.max(1, 0.07 * pxPerCm);
   ctx.setLineDash([0.3 * pxPerCm, 0.14 * pxPerCm]);
-  const Y = yoke && yokeSeam(meta, W, H);
-  for (const [pts, rows] of Y ? [...L.seams, [Y.pts, 2]] : L.seams) {
+  const Y = yokeSeam(meta, W, H, cut);
+  for (const [pts, rows] of Y.pts.length ? [...L.seams, [Y.pts, 2]] : L.seams) {
     const path = polyPath(pts);
-    ctx.globalAlpha = pts === Y?.pts && lum < 0.3 ? 0.18 : 0.4;
+    ctx.globalAlpha = pts === Y.pts && lum < 0.3 ? 0.18 : 0.4;
     for (const s of rows === 2 ? [-1, 1] : [1]) {
       ctx.beginPath(); path(ctx, s * 0.275 * pxPerCm); ctx.stroke();
     }
   }
-  if (Y) {
-    ctx.setLineDash([]);
-    ctx.globalAlpha = lum < 0.3 ? 0.22 : 0.4; barTack(ctx, Y.tack, pxPerCm);
+  ctx.setLineDash([]);
+  if (Y.tack) { ctx.globalAlpha = lum < 0.3 ? 0.22 : 0.4; barTack(ctx, Y.tack, pxPerCm); }
+  if (Y.pts.length) {
     // the join itself, a line of shade
     ctx.strokeStyle = '#000'; ctx.globalAlpha = 0.22; ctx.lineWidth = 0.12 * pxPerCm;
     ctx.beginPath(); polyPath(Y.pts)(ctx); ctx.stroke();

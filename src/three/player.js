@@ -3,7 +3,7 @@ import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
 import { paintFabricNormal, paintLogo, shade, luminance } from './paint.js';
 import { paintTorso, paintSleeveTex, paintPantsTex, paintSocksTex, letteringLayers, eyeCanvas, swooshCanvas, jockTagCanvas, tagCanvas } from './garments.js';
-import { collarSpec, paintCollar, collarDetail, collarZones } from './collar.js';
+import { collarSpec, yokeCut, paintCollar, collarDetail, collarZones } from './collar.js';
 import { fabricMaterial, setFabric, torsoDetail, torsoZones, sleeveDetail, sleeveZones, pantsDetail, partShader, softShade } from './fabric.js';
 import { castRay, patchNormal, projectDecal } from './project.js';
 import { partMaterial, skinMaterial, gloveMaterial, terryNormal, eyeblackAlpha } from './body.js';
@@ -257,11 +257,11 @@ export class Player {
     const knitN = (r) => repeatNormal(getFabricNormal(), r);
     // the shadow the other leg casts is shown as softly on the shoes as on the socks
     const SHOE = { key: 'shoe', hook: (sh) => { sh.fragmentShader = sh.fragmentShader.replace('#include <lights_fragment_begin>', softShade('0.3')); } };
-    this.torsoCut = [torsoDetail(meta, A), torsoDetail(meta, A, true)];
+    this.cuts = new Map();                                     // construction maps, by cut
     this.mats = {
       // Vapor body knit, perforated side panels, smooth stretch sleeves. The folds are in the mesh;
       // the maps add only construction: seams, hems, panels
-      jersey: fabric({ micro: ['knit', 'perf'], pattern: pat.jersey, macro: this.torsoCut[1], zone: torsoZones(meta, A),
+      jersey: fabric({ micro: ['knit', 'perf'], pattern: pat.jersey, macro: this.cutMap(torsoDetail, { y: 'v', tack: true }), zone: torsoZones(meta, A),
         microStrength: 0.45, cavity: 0.55, roughness: 0.78, sheen: 0.45, aniso: A }),
       collar: this.collarCloth('fuse', { micro: ['stretch', 'insertMesh'], microStrength: 0.6, cavity: 0.6, perfRough: 0.1 }),
       collarknit: this.collarCloth('knit', { micro: ['collarRib'], microStrength: 0.8, cavity: 0.5 }),
@@ -306,9 +306,17 @@ export class Player {
     if (this.pending) this.setUniform(...this.pending);
   }
 
+  // the construction map of one cut of the torso or the collar; the last few are kept
+  cutMap(make, cut) {
+    const key = make.name + JSON.stringify(cut), t = this.cuts.get(key) || make(this.meta, cut, this.aniso);
+    this.cuts.delete(key); this.cuts.set(key, t);
+    if (this.cuts.size > 12) { const [old, x] = this.cuts.entries().next().value; x.dispose(); this.cuts.delete(old); }
+    return t;
+  }
+
   collarCloth(type, opts) {
-    const { len, rows } = this.meta.collar[type], A = this.aniso;
-    return fabric({ cm: [len, rows], macro: collarDetail(this.meta, type, A), zone: collarZones(this.meta, type, A), roughness: 0.8, sheen: 0.4, smooth: 0.55, smoothGloss: 0.04, aniso: A, ...opts });
+    const { len, rows } = this.meta.collar[type];
+    return fabric({ cm: [len, rows], macro: this.cutMap(collarDetail, { type }), zone: this.cutMap(collarZones, { type }), aniso: this.aniso, roughness: 0.8, sheen: 0.4, smooth: 0.55, smoothGloss: 0.04, ...opts });
   }
 
   setAccessory(name, on) {
@@ -370,9 +378,12 @@ export class Player {
     m[cm].map = T(paintCollar(jersey, meta));
     m[cm].color.set(ALBEDO);
     if (cm === 'collar') setFabric(m.collar, { micro: [collar.rib ? 'collarRib' : 'stretch', 'insertMesh'] });
+    // its seams, and the yoke the jersey is cut with
+    const { type, front } = collar;
+    m[cm].normalMap = this.cutMap(collarDetail, { type, front, back: collar.back?.w });
+    m[cm].userData.fabric.uZone.value = this.cutMap(collarZones, { type, front });
     m[cm].needsUpdate = true;
-    // the F.U.S.E. jersey is cut with a yoke
-    m.jersey.normalMap = this.torsoCut[cm === 'collar' ? 1 : 0];
+    m.jersey.normalMap = this.cutMap(torsoDetail, yokeCut(jersey, meta));
 
     const sk = SKIN[player.skin ?? 0] || SKIN[0];
     m.skin.map = skinTexture(sk.tex, this.aniso);
