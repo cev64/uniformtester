@@ -1248,6 +1248,27 @@ def write_glb(path, extras):
         fh.write(struct.pack('<II', len(buf), 0x004E4942) + bytes(buf))
 
 
+def write_weave(path, n=128):
+    """tangent-space normal map of nylon webbing: one strap width square, with
+    a chevron weave and a flat selvedge on both sides"""
+    import zlib
+    y, x = np.mgrid[0:n, 0:n] / n
+    yarn = np.abs(np.sin(np.pi * 16 * x))                          # warp yarns along the strap
+    zig = np.abs(((x * 4) % 1) - .5) * 2
+    weft = np.sin(2 * np.pi * (y * 12 + zig))
+    e = np.minimum(x, 1 - x)
+    h = (.6 * yarn + .5 * weft * yarn) * np.clip((e - .03) / .03, 0, 1) + .8 * np.clip(e / .03, 0, 1)
+    gx = np.gradient(h, axis=1) * n / 32
+    gy = (np.roll(h, -1, 0) - np.roll(h, 1, 0)) / 2 * n / 32
+    N = unit(np.stack([-gx, gy, np.full_like(h, 2.2)], -1))
+    px = np.round((N * .5 + .5) * 255).astype(np.uint8)
+    raw = b''.join(b'\0' + r.tobytes() for r in px)
+    chunk = lambda t, d: struct.pack('>I', len(d)) + t + d + struct.pack('>I', zlib.crc32(t + d))
+    with open(path, 'wb') as fh:
+        fh.write(b'\x89PNG\r\n\x1a\n' + chunk(b'IHDR', struct.pack('>IIBBBBB', n, n, 8, 2, 0, 0, 0))
+                 + chunk(b'IDAT', zlib.compress(raw, 9)) + chunk(b'IEND', b''))
+
+
 # ─── run ───────────────────────────────────────────────────────────────
 bars = build_mask(); tick('facemask')
 build_hardware(bars); tick('hardware')
@@ -1264,4 +1285,5 @@ META = dict(origin='head centre at eye level, z up, metres', brow_z=.0335, cente
             nfl_decal=[-.040, .149, -.030], centerline_r=CL)
 json.dump(META, open(os.path.join(args.out, 'helmet.json'), 'w'), indent=1)
 write_glb(os.path.join(args.out, 'helmet.glb'), dict(helmet=META))
+write_weave(os.path.join(args.out, 'helmet_detail.png'))
 tick('done')
