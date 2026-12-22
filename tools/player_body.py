@@ -1,0 +1,316 @@
+"""
+The athlete under the uniform: MakeHuman base mesh (CC0) + macro targets,
+rigged with the MakeHuman default skeleton and posed in a relaxed, chest-up
+stance (weight on the player's right leg, left foot out and slightly
+forward, arms hanging clear of the body, hands loosely closed).
+
+The rib cage, shoulders and head stay square to the front and centred on
+x = 0; the asymmetry of the pose is all below the ribs and in the arms, so
+numbers and nameplates stay upright. The eyes are kept at EYE_MID, which the
+helmet is fitted to.
+
+build_body(mh) returns a dict of numpy arrays:
+  verts, faces (quads), uv (per loop), J (joint -> head/tail), arm/leg/head/
+  hand weight sums per vertex, all in metres, z up, facing -y.
+"""
+import json, math, os
+import numpy as np
+import bpy
+from mathutils import Vector, Matrix
+
+SCALE = 0.09356                        # metres per MakeHuman unit (fixed: the helmet is fitted to this head)
+EYE_MID = (0.0, -0.136, 1.8633)        # eye midpoint after the feet are put on the ground (approx. z)
+MUSCLE, WEIGHT, HEIGHT = 0.95, 0.72, 0.72   # MakeHuman macro sliders (0..1)
+RACE = {'african': 0.55, 'caucasian': 0.35, 'asian': 0.10}
+
+# Football build on top of the macros: thick neck and traps, deep chest,
+# big arms, thighs, glutes and calves. {s} = both sides.
+EXTRA = [
+    ('neck/neck-scale-horiz-incr.target', 0.95),
+    ('neck/neck-scale-depth-incr.target', 0.7),
+    ('neck/neck-back-scale-depth-incr.target', 0.5),
+    ('neck/neck-scale-vert-decr.target', 0.35),
+    ('torso/torso-scale-horiz-incr.target', 0.12),
+    ('torso/torso-scale-depth-incr.target', 0.35),
+    ('torso/torso-vshape-incr.target', 0.45),
+    ('torso/torso-muscle-pectoral-incr.target', 0.35),
+    ('torso/torso-muscle-dorsi-incr.target', 0.5),
+    ('bodyshapes/bodyshapes-elvs-man-trapezoid.target', 0.25),
+    ('stomach/stomach-pregnant-decr.target', 0.4),
+    ('stomach/stomach-tone-incr.target', 0.3),
+    ('buttocks/buttocks-volume-incr.target', 0.45),
+    ('armslegs/{s}-upperarm-muscle-incr.target', 0.8),
+    ('armslegs/{s}-upperarm-scale-horiz-incr.target', 0.25),
+    ('armslegs/{s}-upperarm-scale-depth-incr.target', 0.4),
+    ('armslegs/{s}-lowerarm-muscle-incr.target', 0.9),
+    ('armslegs/{s}-lowerarm-scale-horiz-incr.target', 0.45),
+    ('armslegs/{s}-lowerarm-scale-depth-incr.target', 0.25),
+    ('armslegs/{s}-upperarm-shoulder-muscle-incr.target', 0.35),
+    ('armslegs/{s}-hand-scale-incr.target', 0.2),
+    ('armslegs/{s}-upperleg-muscle-incr.target', 0.45),
+    ('armslegs/{s}-upperleg-scale-horiz-incr.target', 0.3),
+    ('armslegs/{s}-upperleg-scale-depth-incr.target', 0.4),
+    ('armslegs/{s}-lowerleg-muscle-incr.target', 0.85),
+    ('armslegs/{s}-lowerleg-scale-horiz-incr.target', 0.3),
+    ('armslegs/{s}-lowerleg-scale-depth-incr.target', 0.35),
+]
+
+ARM_BONES = ('upperarm', 'lowerarm', 'wrist', 'finger', 'metacarpal')
+HAND_BONES = ('wrist', 'finger', 'metacarpal')
+LEG_BONES = ('upperleg', 'lowerleg', 'foot', 'toe')
+HEAD_BONES = ('head', 'jaw', 'neck02', 'neck03', 'eye', 'oris', 'oculi', 'levator', 'temporalis', 'risorius', 'orbicularis', 'special', 'tongue')
+
+
+def _read_target(path):
+    d = []
+    for line in open(path):
+        if line[0].isdigit():
+            i, x, y, z = line.split()
+            d.append((int(i), float(x), float(y), float(z)))
+    return np.array(d) if d else np.zeros((0, 4))
+
+
+def _lerp3(v):
+    if v < 0.5:
+        return {'min': 1 - v * 2, 'average': v * 2, 'max': 0}
+    return {'min': 0, 'average': 2 - v * 2, 'max': v * 2 - 1}
+
+
+def _load(mh):
+    V, UV, F, FU, G = [], [], [], [], []
+    g = None
+    for line in open(os.path.join(mh, '3dobjs/base.obj')):
+        if line.startswith('v '):
+            V.append([float(x) for x in line.split()[1:4]])
+        elif line.startswith('vt '):
+            UV.append([float(x) for x in line.split()[1:3]])
+        elif line.startswith('g '):
+            g = line.split()[1]
+        elif line.startswith('f '):
+            p = [q.split('/') for q in line.split()[1:]]
+            F.append([int(q[0]) - 1 for q in p]); FU.append([int(q[1]) - 1 for q in p]); G.append(g)
+    V = np.array(V)
+    T = [(f'macrodetails/{r}-male-young.target', w) for r, w in RACE.items()]
+    for m, a in _lerp3(MUSCLE).items():
+        for w, b in _lerp3(WEIGHT).items():
+            if a * b == 0:
+                continue
+            T.append((f'macrodetails/universal-male-young-{m}muscle-{w}weight.target', a * b))
+            T.append((f'macrodetails/height/male-young-{m}muscle-{w}weight-maxheight.target', a * b * (HEIGHT * 2 - 1)))
+            T.append((f'macrodetails/proportions/male-young-{m}muscle-{w}weight-idealproportions.target', a * b * 0.8))
+    for name, w in EXTRA:
+        for n in ([name.format(s=s) for s in 'lr'] if '{s}' in name else [name]):
+            T.append((n, w))
+    for name, w in T:
+        p = os.path.join(mh, 'targets', name)
+        if not os.path.exists(p):
+            print('missing target', name); continue
+        d = _read_target(p)
+        if len(d):
+            V[d[:, 0].astype(int)] += d[:, 1:] * w
+    return V, np.array(UV), F, FU, G
+
+
+def build_body(mh):
+    V, UV, F, FU, G = _load(mh)
+    is_body = [g == 'body' for g in G]
+    # y-up facing +z -> z-up facing -y
+    P = np.stack([V[:, 0], -V[:, 2], V[:, 1]], 1) * SCALE
+    used = np.unique([i for f, b in zip(F, is_body) if b for i in f])
+    P[:, 2] -= P[used, 2].min()
+
+    bpy.ops.wm.read_factory_settings(use_empty=True)
+    me = bpy.data.meshes.new('body')
+    me.from_pydata(P.tolist(), [], [f for f, b in zip(F, is_body) if b])
+    ob = bpy.data.objects.new('Body', me)
+    bpy.context.collection.objects.link(ob)
+
+    skel = json.load(open(os.path.join(mh, 'rigs/default.mhskel')))
+    weights = json.load(open(os.path.join(mh, 'rigs/default_weights.mhw')))['weights']
+    joint = lambda n: Vector(P[skel['joints'][n]].mean(0))
+    ad = bpy.data.armatures.new('Rig'); rig = bpy.data.objects.new('Rig', ad)
+    bpy.context.collection.objects.link(rig)
+    bpy.context.view_layer.objects.active = rig
+    bpy.ops.object.mode_set(mode='EDIT')
+    eb = {}
+    for n, b in skel['bones'].items():
+        e = ad.edit_bones.new(n); e.head = joint(b['head']); e.tail = joint(b['tail'])
+        if (e.tail - e.head).length < 1e-4:
+            e.tail = e.head + Vector((0, 0, 0.01))
+        eb[n] = e
+    for n, b in skel['bones'].items():
+        if b['parent']:
+            eb[n].parent = eb[b['parent']]
+    bpy.ops.object.mode_set(mode='OBJECT')
+    n_v = len(P)
+    sums = {k: np.zeros(n_v) for k in ('arm', 'leg', 'head', 'hand')}
+    tot = np.zeros(n_v)
+    for bone, lst in weights.items():
+        vg = ob.vertex_groups.new(name=bone)
+        for i, w in lst:
+            vg.add([i], w, 'REPLACE'); tot[i] += w
+            if bone.startswith(ARM_BONES): sums['arm'][i] += w
+            if bone.startswith(HAND_BONES): sums['hand'][i] += w
+            if bone.startswith(LEG_BONES): sums['leg'][i] += w
+            if bone.startswith(HEAD_BONES): sums['head'][i] += w
+    for k in sums:
+        sums[k] /= np.maximum(tot, 1e-6)
+    md = ob.modifiers.new('A', 'ARMATURE'); md.object = rig
+
+    _pose(rig)
+
+    bpy.context.view_layer.update()
+    ev = ob.evaluated_get(bpy.context.evaluated_depsgraph_get())
+    Q = np.empty(n_v * 3); ev.data.vertices.foreach_get('co', Q); Q = Q.reshape(-1, 3)
+    J = {pb.name: {'head': np.array(rig.matrix_world @ pb.head), 'tail': np.array(rig.matrix_world @ pb.tail)} for pb in rig.pose.bones}
+    # centre the head over x = 0 at the helmet's position
+    mid = (J['eye.L']['head'] + J['eye.R']['head']) / 2
+    shift = np.array([EYE_MID[0] - mid[0], EYE_MID[1] - mid[1], EYE_MID[2] - mid[2]])
+    Q += shift
+    for j in J.values():
+        j['head'] = j['head'] + shift; j['tail'] = j['tail'] + shift
+
+    remap = -np.ones(n_v, int); remap[used] = np.arange(len(used))
+    faces = remap[np.array([f for f, b in zip(F, is_body) if b])]
+    uv = UV[np.array([f for f, b in zip(FU, is_body) if b])]
+    return {'verts': Q[used], 'faces': faces, 'uv': uv, 'J': J, **{k: v[used] for k, v in sums.items()}}
+
+
+def _pose(rig):
+    bpy.context.view_layer.objects.active = rig
+    bpy.ops.object.mode_set(mode='POSE')
+    pbs = rig.pose.bones
+    upd = bpy.context.view_layer.update
+
+    def aim(name, d):
+        pb = pbs[name]; upd()
+        h = pb.head.copy()
+        q = (pb.tail - pb.head).normalized().rotation_difference(Vector(d).normalized())
+        pb.matrix = Matrix.Translation(h) @ q.to_matrix().to_4x4() @ Matrix.Translation(-h) @ pb.matrix
+        upd()
+
+    def turn(name, axis, deg):
+        pb = pbs[name]; upd()
+        h = pb.head.copy()
+        pb.matrix = Matrix.Translation(h) @ Matrix.Rotation(math.radians(deg), 4, Vector(axis)) @ Matrix.Translation(-h) @ pb.matrix
+        upd()
+
+    X, Y, Z = (1, 0, 0), (0, 1, 0), (0, 0, 1)
+    upd()
+    rest_foot = {s: (pbs[f'foot.{s}'].matrix.copy(), pbs[f'foot.{s}'].head.copy()) for s in 'LR'}
+
+    # ── pelvis: hips pushed toward the standing (right, -x) leg and tipped up on that side,
+    # turned a touch; the spine takes it back out so the rib cage is level
+    turn('root', Y, 3.2)                 # raises the -x hip
+    turn('root', Z, -4)
+    for b, k in (('spine05', 0.35), ('spine04', 0.4), ('spine03', 0.25)):
+        turn(b, Y, -3.2 * k); turn(b, Z, 4 * k)
+    # chest up and proud: extend through the upper spine, then level the neck and head again
+    turn('spine03', X, -2.5); turn('spine02', X, -3.5)
+    turn('neck01', X, 3.0); turn('head', X, 3.0)
+    # shoulders set back
+    for s, sx in (('L', 1), ('R', -1)):
+        turn(f'clavicle.{s}', Z, sx * 4)
+        turn(f'clavicle.{s}', Y, sx * 1.5)
+
+    # ── legs: two-bone IK to planted ankles, knees over the toes
+    hipz = {s: pbs[f'upperleg01.{s}'].head.copy() for s in 'LR'}
+    ank0 = {s: pbs[f'foot.{s}'].head.copy() for s in 'LR'}
+    legs = {   # ankle x, ankle y offset, toe-out in degrees, knee bend slack (m the ankle comes up toward the hip)
+        'R': dict(x=-0.185, y=0.022, toe=11, up=0.004),
+        'L': dict(x=0.215, y=-0.045, toe=19, up=0.004),
+    }
+    zmin = min(rest_foot[s][1].z for s in 'LR')
+    # the highest ankle height both legs can reach with a soft knee in the free leg
+    lens = {s: (pbs[f'lowerleg01.{s}'].head - pbs[f'upperleg01.{s}'].head).length + (pbs[f'foot.{s}'].head - pbs[f'lowerleg01.{s}'].head).length for s in 'LR'}
+    ya = {s: ank0[s].y + legs[s]['y'] for s in 'LR'}
+    def ank_z(s, stretch):
+        L = legs[s]; h = hipz[s]
+        dx, dy = L['x'] - h.x, ya[s] - h.y
+        return h.z - math.sqrt((lens[s] * stretch) ** 2 - dx * dx - dy * dy)
+    za = ank_z('R', 0.9965)
+    for s, sx in (('L', 1), ('R', -1)):
+        L = legs[s]
+        T = Vector((L['x'], ya[s], za))
+        H = pbs[f'upperleg01.{s}'].head.copy()
+        a = (pbs[f'lowerleg01.{s}'].head - H).length
+        b = (pbs[f'foot.{s}'].head - pbs[f'lowerleg01.{s}'].head).length
+        D = T - H; d = min(D.length, (a + b) * 0.9995); u = D.normalized()
+        ca = (a * a + d * d - b * b) / (2 * a * d)
+        yaw = math.radians(L['toe'] * 0.8)
+        fwd = Vector((sx * math.sin(yaw), -math.cos(yaw), 0)); fwd = (fwd - u * fwd.dot(u)).normalized()
+        K = H + u * (a * ca) + fwd * (a * math.sqrt(max(0, 1 - ca * ca)))
+        # upper leg: swing the hip->knee line onto the target
+        pb = pbs[f'upperleg01.{s}']
+        cur = (pbs[f'lowerleg01.{s}'].head - pb.head).normalized()
+        q = cur.rotation_difference((K - H).normalized())
+        pb.matrix = Matrix.Translation(H) @ q.to_matrix().to_4x4() @ Matrix.Translation(-H) @ pb.matrix; upd()
+        # rotate the thigh about its axis so the knee faces over the toes
+        turn(f'upperleg01.{s}', (K - H).normalized(), sx * L['toe'] * 0.75)
+        pb = pbs[f'lowerleg01.{s}']; h = pb.head.copy()
+        cur = (pbs[f'foot.{s}'].head - h).normalized()
+        q = cur.rotation_difference((T - h).normalized())
+        pb.matrix = Matrix.Translation(h) @ q.to_matrix().to_4x4() @ Matrix.Translation(-h) @ pb.matrix; upd()
+        # foot flat on the ground, toed out from its rest direction
+        M, h0 = rest_foot[s]
+        h = pbs[f'foot.{s}'].head.copy()
+        pbs[f'foot.{s}'].matrix = Matrix.Translation(h) @ Matrix.Rotation(math.radians(sx * L['toe'] - sx * 4), 4, 'Z') @ Matrix.Translation(-h0) @ M
+        upd()
+
+    # ── arms: hanging clear of the body, elbows soft, a little different each side
+    arms = {'L': dict(up=(0.27, 0.05, -1), low=(0.085, -0.40, -1), wr=(0.0, -0.30, -1), palm=0.30),
+            'R': dict(up=(0.29, 0.08, -1), low=(0.10, -0.52, -1), wr=(0.02, -0.42, -1), palm=0.22)}
+    for s, sx in (('L', 1), ('R', -1)):
+        A = arms[s]
+        m = lambda d: (d[0] * sx, d[1], d[2])
+        aim(f'upperarm01.{s}', m(A['up'])); aim(f'lowerarm01.{s}', m(A['low'])); aim(f'wrist.{s}', m(A['wr']))
+
+    def palm_normal(s):
+        kn = (pbs[f'finger2-1.{s}'].head - pbs[f'finger5-1.{s}'].head).normalized()
+        kc = (pbs[f'finger2-1.{s}'].head + pbs[f'finger5-1.{s}'].head) / 2
+        d = (pbs[f'finger3-1.{s}'].head - pbs[f'wrist.{s}'].head).normalized()
+        p = kn.cross(d).normalized()
+        return -p if (pbs[f'finger1-3.{s}'].tail - kc).dot(p) < 0 else p
+
+    for s, sx in (('L', 1), ('R', -1)):
+        upd()
+        pb = pbs[f'lowerarm02.{s}']
+        ax = (pb.tail - pbs[f'lowerarm01.{s}'].head).normalized()
+        want = Vector((-sx, arms[s]['palm'], 0)); want = (want - ax * want.dot(ax)).normalized()
+        pn = palm_normal(s); pn = (pn - ax * pn.dot(ax)).normalized()
+        a = math.degrees(math.atan2(pn.cross(want).dot(ax), pn.dot(want)))
+        turn(f'upperarm02.{s}', (pbs[f'upperarm02.{s}'].tail - pbs[f'upperarm01.{s}'].head).normalized(), a * 0.12)
+        turn(f'lowerarm01.{s}', ax, a * 0.38)
+        turn(f'lowerarm02.{s}', ax, a * 0.5)
+
+    # hands: loosely closed, more curl toward the little finger
+    curls = {'L': {2: (30, 42, 24), 3: (38, 50, 28), 4: (44, 55, 30), 5: (48, 58, 30)},
+             'R': {2: (40, 54, 30), 3: (47, 60, 34), 4: (52, 64, 36), 5: (56, 66, 36)}}
+    for s, sx in (('L', 1), ('R', -1)):
+        upd()
+        d3 = (pbs[f'finger3-1.{s}'].tail - pbs[f'finger3-1.{s}'].head).normalized()
+        for f, k in ((2, 0.55), (4, 0.6), (5, 0.6)):
+            pb = pbs[f'finger{f}-1.{s}']
+            aim(pb.name, (pb.tail - pb.head).normalized() * (1 - k) + d3 * k)
+        kn = (pbs[f'finger2-1.{s}'].head - pbs[f'finger5-1.{s}'].head).normalized()
+        kc = (pbs[f'finger2-1.{s}'].head + pbs[f'finger5-1.{s}'].head) / 2
+        th = pbs[f'finger1-3.{s}'].tail.copy()
+        for tb in ('finger1-1', 'finger1-2'):
+            pb = pbs[f'{tb}.{s}']
+            td = (pb.tail - pb.head).normalized()
+            idx = (pbs[f'finger2-1.{s}'].tail - pbs[f'finger2-1.{s}'].head).normalized()
+            aim(pb.name, td * 0.42 + idx * 0.58)
+        for f, ang in curls[s].items():
+            for j, a in enumerate(ang, 1):
+                pb = pbs[f'finger{f}-{j}.{s}']
+                d = (pb.tail - pb.head).normalized()
+                p = kn.cross(d).normalized()
+                if (th - kc).dot(p) < 0:
+                    p = -p
+                turn(pb.name, d.cross(p).normalized(), a)
+        pn = palm_normal(s)
+        for tb, a in (('finger1-1', 8), ('finger1-2', 16), ('finger1-3', 22)):
+            pb = pbs[f'{tb}.{s}']
+            d = (pb.tail - pb.head).normalized()
+            turn(pb.name, d.cross(pn).normalized(), a)
+    bpy.ops.object.mode_set(mode='OBJECT')
