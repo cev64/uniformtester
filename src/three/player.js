@@ -144,7 +144,7 @@ function cached(key, make) {
   }
   const v = make();
   appliqueCache.set(key, v);
-  if (appliqueCache.size > 48) appliqueCache.delete(appliqueCache.keys().next().value);
+  if (appliqueCache.size > 56) appliqueCache.delete(appliqueCache.keys().next().value);
   return v;
 }
 
