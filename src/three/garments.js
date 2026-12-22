@@ -9,7 +9,7 @@
 
 import { makeCanvas, rng, stripeTotal, strokeStripes, drawLettering, wedge, spots, grain, shade, luminance } from './paint.js';
 import { paintTorsoConstruction } from './fabric.js';
-import { collarSpec } from './collar.js';
+import { yokeCut } from './collar.js';
 import { NUMBER_FONTS, fontCss } from './fonts.js';
 import { signedDistance, grow, cpuCanvas, alphaOf, maskCanvas } from './sdf.js';
 import { logoKey } from './logos.js';
@@ -142,7 +142,7 @@ export function paintTorso(jersey, meta, surf = null) {
   if (p.wing && surf) wingBand(ctx, W, H, surf.positions('jersey', W, H), surf.frame(), p.wing, (q) => surf.matchLeft(q));
   if (p.shapes && surf) shoulderShapes(ctx, W, H, surf.positions('jersey', W, H), surf.frame(), p, (q) => surf.matchLeft(q));
   // seams and cover stitching
-  paintTorsoConstruction(ctx, meta, W, H, jersey.base, shade, luminance(jersey.base), collarSpec(jersey).type === 'fuse');
+  paintTorsoConstruction(ctx, meta, W, H, jersey.base, shade, luminance(jersey.base), yokeCut(jersey, meta));
   grain(ctx, W, H, 0.03, 3);
   return c;
 }

@@ -13,7 +13,8 @@
 // uv0: u = (s + ext) / len, both halves alike; v = the strip of the canvas (0 its top):
 //   the face from t = -PAD to width + PAD, below it the lining, from the fold down inside the neck
 // meta.collar[type] = { width, ext, len, pad, lining, rows } in cm (rows = height of the canvas), tip: height of the outer point,
-//   inner: height of the inner point (m)
+//   inner: height of the inner point (m), level: s on the outer edge at the height of the inner point (cm)
+// meta.collar: yoke, tack, yokes: seams of the torso that go with it, as [u, v] of its map
 import fs from 'node:fs';
 import { NodeIO, Accessor } from '@gltf-transform/core';
 import { ALL_EXTENSIONS } from '@gltf-transform/extensions';
@@ -57,7 +58,7 @@ function triangles(name, keep) {
   return out;
 }
 // (only what faces out: under the V the drape folds slack cloth back in, out of sight)
-const cloth = triangles('jersey', (p) => p[1] > 1.5 && Math.abs(p[0]) < 0.19).filter((t) => {
+const allCloth = triangles('jersey', (p) => p[1] > 1.5 && Math.abs(p[0]) < 0.19), cloth = allCloth.filter((t) => {
   const g = cross(sub(t.p[1], t.p[0]), sub(t.p[2], t.p[0])), m = mul(add(add(t.p[0], t.p[1]), t.p[2]), 1 / 3);
   return dot(g, add(unit([m[0], 0, m[2]]), [0, 0.6, 0])) > 0;
 });
@@ -111,6 +112,18 @@ function nearest(p) {
   const d = sub(p, r.q); r.h = dot(d, r.n);
   r.free = r.free && len(add(d, r.n, -r.h)) > 2e-4;
   return r;
+}
+
+// how far the cloth stands above a point, along n (within 8 mm)
+function above(p, n) {
+  let best = 0;
+  for (const t of allCloth) {
+    if ([0, 1, 2].some((k) => t.lo[k] > p[k] + 0.008 || t.hi[k] < p[k] - 0.008)) continue;
+    const [a, b, c] = t.p, e1 = sub(b, a), e2 = sub(c, a), h = cross(n, e2), d = dot(e1, h); if (Math.abs(d) < 1e-14) continue;
+    const s0 = sub(p, a), u = dot(s0, h) / d, q = cross(s0, e1), v = dot(n, q) / d; if (u < 0 || v < 0 || u + v > 1) continue;
+    const l = dot(e2, q) / d; if (l > best && l < 0.008) best = l;
+  }
+  return best;
 }
 
 // ─── the neckline ─────────────────────────────────────────────────────
@@ -203,6 +216,7 @@ function build({ width, raise, columns, rows, lining }) {
   // where the strip meets the centre line, for each t
   const cut = (t) => { let a = -EX, b = 0.4 * W; for (let k = 0; k < 40; k++) { const m = (a + b) / 2; at(m, t)[0] < 0 ? (a = m) : (b = m); } return (a + b) / 2; };
   const ext = -cut(W) / CM;
+  let level = 0; { let a = -EX, b = 12 * CM; for (let k = 0; k < 40; k++) { const m = (a + b) / 2; at(m, W)[1] < at(0, 0)[1] ? (a = m) : (b = m); } level = (a + b) / 2 / CM; }
 
   // the section: [t, height over the face, v, occlusion]; the face, a soft fold at the neck edge, the lining inside
   const PAD = 0.3, V = (t) => t / CM + PAD, VL = (t) => width + 3 * PAD + t / CM, H = width + 4 * PAD + lining;
@@ -244,10 +258,14 @@ function build({ width, raise, columns, rows, lining }) {
     }
   }
   const q = (x) => Math.round(x * 1e4) / 1e4;
-  // poking through? the lowest the face gets over the cloth
-  let low = Infinity; for (const r of pts.slice(5, 5 + rows)) for (const { p } of r) { const h = nearest(p); if (!h.free) low = Math.min(low, h.h); }
-  console.log(`width ${width} cm, neckline ${(2 * L * 100).toFixed(1)} cm, V ${(ext).toFixed(2)} cm on, inner ${q(at(0, 0)[1])}, tip ${q(at(cut(W), W)[1])}, ${I.length / 3} triangles, face at least ${(low * 1000).toFixed(2)} mm over the cloth`);
-  return { P, N, UV, C, I, meta: { width, ext: q(ext), len: q(L / CM + ext), pad: PAD, lining, rows: q(H), inner: q(at(0, 0)[1]), tip: q(at(cut(W), W)[1]) } };
+  // poking through? cloth standing out of the face, seen along its normal
+  let low = 0;
+  for (let i = 5; i < 5 + rows; i++) for (let k = 0; k < S - 1; k++) for (const f of [0, 0.5]) {
+    const n4 = [nrm[i][k], nrm[i + 1][k], nrm[i][k + 1], nrm[i + 1][k + 1]], p4 = [pts[i][k].p, pts[i + 1][k].p, pts[i][k + 1].p, pts[i + 1][k + 1].p];
+    low = Math.max(low, f ? above(mix(p4[1], p4[2], f), unit(add(n4[1], n4[2]))) : above(p4[0], n4[0]));
+  }
+  console.log(`width ${width} cm, neckline ${(2 * L * 100).toFixed(1)} cm, V ${(ext).toFixed(2)} cm on, inner ${q(at(0, 0)[1])}, tip ${q(at(cut(W), W)[1])}, ${I.length / 3} triangles, cloth stands out of the face by ${(low * 1000).toFixed(2)} mm at most`);
+  return { P, N, UV, C, I, meta: { width, ext: q(ext), len: q(L / CM + ext), pad: PAD, lining, rows: q(H), inner: q(at(0, 0)[1]), level: q(level), tip: q(at(cut(W), W)[1]) } };
 }
 
 const TYPES = {
@@ -290,6 +308,9 @@ const { tip } = meta.collar.fuse;
 meta.collar.yoke = [];
 for (let x = -0.185; x < 0.186; x += 0.005) { const q = front(x, tip - 0.018 + 0.3 * Math.abs(x)); if (q) meta.collar.yoke.push(q); }
 meta.collar.tack = front(0, tip - 0.0035);
+// level yokes: the same line at a range of heights, 1 cm apart
+meta.collar.yokes = { top: 1.63, step: 0.01, rows: [] };
+for (let r = 0; r < 9; r++) { const row = []; for (let x = -0.185; x < 0.186; x += 0.01) row.push(front(x, 1.63 - r * 0.01) || 0); meta.collar.yokes.rows.push(row); }
 meta.collar.seam = 1.7141;                                         // the back neck seam the names hang from (m)
 fs.writeFileSync(META, JSON.stringify(meta, null, 1) + '\n');
 await io.write(GLB, doc);
