@@ -305,15 +305,77 @@ class Dent:
         return np.where(np.isfinite(d), -self.h * (1 - S5(0, self.w, np.minimum(d, self.w))), 0)
 
 
+class Facet:
+    """The bevelled recess a vent sits in: a flat facet that slopes down to the
+    opening, wide on one side of the vent's axis and narrow on the other, with a
+    crisp but rounded fold at its outer edge."""
+
+    def __init__(self, vent, sx):
+        axis, low, self.wl, self.hl, self.wh, self.hh, self.ends = FACETS[vent]
+        m, v = A([sx, 1, 1]), VENTS[vent]
+        self.line = Polyline(on_base(round_corners(A(v['P']), A(v['R']), step=.0006) * m), closed=True)
+        self.axis = Polyline(on_base(spline(axis, .001) * m))
+        self.sign = 1
+        self.sign = np.sign(self._side(on_base(A([low]) * m))[0][0])
+
+    def _side(self, p):
+        d, side, t = self.axis.query(p, stereo(dirs(p)))
+        return d * side * self.sign, t
+
+    def width(self, p):
+        s, t = self._side(p)
+        g = S5(-.0055, .0055, s)
+        a, b, c, d = self.ends            # the recess fades in and out along the axis
+        k = S5(a, b, t) * S5(d, c, t)
+        return self.wh + (self.wl - self.wh) * g, (self.hh + (self.hl - self.hh) * g) * k
+
+    def __call__(self, p, q):
+        out = np.zeros(len(p))
+        d, _, _ = self.line.query(p, q, self.wl * 1.3)
+        k = np.isfinite(d)
+        if k.any():
+            w, h = self.width(p[k])
+            x = 1 - np.where(inside(q[k], [self.line.Q]), 0, d[k]) / w
+            e = .16                       # half width of the rounded fold
+            out[k] = -h * np.where(x > e, x, np.where(x < -e, 0, (np.clip(x, -e, e) + e) ** 2 / (4 * e)))
+        return out
+
+    def rows(self, step):
+        P = self.line.P
+        s = unit(np.cross(np.roll(P, -1, 0) - np.roll(P, 1, 0), dirs(P)))
+        if inside(stereo(dirs(P + s * .0004)), [self.line.Q]).mean() > .5:
+            s = -s
+        for f in (.5, .84, 1, 1.16):
+            X = P + s * .002
+            for _ in range(6):
+                X = P + s * (self.width(X)[0] * f)[:, None]
+            X = on_base(X)
+            d, _, _ = self.line.query(X, stereo(dirs(X)))
+            X = X[(d > self.width(X)[0] * f * .93) & (d > .0016)]
+            yield on_base(resample(X, step))
+
+
+# vent: axis (through the opening and on past both ends), a point on the wide side,
+# width and depth there, width and depth on the other side
+FACETS = {
+    'brow': ([(.0640, -.0960, .0830), (.0780, -.0752, .0768), (.0903, -.0660, .0668), (.1035, -.0345, .0655), (.1085, -.0120, .0640), (.1110, .0120, .0620)],
+             (.1000, -.0600, .0560), .0088, .0034, .0042, .0009, (.02, .17, .50, .78)),
+    'crown': ([(.0570, -.0150, .1255), (.0612, .0055, .1212), (.0640, .0150, .1187), (.0667, .0262, .1161), (.0690, .0380, .1128), (.0705, .0600, .1030)],
+              (.0780, .0200, .1050), .0060, .0020, .0036, .0007, (.04, .28, .60, .86)),
+    'rear': ([(.0660, .0690, .1040), (.0708, .0868, .0880), (.0750, .0942, .0762), (.0787, .1022, .0632), (.0815, .1065, .0535), (.0840, .1150, .0330)],
+             (.0600, .1130, .0700), .0080, .0028, .0040, .0008, (.10, .42, .62, .92)),
+    'back': ([(.0950, .1050, -.0135), (.0790, .1245, -.0124), (.0675, .1345, -.0131), (.0540, .1440, -.0136), (.0380, .1520, -.0138)],
+             (.0650, .1330, -.0300), .0050, .0018, .0032, .0006, (.08, .34, .60, .92)),
+}
+
+
 def mir_dent(P, *a):
     return [Dent(P, *a), Dent(A(P) * A([-1, 1, 1]), *a)]
 
 
 _LEDGE = [(.1165, .0450, -.0260), (.1120, .0700, -.0180), (.1000, .0980, -.0100), (.0820, .1230, -.0040), (.0650, .1390, .0005), (.0300, .1570, .0050)]
 CREASES = [
-    # the fold that runs on from the tail of the brow vent
-    *mir_crease([(.1000, -.0460, .0668), (.1050, -.0290, .0655), (.1085, -.0120, .0640), (.1110, .0120, .0620), (.1105, .0380, .0600)],
-                -1, .0030, .0070, .036, ends=(.22, .55)),
+    *[Facet(k, sx) for k in FACETS for sx in (1, -1)],
     # raised crown band from behind the Flex panel to the rear ledge
     *mir_crease([(.0430, -.0560, .1180), (.0470, -.0300, .1270), (.0500, -.0050, .1290), (.0515, .0200, .1260), (.0530, .0450, .1190), (.0550, .0700, .1070),
                  (.0565, .0920, .0900), (.0575, .1090, .0720), (.0575, .1240, .0500), (.0565, .1340, .0280), (.0550, .1410, .0100)],
@@ -325,13 +387,8 @@ CREASES = [
                  (.1210, -.0175, -.0095), (.1170, -.0400, -.0195), (.1125, -.0570, -.0310), (.1095, -.0620, -.0450), (.1080, -.0640, -.0600), (.1050, -.0620, -.0800), (.1000, -.0560, -.1050), (.0960, -.0520, -.1250)],
                 1, .0030, .0046, .080, ends=(.10, 0)),
 ]
-# hollows that lead the air into the vents (deepest on the lower lip)
-CREASES += [
-    *mir_dent([(.0790, -.0790, .0720), (.0890, -.0700, .0640), (.0990, -.0480, .0630)], .0020, .016),
-    *mir_dent([(.0690, .0110, .1180), (.0712, .0375, .1112)], .0015, .014),
-    *mir_dent([(.0810, .0900, .0720), (.0880, .0990, .0500)], .0018, .024),
-    *mir_dent([(.1140, -.0140, -.0560), (.1130, .0030, -.0640), (.1150, .0250, -.0540)], .0012, .024),
-]
+# a hollow under the jaw vent
+CREASES += mir_dent([(.1140, -.0140, -.0560), (.1130, .0030, -.0640), (.1150, .0250, -.0540)], .0012, .024)
 
 
 def disp(p, q):
@@ -610,9 +667,12 @@ def build_shell():
             q = stereo(dirs(P * A([sx, 1, 1])))
             loops.append(chart_offset(q, EDGE_R)); kinds.append(('vent', EDGE_R, -1))
     # crease rows: vertices along the crest, mid slope and foot of every crease
-    lines = []
+    lines, rows = [], []
     for c in CREASES:
         if isinstance(c, Dent):
+            continue
+        if isinstance(c, Facet):
+            rows += [(L, c) for L in c.rows(.0015 * K)]
             continue
         st = float(np.clip(c.w * .5, .0010, .0028)) * K
         P = c.line.P
@@ -623,7 +683,8 @@ def build_shell():
         _, sd, _ = c.line.query(on_base(pp), qq)
         s = s * (np.median(sd) * c.low)
         for off in (0, .5, 1) if c.w < .004 else (0, .25, .5, .75, 1):
-            L = on_base(resample(P + s * (c.w * off), st))
+            rows.append((on_base(resample(P + s * (c.w * off), st)), c))
+    for L, c in rows:
             q = stereo(dirs(L))
             # keep only the parts well inside the shell and clear of the openings
             ok = inside(q, [loops[0]])
