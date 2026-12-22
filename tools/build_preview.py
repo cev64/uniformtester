@@ -31,8 +31,11 @@ assets = {
 for f in sorted(os.listdir('public/logos')):
     im = Image.open(os.path.join('public/logos', f)).convert('RGBA')
     im.thumbnail((440, 440))
-    buf = io.BytesIO(); im.save(buf, 'PNG', optimize=True)
-    assets[f'public/logos/{f}'] = 'data:image/png;base64,' + base64.b64encode(buf.getvalue()).decode()
+    kind = 'webp' if f.endswith('.webp') else 'png'
+    buf = io.BytesIO(); im.save(buf, kind.upper(), **({'quality': 86} if kind == 'webp' else {'optimize': True}))
+    assets[f'public/logos/{f}'] = f'data:image/{kind};base64,' + base64.b64encode(buf.getvalue()).decode()
+for f in sorted(os.listdir('public/thumbs/sb')):
+    assets[f'public/thumbs/sb/{f}'] = data(f'public/thumbs/sb/{f}', 'image/webp')
 
 html = open(a.html).read()
 inject = '<script>window.__UL_ASSETS=' + json.dumps(assets) + ';</script>'
