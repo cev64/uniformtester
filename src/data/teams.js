@@ -609,8 +609,8 @@ export const TEAMS = [
     // blackletter "H" helmet mark, typeset (not the logo artwork): wide H, red star off its front
     const H = { t: 'text', s: 'H', font: 'blackletter', scaleX: 1.3, shift: [-0.05, 0.02], star: RED, starAt: [0.27, -0.05, 0.065], size: 0.21, at: [0.52, 0.36] };
     // pants panel: a wide band toward the back of the leg with a narrow accent in front of it, from just
-    // below the hip bull to the hem (2026 game photos: about a third of the thigh as seen from the side)
-    const panel = (c, c2) => ({ stripe: [[c, 4.8], [c2, 1.3]], stripeStart: 0.8, stripeCut: [2.2, 0], hipLogo: 'HOU' });
+    // below the hip bull to the hem, its top edge sloping down to the front (2026 game photos: about a third of the thigh as seen from the side)
+    const panel = (c, c2) => ({ stripe: [[c, 4.8], [c2, 1.3]], stripeStart: 0.8, stripeCut: [-1.3, 0], hipLogo: 'HOU' });
     const inTown = { s: 'H-TOWN', c: LB, font: 'squareBlock', at: 'inside' };   // printed inside the back collar
     const bull = { img: 'HOU', w: 0.028 };
     // Rivalries bull: white, H-Town Blue linework, red star, thin red edge
