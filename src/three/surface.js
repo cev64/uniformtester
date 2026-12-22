@@ -3,9 +3,9 @@
 // Some graphics follow the garment, not its UV layout: bands along the armhole seam, flecks in
 // rings round the neck. Baking the mesh's positions into its UV space lets the texture painters
 // (garments.js) draw those from real distances on whatever body is loaded, so they stay put when the
-// model or its UVs change. World metres: +x the player's left, +y up, +z the front.
+// model or its UVs change. Metres in the player's space: +x the player's left, +y up, +z the front.
 
-import { Vector3 } from 'three';
+import { Matrix4, Vector3 } from 'three';
 
 // Position map of a region: Float32 [x, y, z] per texel, NaN where no cloth maps to it.
 // keep(centroid) picks which triangles to bake (e.g. the left sleeve; the right one mirrors it).
@@ -18,9 +18,9 @@ function bake(meshes, W, H, keep = () => true) {
     const n = I ? I.count : P.count;
     for (let t = 0; t < n; t += 3) {
       const [i, j, k] = [0, 1, 2].map((q) => (I ? I.getX(t + q) : t + q));
-      a.fromBufferAttribute(P, i).applyMatrix4(mesh.matrixWorld);
-      b.fromBufferAttribute(P, j).applyMatrix4(mesh.matrixWorld);
-      c.fromBufferAttribute(P, k).applyMatrix4(mesh.matrixWorld);
+      a.fromBufferAttribute(P, i).applyMatrix4(mesh.matrix);
+      b.fromBufferAttribute(P, j).applyMatrix4(mesh.matrix);
+      c.fromBufferAttribute(P, k).applyMatrix4(mesh.matrix);
       m.copy(a).add(b).add(c).divideScalar(3);
       if (!keep(m)) continue;
       const x0 = T.getX(i) * W, y0 = T.getY(i) * H, x1 = T.getX(j) * W, y1 = T.getY(j) * H, x2 = T.getX(k) * W, y2 = T.getY(k) * H;
@@ -69,7 +69,7 @@ function rim(meshes, keep, step = 0.006) {
   const v = new Vector3(), edges = new Map();
   for (const mesh of meshes) {
     const g = mesh.geometry, P = g.attributes.position, T = g.attributes.uv, I = g.index;
-    const at = (i) => { v.fromBufferAttribute(P, i).applyMatrix4(mesh.matrixWorld); return [v.x, v.y, v.z, T ? T.getY(i) : 0]; };
+    const at = (i) => { v.fromBufferAttribute(P, i).applyMatrix4(mesh.matrix); return [v.x, v.y, v.z, T ? T.getY(i) : 0]; };
     const key = (p) => `${Math.round(p[0] * 1e4)},${Math.round(p[1] * 1e4)},${Math.round(p[2] * 1e4)}`;
     const n = I ? I.count : P.count;
     for (let t = 0; t < n; t += 3) {
@@ -93,7 +93,13 @@ function rim(meshes, keep, step = 0.006) {
 }
 
 export class Surface {
-  constructor(meshes, meta) { this.meshes = meshes; this.meta = meta; this.memo = new Map(); }
+  // root: the player's group; positions are in its space, whatever its own transform is
+  constructor(meshes, meta, root) {
+    this.meta = meta; this.memo = new Map();
+    const inv = new Matrix4();
+    root.updateMatrixWorld(true); inv.copy(root.matrixWorld).invert();
+    this.meshes = Object.fromEntries(Object.entries(meshes).map(([k, list]) => [k, list.map((m) => ({ geometry: m.geometry, matrix: new Matrix4().multiplyMatrices(inv, m.matrixWorld) }))]));
+  }
 
   get(key, make) {
     if (!this.memo.has(key)) this.memo.set(key, make());
@@ -158,7 +164,7 @@ export class Surface {
       const v = new Vector3(), pts = [];
       for (const m of this.meshes.collar || []) {
         const P = m.geometry.attributes.position, n = Math.max(1, Math.floor(P.count / 260));
-        for (let i = 0; i < P.count; i += n) pts.push(v.fromBufferAttribute(P, i).applyMatrix4(m.matrixWorld).toArray());
+        for (let i = 0; i < P.count; i += n) pts.push(v.fromBufferAttribute(P, i).applyMatrix4(m.matrix).toArray());
       }
       const out = new Float32Array(W * H * 3).fill(NaN);
       if (!pts.length) return out;

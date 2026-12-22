@@ -129,6 +129,7 @@ try {
     const [, teamId, lookArg, viewArg] = spec.match(/^([^:@]+)(?::([^@]+))?(?:@(.+))?$/);
     const looks = await page.evaluate(([id]) => window.__teams[id].looks.map((l) => l.name), [teamId]);
     const look = lookArg || args.look;
+    if (!args.sel && look && look !== 'all' && !looks.includes(look)) throw new Error(`${teamId} has no look "${look}". Looks: ${looks.join(', ')}`);
     const wanted = args.sel ? ['custom'] : look === 'all' ? looks : [look || looks[0]];
     const teamViews = viewArg ? viewArg.split('+') : views;
     for (const lookName of wanted) {
