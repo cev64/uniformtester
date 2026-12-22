@@ -739,27 +739,6 @@ export function paintLogo(logo, facing, size = 512) {
 
 // ─── ground ────────────────────────────────────────────────────────────
 
-export function paintTurf(size = 1024) {
-  const c = makeCanvas(size, size);
-  const ctx = c.getContext('2d');
-  ctx.fillStyle = '#2f5e2b';
-  ctx.fillRect(0, 0, size, size);
-  // mowing stripes
-  for (let i = 0; i < 8; i++) {
-    ctx.fillStyle = i % 2 ? 'rgba(255,255,255,0.035)' : 'rgba(0,0,0,0.06)';
-    ctx.fillRect(0, (i * size) / 8, size, size / 8);
-  }
-  const r = rng(99);
-  for (let i = 0; i < 60000; i++) {
-    ctx.fillStyle = r() > 0.5 ? 'rgba(120,170,90,0.18)' : 'rgba(10,30,10,0.2)';
-    ctx.fillRect(r() * size, r() * size, 1.4, 3 + r() * 3);
-  }
-  // a yard line under the player
-  ctx.fillStyle = 'rgba(245,245,240,0.82)';
-  ctx.fillRect(size * 0.495, 0, size * 0.012, size);
-  return c;
-}
-
 export function paintFabricNormal(size = 128) {
   // Height map of a mesh knit, converted to a tangent-space normal map
   const h = new Float32Array(size * size);
