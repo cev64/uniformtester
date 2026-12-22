@@ -78,8 +78,7 @@
 //   chestPatches: [{ img | drawn mark (t: 'text' | 'football' | ...), at: [across, down], size }, ...] any further
 //             patches, placed like chestLogoAt (default size 0.07 image, 0.075 drawn)
 //   chestPatch t: 'text': bg.shape 'oval' | 'lens' (pointed oval) | 'circle' | ..., h: letter height (fraction of the size)
-//   chestPatch t: 'football': s, fill, text, textStroke, stroke, font; seam: true: laces on an arced seam (Bears 89); tall: true makes the middle of three letters fill the ball
-//             with the other two small beside it (Bears GHS)
+//   chestPatch t: 'football': s, fill, text, textStroke, stroke, font; seam: true: laces on an arced seam (Bears 89)
 //   sleeveLogoSize: sleeve logo width in metres (default 0.075).
 //   sleeveLogoFaces: 'left' | 'right', the way directional artwork points; it is then mirrored on one arm so it faces
 //                    forward on both. Leave off for lettering and symmetrical marks.
@@ -1262,7 +1261,7 @@ export const TEAMS = [
           sweep: { t: 'stripes', bands: [[NAVY, 1.8], [W, 1.1], [OR, 1.8], [W, 1.1], [NAVY, 1.8], [W, 1.1], [OR, 1.8]], front: [0.18, 0.175, 0.005], back: [0.18, 0.18, 0.02], cut: -0.3 }, ...memorial },
         { id: 'monsters', name: 'Monsters Rivalries', tag: 'Rivalries · New', debut: '2026-12-25', base: NAVY, numGap: 0.03, num: [OR, W], numO: [0.035, 0], numStyle: 'pressed', font: 'bears36', plateFont: 'block', plateColor: W, plateBar: true, swoosh: OR,
           neckTag: { s: 'MONSTERS OF THE MIDWAY', c: OR, at: 'inside' },
-          chestPatch: { t: 'football', s: 'GHS', fill: OR, text: NAVY, stroke: W, tall: true }, chestLogoSize: 0.115, chestLogoAt: [0.136, 0.147],
+          chestLogo: 'CHI_GHS', chestLogoSize: 0.107, chestLogoAt: [0.136, 0.147],
           // three orange bars edged white rising out of an orange cuff
           sleeve: { stripes: [[OR, 2]], from: 0, vbars: { stripes: triple([[W, 0.35], [OR, 1], [W, 0.35]], 1.7, 1.3), len: 9.5 } } },
       ],
@@ -1419,7 +1418,7 @@ export const TEAMS = [
         { id: 'classic', name: 'Purple People Eater', tag: 'Throwback', base: TP, num: [W, GOLD], numO: [0.035, 0], numStyle: 'twill', font: 'vikingsClassic', tv: 'shoulder', plateColor: W, plateOutline: [], swoosh: W,
           // thin / wide / thin white bands, each edged in gold
           sleeve: { stripes: [[GOLD, 0.4], [W, 0.9], [GOLD, 0.4], [null, 0.8], [GOLD, 0.4], [W, 2.9], [GOLD, 0.4], [null, 0.8], [GOLD, 0.4], [W, 0.9], [GOLD, 0.4]], from: 1.6 } },
-        { id: 'riv', name: 'Rivalries Deep Purple', tag: 'Rivalries · New', debut: '2026-12-20', base: DP, font: 'vikingsRiv', numGap: 0.081, wordPos: 0.6, num: ['#F6F2E8', BR], numO: [0.032, 0], numPattern: { t: 'bevel', c: '#E4DDCA' }, numStyle: 'twill', word: { s: 'VIKINGS', c: CR, font: 'angular', h: 0.038, tracking: 0.06, scaleX: 0.7 }, plateColor: CR, plateOutline: [], plateBar: true, swoosh: CR,
+        { id: 'riv', name: 'Rivalries Deep Purple', tag: 'Rivalries · New', debut: '2026-12-20', base: DP, font: 'vikingsRiv', numGap: 0.081, wordPos: 0.6, num: ['#F6F2E8', BR], numO: [0.032, 0], numPattern: { t: 'bevel', c: '#E4DDCA' }, numStyle: 'twill', word: { img: 'MIN_word_riv', w: 0.09 }, plateColor: CR, plateOutline: [], plateBar: true, swoosh: CR,
           // bronze braid between cream rails that cross over on the outside of the arm
           sleeve: { knot: { c: BR, rail, h: 4.6, from: 2.2 } } },
       ],

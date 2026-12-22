@@ -392,6 +392,21 @@
   "what": "primary logo",
   "worn": "helmet (C); sleeve"
  },
+ "CHI_GHS": {
+  "colors": "#E64100 #FFFFFF #0B162A",
+  "file": "CHI_GHS.png",
+  "license": "Fair use (non-free)",
+  "render": "cut from product photo, flat colours",
+  "size": [
+   900,
+   530
+  ],
+  "source_title": "Nike product photo, Bears Rivalries jersey front",
+  "source_url": "",
+  "team": "CHI",
+  "what": "GHS memorial patch",
+  "worn": "chest (Rivalries)"
+ },
  "CHI_bear": {
   "colors": "#0C0C24 #E43C0C #FCFCFC",
   "file": "CHI_bear.png",
@@ -1344,6 +1359,21 @@
   "team": "MIN",
   "what": "VIKINGS wordmark (1982-2003)",
   "worn": "throwback"
+ },
+ "MIN_word_riv": {
+  "colors": "#F1EAD8",
+  "file": "MIN_word_riv.png",
+  "license": "Fair use (non-free)",
+  "render": "cut from product photo, flat colours",
+  "size": [
+   1000,
+   442
+  ],
+  "source_title": "Nike product photo, Vikings Rivalries jersey front",
+  "source_url": "",
+  "team": "MIN",
+  "what": "Rivalries wordmark",
+  "worn": "chest (Rivalries)"
  },
  "NE": {
   "colors": "#0C243C #FCFCFC #CC0C3C #B4B4B4",

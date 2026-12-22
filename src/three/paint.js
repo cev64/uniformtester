@@ -294,11 +294,9 @@ export function paintLogo(logo, facing, size = 512) {
   switch (logo.t) {
     case 'football': {
       // an American football with pointed ends, laces along the top and lettering across it.
-      // tall: true: the middle letter fills the ball from laces to bottom, edged in `stroke`, with the first and
-      // last letters small beside it, leaning with the ball's ends (Bears "GHS")
       ctx.save();
       ctx.translate(cx, cy);
-      const RX = S * 0.46, RY = S * (logo.tall ? 0.38 : logo.seam ? 0.33 : 0.29), edge = logo.stroke || logo.text;
+      const RX = S * 0.46, RY = S * (logo.seam ? 0.33 : 0.29), edge = logo.stroke || logo.text;
       const fb = (g) => {
         g.moveTo(-RX, 0);
         g.bezierCurveTo(-RX * 0.82, -RY * 0.5, -RX * 0.52, -RY, 0, -RY); g.bezierCurveTo(RX * 0.52, -RY, RX * 0.82, -RY * 0.5, RX, 0);
@@ -307,8 +305,8 @@ export function paintLogo(logo, facing, size = 512) {
       fillStroke(ctx, fb, logo.fill, edge, S * (logo.seam ? 0.045 : 0.03));
       ctx.strokeStyle = logo.text; ctx.lineWidth = S * 0.009;
       if (!logo.seam) {
-        const lw = logo.tall ? 0.1 : 0.13, ly = -RY * (logo.tall ? 0.88 : 0.86);
-        if (!logo.tall) { ctx.beginPath(); ctx.moveTo(-lw * S, ly + S * 0.012); ctx.quadraticCurveTo(0, ly - S * 0.004, lw * S, ly + S * 0.012); ctx.stroke(); }
+        const lw = 0.13, ly = -RY * 0.86;
+        ctx.beginPath(); ctx.moveTo(-lw * S, ly + S * 0.012); ctx.quadraticCurveTo(0, ly - S * 0.004, lw * S, ly + S * 0.012); ctx.stroke();
         for (let i = 0; i < 6; i++) { const x = (-lw + (i * 2 + 1) * (lw / 6)) * S; ctx.beginPath(); ctx.moveTo(x, ly - S * 0.012); ctx.lineTo(x, ly + S * 0.03); ctx.stroke(); }
       } else {
         // seam: true: the seam arcs across the ball under the top edge, the laces standing on its middle
@@ -319,26 +317,9 @@ export function paintLogo(logo, facing, size = 512) {
       }
       ctx.restore();
       const f = logo.font || 'block';
-      if (logo.tall && logo.s.length === 3) {
-        drawLettering(ctx, logo.s[1], cx, cy + RY * 0.06, RY * 1.5, 1.05, [logo.text, edge], f, S * 0.014);
-        for (const [i, k] of [[0, -1], [2, 1]]) {
-          // the letter's height follows the ball: tall next to the centre, short toward the point
-          ctx.save();
-          ctx.translate(cx + k * RX * 0.7, cy + RY * 0.02);
-          ctx.transform(1, 0, 0, 1, 0, 0);
-          const c2 = makeCanvas(Math.round(RX * 0.5), Math.round(RY * 1.1)), q = c2.getContext('2d');
-          drawLettering(q, logo.s[i], c2.width / 2, c2.height / 2, RY * 1.02, 0.52, [logo.text], 'angular');
-          for (let x = 0; x < c2.width; x += 2) {
-            const t = (x / c2.width - 0.5) * k, h = 1 - (t + 0.5) * 0.42;
-            ctx.drawImage(c2, x, 0, 2, c2.height, x - c2.width / 2, (-c2.height / 2) * h, 2.3, c2.height * h);
-          }
-          ctx.restore();
-        }
-      } else {
-        const n = logo.s.length;
-        // textStroke: an outline round the lettering
-        drawLettering(ctx, logo.s, cx, cy + RY * (logo.seam ? 0.3 : 0.1), RY * (n > 2 || logo.seam ? 0.92 : 1.1), n > 2 ? 0.92 : 1.05, [logo.text, logo.textStroke], f, logo.textStroke ? S * 0.014 : 0, 0, 0.04);
-      }
+      const n = logo.s.length;
+      // textStroke: an outline round the lettering
+      drawLettering(ctx, logo.s, cx, cy + RY * (logo.seam ? 0.3 : 0.1), RY * (n > 2 || logo.seam ? 0.92 : 1.1), n > 2 ? 0.92 : 1.05, [logo.text, logo.textStroke], f, logo.textStroke ? S * 0.014 : 0, 0, 0.04);
       break;
     }
     case 'azflag': {
