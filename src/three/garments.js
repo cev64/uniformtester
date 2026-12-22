@@ -52,6 +52,14 @@ function vbars(ctx, W, H, pos, f, circ, { c, v: [dv, rise, vw], bars, end, block
 }
 
 // surf (all jersey painters): the model's Surface (surface.js), for graphics that follow the body
+// frost thins out with the height below the top of the shoulder, so body and sleeve meet at the armhole
+// (cm: how far down it reaches). flat(y): stand-in when the mesh isn't at hand
+function frostAlpha(fr, surf, region, W, H, flat) {
+  if (!surf) return (x, y) => 1.1 - flat(y);
+  const pos = surf.positions(region, W, H), top = Math.max(...surf.armhole().pts.map((p) => p[1])), cm = fr.cm ?? 13;
+  return (x, y) => { const h = pos[(y * W + x) * 3 + 1]; return h ? 1.2 - ((top - h) * 100) / cm : 0; };
+}
+
 export function paintTorso(jersey, meta, surf = null) {
   const W = 2048, H = 1024;
   const c = makeCanvas(W, H);
@@ -133,9 +141,7 @@ export function paintTorso(jersey, meta, surf = null) {
     ctx.fillRect(0, 0, W, jersey.fade.cm * pxPerCmY);
   }
   if (jersey.frost) {
-    // frosted yoke, thinning out down the chest
-    const cm = jersey.frost.cm ?? 24;
-    frost(ctx, W, H, jersey.frost, cmX, cmY, (x, y) => 1.15 - (y * cmY) / cm);
+    frost(ctx, W, H, jersey.frost, cmX, cmY, frostAlpha(jersey.frost, surf, 'jersey', W, H, (y) => (y * cmY) / 24));
   }
   if (jersey.flecks && surf) neckFlecks(ctx, W, H, surf.neckField('jersey', W, H), jersey.flecks);
   if (jersey.sleeve?.pattern?.t === 'tiger' && surf) shoulderClaws(ctx, W, H, surf.sleeveField(W, H, 'jersey'), jersey.sleeve.pattern);
@@ -165,7 +171,7 @@ export function paintSleeveTex(jersey, meta, surf = null, logos = {}) {
   if (jersey.heather) heather(ctx, W, H, jersey.heather, cmX, cmY, 8);
   if (jersey.pattern?.t === 'spots') spots(ctx, W, H, jersey.pattern.c, 5);
   if (jersey.pattern?.t === 'speckle') speckle(ctx, W, H, jersey.pattern, cmX, cmY, 5);
-  if (jersey.frost) frost(ctx, W, H, jersey.frost, cmX, cmY, (x, y) => 1.1 - (y / H) * 0.75, 4);
+  if (jersey.frost) frost(ctx, W, H, jersey.frost, cmX, cmY, frostAlpha(jersey.frost, surf, 'sleeve', W, H, (y) => y / H), 4);
   if (jersey.fade) {
     const g = ctx.createLinearGradient(0, 0, 0, H);
     g.addColorStop(0, jersey.fade.c); g.addColorStop(1, jersey.fade.c + '40');

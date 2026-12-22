@@ -101,7 +101,7 @@ export function paintCollar(jersey, metaAll) {
   // the jersey's own cloth keeps its print
   const printed = (seed) => {
     if (jersey.pattern?.t === 'speckle') speckle(g, W, H, jersey.pattern, 1 / PX, 1 / PX, seed);
-    if (jersey.frost) frost(g, W, H, jersey.frost, 1 / PX, 1 / PX, () => 1, seed);
+    if (jersey.frost) frost(g, W, H, jersey.frost, 1 / PX, 1 / PX, (x) => (x - X(0)) / PX / 5 - 0.9, seed);   // clear at the V
   };
   g.fillStyle = spec.c; g.fillRect(0, 0, W, H);
   if (spec.c === jersey.base) printed(23);
