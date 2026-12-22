@@ -1418,13 +1418,13 @@ export const TEAMS = [
       jerseys: [
         { id: 'red', name: 'Red', tag: 'Home · New 2026', base: R, num: [W, BK], numO: [0.025, 0], tv: 'shoulder',
           numStyle: 'twill', word: { img: 'ATL_word_name@#FFFFFF', w: 0.112 },
-          neckTag: { s: 'DIRTY BIRDS', c: W, font: 'squareBlock', at: 'inside' }, sleeveLogo: 'ATL', sleeveLogoAt: 6.5, swoosh: W,
+          neckTag: { s: 'DIRTY BIRDS', c: W, font: 'squareBlock', at: 'inside' }, sleeveLogo: 'ATL', sleeveLogoFaces: 'right', sleeveLogoAt: 6.5, swoosh: W,
           plateFont: 'falconsPlate', plateTracking: 0.04 },
         { id: 'white', name: 'White', tag: 'Road · New 2026', base: W, num: [R, BK], numO: [0.025, 0], tv: 'shoulder',
           numStyle: 'twill', word: { img: 'ATL_word_city@#0B0B0C', w: 0.112 },
-          neckTag: { s: 'DIRTY BIRDS', c: R, font: 'squareBlock', at: 'inside' }, sleeveLogo: 'ATL', sleeveLogoAt: 6.5, swoosh: R,
+          neckTag: { s: 'DIRTY BIRDS', c: R, font: 'squareBlock', at: 'inside' }, sleeveLogo: 'ATL', sleeveLogoFaces: 'right', sleeveLogoAt: 6.5, swoosh: R,
           plateFont: 'falconsPlate', plateTracking: 0.04 },
-        { id: 'y1966', name: '1966 Black', tag: 'Throwback', base: BK, num: [W, TR], numO: [0.035, 0], font: 'block', numStyle: 'twill', tv: 'shoulder', plateOutline: [TR], sleeveLogo: 'ATL_tb', swoosh: W },
+        { id: 'y1966', name: '1966 Black', tag: 'Throwback', base: BK, num: [W, TR], numO: [0.035, 0], font: 'block', numStyle: 'twill', tv: 'shoulder', plateOutline: [TR], sleeveLogo: 'ATL_tb', sleeveLogoFaces: 'left', sleeveLogoAt: 6.2, sleeveLogoSize: 0.08, swoosh: W },
       ],
       pants: [
         { id: 'white', name: 'White', tag: 'New 2026', base: W, stripe: stripe26, swoosh: R },
@@ -1456,7 +1456,7 @@ export const TEAMS = [
     // on the real shell they flare apart into points on the back vents
     const pair = (...s) => [...s, [null, 1.6], ...[...s].reverse()];
     // band along the armhole: widest on the shoulder, narrowing to the underarm front and back
-    const loop = (c, edge) => ({ seam: { bands: [[edge, 0.6], [c, 3.4], [edge, 1.2]], taper: [[0, 1], [60, 0.85], [120, 0.45], [170, 0.12]] } });
+    const loop = (c, edge) => ({ seam: { bands: [[edge, 0.9], [c, 3.3], [edge, 1.1]], taper: [[0, 1], [60, 0.85], [120, 0.45], [170, 0.12]] }, tvAt: [-0.035, 0] });
     // pants stripe: wide at the hip, narrowing to about half at the knee, thin edges
     const side = (c, edge) => ({ stripe: sym([edge, 0.8], [c, 6.2]), stripeTaper: [1.1, 0.55] });
     return {
@@ -1469,11 +1469,11 @@ export const TEAMS = [
         { id: 'black', nameplate: { bg: W, fg: '#0085CA', text: 'CAROLINA', rear: { bg: W, fg: '#0085CA', text: 'PANTHERS' } }, name: 'Black', tag: 'Alternate', shell: BK, finish: 'matte', mask: BK, stripe: pair([BLUE, 1.9]), logo: { ...logo, img: 'CAR@#000000>none' } },
       ],
       jerseys: [
-        { id: 'black', name: 'Black', tag: 'Home', base: INK, num: [W, BLUE], numO: [0.032, 0], numStyle: 'twill', tv: 'shoulder', collar: [[BLUE, 2.6]], collarPanel: {}, neckTag: { s: 'KEEP POUNDING', c: INK, at: 'inside' }, plateBar: true, plateOutline: [BLUE], sleeveLogo: 'CAR@#000000>none', sleeveLogoSize: 0.092, sleeveLogoAt: 6.8, swoosh: W,
+        { id: 'black', name: 'Black', tag: 'Home', base: INK, num: [W, BLUE], numO: [0.032, 0], numStyle: 'twill', tv: 'shoulder', collar: [[BLUE, 2.6]], collarPanel: {}, neckTag: { s: 'KEEP POUNDING', c: INK, at: 'inside' }, plateBar: true, plateOutline: [BLUE], sleeveLogo: 'CAR@#000000>none', sleeveLogoFaces: 'right', sleeveLogoSize: 0.092, sleeveLogoAt: 6.8, swoosh: W,
           ...loop(BLUE, SIL), sleeve: { cap: INK } },
-        { id: 'white', name: 'White', tag: 'Road', base: W, num: [INK, BLUE], numO: [0.032, 0], numStyle: 'twill', tv: 'shoulder', collar: [[INK, 2.6]], collarPanel: {}, neckTag: { s: 'KEEP POUNDING', c: BLUE, at: 'inside' }, plateBar: true, plateOutline: [BLUE], sleeveLogo: 'CAR', sleeveLogoSize: 0.092, sleeveLogoAt: 6.8, swoosh: INK,
+        { id: 'white', name: 'White', tag: 'Road', base: W, num: [INK, BLUE], numO: [0.032, 0], numStyle: 'twill', tv: 'shoulder', collar: [[INK, 2.6]], collarPanel: {}, neckTag: { s: 'KEEP POUNDING', c: BLUE, at: 'inside' }, plateBar: true, plateOutline: [BLUE], sleeveLogo: 'CAR', sleeveLogoFaces: 'right', sleeveLogoSize: 0.092, sleeveLogoAt: 6.8, swoosh: INK,
           ...loop(BLUE, INK) },
-        { id: 'blue', name: 'Process Blue', tag: 'Alternate', base: BLUE, num: [W, INK], numO: [0.032, 0], numStyle: 'twill', tv: 'shoulder', collar: [[INK, 2.6]], collarPanel: {}, neckTag: { s: 'KEEP POUNDING', c: BLUE, at: 'inside' }, plateBar: true, plateOutline: [INK], sleeveLogo: 'CAR', sleeveLogoSize: 0.092, sleeveLogoAt: 6.8, swoosh: W,
+        { id: 'blue', name: 'Process Blue', tag: 'Alternate', base: BLUE, num: [W, INK], numO: [0.032, 0], numStyle: 'twill', tv: 'shoulder', collar: [[INK, 2.6]], collarPanel: {}, neckTag: { s: 'KEEP POUNDING', c: BLUE, at: 'inside' }, plateBar: true, plateOutline: [INK], sleeveLogo: 'CAR', sleeveLogoFaces: 'right', sleeveLogoSize: 0.092, sleeveLogoAt: 6.8, swoosh: W,
           ...loop(INK, SIL) },
       ],
       pants: [
@@ -1574,11 +1574,11 @@ export const TEAMS = [
       ],
       jerseys: [
         // black piping at the neck edge, black sleeve cuffs, white numbers edged in orange then black
-        { id: 'red', name: 'Red', tag: 'Home', base: R, num: [W, HOT, BK], numO: [0.012, 0.045], numStyle: 'twill', tv: 'shoulder', word: word(BK), sleeveLogo: 'TB', sleeveLogoAt: 7, swoosh: W,
+        { id: 'red', name: 'Red', tag: 'Home', base: R, num: [W, HOT, BK], tvNum: [W, BK], numO: [0.012, 0.045], numStyle: 'twill', tv: 'shoulder', word: word(BK), sleeveLogo: 'TB', sleeveLogoFaces: 'left', sleeveLogoAt: 7, swoosh: W,
           collar: [[BK, 1.1], [R, 1.9]], sleeve: { stripes: [[BK, 2.4]], from: 0 } },
-        { id: 'white', name: 'White', tag: 'Road', base: W, num: [R, HOT, BK], numO: [0.012, 0.045], numStyle: 'twill', tv: 'shoulder', plateColor: BK, word: word(BK), sleeveLogo: 'TB', sleeveLogoAt: 7, swoosh: R,
+        { id: 'white', name: 'White', tag: 'Road', base: W, num: [R, HOT, BK], tvNum: [R, BK], numO: [0.012, 0.045], numStyle: 'twill', tv: 'shoulder', plateColor: BK, word: word(BK), sleeveLogo: 'TB', sleeveLogoFaces: 'left', sleeveLogoAt: 7, swoosh: R,
           collar: [[BK, 1.1], [W, 1.9]], sleeve: { stripes: [[BK, 2.4]], from: 0 } },
-        { id: 'pewter', name: 'Pewter', tag: 'Alternate', debut: '2026-12-20', base: PEW, num: [W, R], numO: [0.03, 0], numStyle: 'twill', tv: 'shoulder', word: word(R), sleeveLogo: 'TB', sleeveLogoAt: 7, swoosh: R,
+        { id: 'pewter', name: 'Pewter', tag: 'Alternate', debut: '2026-12-20', base: PEW, num: [W, R], numO: [0.03, 0], numStyle: 'twill', tv: 'shoulder', word: word(R), sleeveLogo: 'TB', sleeveLogoFaces: 'left', sleeveLogoAt: 7, swoosh: R,
           collar: [[R, 1.1], [PEW, 1.9]], sleeve: { stripes: [[R, 2.4]], from: 0 } },
         { id: 'creamwhite', name: 'Creamsicle White', tag: 'Throwback', debut: '2026-12-06', base: W, num: [TO, TR], numO: [0.03, 0], numStyle: 'twill', font: 'block', plateOutline: [TR], tv: 'sleeve', swoosh: TR,
           neckTag: { s: 'HEY! HEY! TAMPA BAY!', c: TO, font: 'slab', at: 'inside' }, sleeve: { stripes: sym([TR, 1.1], [TO, 2]), from: 0 } },
@@ -1664,7 +1664,7 @@ export const TEAMS = [
     // Every 2026 horn carries a thin ridge line in the sleeve colour inside its top limb.
     const rams = (cap, horn, sleeve = { cap, top: [cap, 0] }, weight = 1.1) => ({ sleeve, shoulder: { t: 'sleevehorn', fill: horn, line: cap, weight, at: 'outer', along: 0.02, lift: 0.4, minDot: 0.05, size: 0.25 } });
     // 2026: a Sol "LA" monogram on a royal tab sits over the back of the collar
-    const neck = { img: 'LAR', w: 0.03, bg: ROY };
+    const neck = { img: 'LAR', w: 0.03, bg: ROY, on: 'collar' };
     const bumper = { bg: W, fg: ROY, text: 'RAMS', rear: { bg: W, fg: ROY, text: 'LOS ANGELES' } };
     return {
       id: 'LAR', city: 'Los Angeles', name: 'Rams', conf: 'NFC', div: 'West',
