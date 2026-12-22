@@ -24,17 +24,31 @@ const circAt = (region, v) => {
 
 // Cloth in the collar colour carried on round the front of the collar band and down to a point under the V,
 // where the shield sits (Jets, Bills Nickel City): [colour, cm at the side, cm below the V]
-function neckPanel(ctx, W, H, surf, [c, w, d = w * 2]) {
-  const pos = surf.positions('jersey', W, H), nf = surf.neckField('jersey', W, H), yV = surf.frame().yV;
+function neckPanel(ctx, W, H, surf, uv, [c, w, d = w * 2]) {
+  const pos = surf.positions('jersey', W, H), yV = surf.frame().yV;
   const rgb = [1, 3, 5].map((k) => parseInt(c.slice(k, k + 2), 16)), soft = 0.05;
+  // the collar's outer edge on the cloth, in cm: one half, the other is its mirror image (from 2 cm above the V:
+  // lower down the edge runs along the cut in the cloth)
+  const E = uv.slice(0, uv.length >> 1).map(([u, v]) => {
+    const i = Math.round((1 - v) * (H - 1)) * W + Math.min(W - 1, Math.round(u * W));
+    return [Math.abs(pos[i * 3]) * 100, pos[i * 3 + 1] * 100, pos[i * 3 + 2] * 100];
+  }).filter((p) => p[1] > yV * 100 + 2);
   // the collar's outer edge climbs 1.26 per run beside the V; the point's sides meet the offset edge 7 cm out
-  const X = 7, s = (1.26 * X - Math.hypot(1, 1.26) * w + d) / X;
+  const X = 7, s = (1.26 * X - Math.hypot(1, 1.26) * w + d) / X, zBack = Math.min(...E.map((p) => p[2]));
   paintTexels(ctx, W, H, (i) => {
-    const x = Math.abs(pos[i * 3]) * 100, y = (pos[i * 3 + 1] - yV) * 100, z = pos[i * 3 + 2];
-    if (Number.isNaN(x) || y < -d - 1) return null;
-    const a = Math.abs(nf[i * 3 + 1]), k = Math.min(1, Math.max(0, (135 - a) / 45));
-    let q = k > 0 ? w * k - nf[i * 3] : -1;                                   // cm inside the edge
-    if (z > 0 && x < X) q = Math.max(q, (y + d - s * x) / Math.hypot(1, s));
+    const x = Math.abs(pos[i * 3]) * 100, py = pos[i * 3 + 1] * 100, pz = pos[i * 3 + 2] * 100, y = py - yV * 100;
+    if (Number.isNaN(x) || y < -d - 1 || x > 16 || pz < zBack - w) return null;
+    let q = pz > 0 && x < X ? (y + d - s * x) / Math.hypot(1, s) : -1;       // cm inside the edge
+    if (q < soft) {
+      let m = Infinity;
+      for (let j = 1; j < E.length; j++) {
+        const a = E[j - 1], b = E[j], bx = b[0] - a[0], by = b[1] - a[1], bz = b[2] - a[2], l = bx * bx + by * by + bz * bz;
+        const t = l ? Math.min(1, Math.max(0, ((x - a[0]) * bx + (py - a[1]) * by + (pz - a[2]) * bz) / l)) : 0;
+        m = Math.min(m, (x - a[0] - t * bx) ** 2 + (py - a[1] - t * by) ** 2 + (pz - a[2] - t * bz) ** 2);
+      }
+      // closing up toward the back of the neck
+      q = Math.max(q, w * Math.min(1, Math.max(0, (pz - zBack) / 3)) - Math.sqrt(m));
+    }
     return q > -soft ? [...rgb, Math.min(1, (q + soft) / soft / 2)] : null;
   });
 }
@@ -139,7 +153,7 @@ export function paintTorso(jersey, meta, surf = null) {
     }
   }
   if (jersey.pattern?.t === 'spots') spots(ctx, W, H, jersey.pattern.c, 11);
-  if (p.neck && surf) neckPanel(ctx, W, H, surf, p.neck);
+  if (p.neck && surf && meta.collar?.front_uv) neckPanel(ctx, W, H, surf, meta.collar.front_uv, p.neck);
   if (jersey.fade) {
     // colour fading down from the shoulders (e.g. Bills Cold Front)
     const g = ctx.createLinearGradient(0, 0, 0, jersey.fade.cm * pxPerCmY);

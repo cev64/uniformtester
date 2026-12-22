@@ -62,9 +62,9 @@ export const NUMERAL_STYLES = {
   bears: { W: 0.37, th: 0.1, tv: 0.105, ro: 0.185, ri: 0.08, rt: 0.05, hook: 0.14, notch: 0, one: { flag: 0, base: false }, gap: 0.09 },
   // Steelers: Futura-like, fully round bowls
   futura: { W: 0.55, th: 0.19, tv: 0.21, ro: 0.275, ri: 0.18, rt: 0.1, one: { flag: 0.12, base: false }, four: 'open', notch: 0 },
-  // Steelers: Futura-like, square terminals, light horizontals, and a very slight lean (2026 game photos:
-  // 51, 2, 41; the Commons sheet's strong slant is overdrawn).
-  steelers: { W: 0.5, th: 0.145, tv: 0.18, ro: 0.245, ri: 0.13, rt: 0.012, slant: 0.04, one: { flag: 0.13, base: false }, four: 'open', notch: 0, gap: 0.06 },
+  // Steelers: Futura-like, square terminals, light horizontals, and a lean of about five degrees (2026 game photos:
+  // 2, 5, 6, 51).
+  steelers: { W: 0.5, th: 0.122, tv: 0.175, ro: 0.245, ri: 0.13, rt: 0.012, slant: 0.085, one: { flag: 0.13, base: false }, four: 'open', notch: 0, gap: 0.06 },
   // Sharp, angular sets with notched waists (Vikings, Titans, Panthers, Broncos, Cardinals)
   angular: { cut: 'chamfer', ro: 0.17, ri: 0.03, rt: 0.02, notch: 0.6, one: { flag: 0.2, base: false }, slant: 0.04 },
   // Eagles: angular, slightly italic
