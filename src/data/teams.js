@@ -246,7 +246,7 @@ export const TEAMS = [
         { id: 'red', name: 'Red', tag: 'Alternate', numStyle: 'twill', base: REDC, num: [W, RC], tv: 'shoulder', word: { img: 'BUF_word@white', h: 0.02, style: 'embroidered' }, plateFont: 'condensed',
           collar: [[REDC, 2.6]], sleeve: { stripes: sym([RC, 0.35], [W, 1.3], [RC, 0.35], [REDC, 0.7]), from: 2 } },
         { id: 'coldfront', name: 'Cold Front', tag: 'Rivalries', numStyle: 'twill', base: W, num: ['#C2C7CC', RC], numO: [0.028, 0], plateBar: true, tv: 'shoulder', word: { s: 'BUFFALO', c: RC, font: 'slab', h: 0.022, tracking: 0.04 },
-          frost: { c: '#A9B4C0', cm: 26 }, collar: [[W, 2.6]], neckTag: { s: 'BILLS MAFIA', c: RC, at: 'inside' }, sleeveLogo: 'BUF@#00338D>#B9C0C8,#C60C3D>#A3ACB5,#FFFFFF>#00338D/#00338D:0.014/#B9C0C8:0.014', sleeveLogoFaces: 'left', sleeveLogoAt: 6.5, sleeveLogoSize: 0.1, swoosh: RC, plateColor: RC },
+          frost: { c: '#A9B4C0', cm: 26 }, collar: [[W, 2.6]], neckTag: { s: 'BILLS MAFIA', c: RC, at: 'inside' }, sleeveLogo: 'BUF@#00338D>#B9C0C8,#C60C3D>#A3ACB5,#FFFFFF>#00338D/#00338D:0.014/#B9C0C8:0.014', sleeveLogoFaces: 'right', sleeveLogoAt: 6.5, sleeveLogoSize: 0.1, swoosh: RC, plateColor: RC },
         { id: 'nickel', name: 'Nickel City', tag: 'New 2026', debut: '2026-09-27', numStyle: 'twill', base: GRAY, num: [RC, W, REDC], numO: [0.018, 0.018], tv: 'shoulder',
           collar: [[RC, 2.6]], panels: { neck: [RC, 1.6, 5] }, neckTag: { s: 'GO BILLS', c: W, at: 'inside' }, chestLogo: 'BUF', chestLogoAt: [0.115, 0.145], chestLogoSize: 0.064, plateColor: W, swoosh: W, sleeve: { stripes: sym([GRAY2, 0.3], [null, 0.4], [GRAY2, 1.0], [null, 0.4], [GRAY2, 0.3], [null, 1.3]), from: 2 } },
       ],
@@ -291,9 +291,9 @@ export const TEAMS = [
       ],
       jerseys: [
         { id: 'aqua', name: 'Aqua', tag: 'Home', numStyle: 'twill', base: AQUA, num: [W, OR], numO: [0.024, 0], tvO: [0.04, 0], font: 'dolphins', tv: 'shoulder', word: { img: 'MIA_word_name@white', h: 0.023, style: 'embroidered' },
-          plateOutline: [OR], plateO: [0.035], neckTag: { s: 'MIAMI', c: OR, at: 'inside' }, sleeveLogo: 'MIA', sleeveLogoFaces: 'left', sleeveLogoAt: 6.6, sleeveLogoSize: 0.085, swoosh: OR },
+          plateOutline: [OR], plateO: [0.035], neckTag: { s: 'MIAMI', c: OR, at: 'inside' }, sleeveLogo: 'MIA', sleeveLogoFaces: 'right', sleeveLogoAt: 6.6, sleeveLogoSize: 0.085, swoosh: OR },
         { id: 'white', name: 'White', tag: 'Road', numStyle: 'twill', base: W, num: [AQUA, OR], numO: [0.024, 0], tvO: [0.04, 0], font: 'dolphins', tv: 'shoulder', word: { img: 'MIA_word_name', h: 0.023, style: 'embroidered' },
-          plateOutline: [OR], plateO: [0.035], neckTag: { s: 'MIAMI', c: OR, at: 'inside' }, sleeveLogo: 'MIA', sleeveLogoFaces: 'left', sleeveLogoAt: 6.6, sleeveLogoSize: 0.085, swoosh: OR },
+          plateOutline: [OR], plateO: [0.035], neckTag: { s: 'MIAMI', c: OR, at: 'inside' }, sleeveLogo: 'MIA', sleeveLogoFaces: 'right', sleeveLogoAt: 6.6, sleeveLogoSize: 0.085, swoosh: OR },
         { id: 'darkwater', name: 'Dark Water', tag: 'Rivalries', numStyle: 'twill', base: DARK, num: [AQUA], numShadow: { color: '#0B6783', dx: 0.04, dy: -0.022 }, plateColor: OR, font: 'dolphins', tv: 'shoulder',
           // MIAMI in orange over an offset aqua layer
           word: { img: 'MIA_word_city@#FC4C02/#19A3AC:0.011:0.012', h: 0.0163, style: 'embroidered' },
@@ -597,7 +597,7 @@ export const TEAMS = [
           plateColor: GC, plateOutline: [BK], plateO: [0.04, 0] },
         { id: 'rush', name: 'Color Rush', tag: 'Color Rush', base: BK, num: [GC], numStyle: 'twill', font: 'chiefs', tv: 'shoulder', chestLogo: 'PIT', chestLogoSize: 0.078, swoosh: GC,
           sleeve: { stripes: sleeve(GC), from: 0 }, plateBar: true },
-        { id: 'y1933', name: '1933', tag: 'Throwback', base: GC, num: [W, BK], numBack: [BK], plateColor: BK, swoosh: BK, numO: [0.06, 0], numStyle: 'twill', font: 'block', collar: [[GC, 2.6]], chestLogo: 'PIT_crest',
+        { id: 'y1933', name: '1933', tag: 'Throwback', base: GC, num: [W, BK], numBack: [BK], plateColor: BK, swoosh: BK, numO: [0.06, 0], numStyle: 'twill', font: 'block', collar: [[GC, 2.6]], chestLogo: 'PIT_crest', chestLogoAt: [0.118, 0.142],
           panels: { vbars: { c: BK, v: [5, 1.12, 5.4], bars: [[0.9, 5.9], [8, 12.8], [15, 19.5, 21.5]], end: 34, block: [8.5, 18.5, 2, 6] } } },
       ],
       pants: [
