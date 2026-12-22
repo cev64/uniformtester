@@ -130,6 +130,41 @@ export function wingBand(ctx, W, H, pos, f, [band, accent]) {
   });
 }
 
+// Flat shapes on the front of the shoulders, laid out as seen from the front so they cross the armhole seam unbroken
+// and run on over the top of the shoulder (Lions Rivalries slashes).
+//   spec: { shapes: [[colour, [[x, y], ...], weave], ...], back }
+//     x: cm out from the centre line, y: cm above the point of the V; both sides alike. weave: { c, cell cm }
+//     twill over the shape. back: how far down behind the shoulder top they end (cm above the V, default 7)
+export function shoulderShapes(ctx, W, H, pos, f, { shapes, back = 7 }) {
+  const list = shapes.map(([c, pts, tw]) => ({ c: hex(c), pts, tw: tw && { c: hex(tw.c), s: tw.cell || 0.3 } }));
+  const top = f.arm[2], soft = 0.05;
+  paintTexels(ctx, W, H, (i) => {
+    const x = Math.abs(pos[i * 3]) * 100, y = (pos[i * 3 + 1] - f.yV) * 100;
+    if (Number.isNaN(x) || (pos[i * 3 + 2] < top && y < back) || y < -20) return null;
+    let col = null, al = 0;
+    for (const { c, pts, tw } of list) {
+      // signed distance to the outline, positive inside
+      let d = Infinity, inside = false;
+      for (let a = 0, b = pts.length - 1; a < pts.length; b = a++) {
+        const [xa, ya] = pts[a], [xb, yb] = pts[b], ex = xb - xa, ey = yb - ya;
+        const t = clamp01(((x - xa) * ex + (y - ya) * ey) / (ex * ex + ey * ey));
+        d = Math.min(d, Math.hypot(x - xa - ex * t, y - ya - ey * t));
+        if ((ya > y) !== (yb > y) && x < (ex * (y - ya)) / ey + xa) inside = !inside;
+      }
+      const cov = clamp01((inside ? d : -d) / soft / 2 + 0.5);
+      if (!cov) continue;
+      let k = c;
+      if (tw) {
+        const u = x / tw.s, v = (pos[i * 3 + 2] < top + 0.03 ? pos[i * 3 + 2] * 100 : y) / tw.s, m = (((Math.floor(u) + Math.floor(v)) % 4) + 4) % 4;
+        if (m < 2) { const q = v - Math.floor(v), h = q > 0.2 && q < 0.75 ? 1 : 0.25; k = c.map((n, j) => n + (tw.c[j] - n) * h); }
+      }
+      col = col ? col.map((n, j) => n + (k[j] - n) * cov) : k;
+      al = Math.max(al, cov);
+    }
+    return col && [col[0], col[1], col[2], al];
+  });
+}
+
 // Slim lens-shaped flecks in staggered rings round the neck, long near the collar and shrinking to
 // dots down the sleeve (Seahawks Rivalries soundwave).
 //   spec: { c: [colours], ring: cm between rings (1.25), from: cm of plain cloth at the collar (1.2),
