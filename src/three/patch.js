@@ -518,6 +518,7 @@ export function addPatch(player, meshes, hit, { img, size, relief: R }) {
   const chrome = new THREE.MeshPhysicalMaterial({
     map: T(R.color, true), normalMap: T(R.normal), roughness: 1, metalness: 1, envMap: env, envMapIntensity: 1,
     clearcoat: 0.6, clearcoatRoughness: 0.06,
+    transparent: true,   // solid, but drawn after the jersey's decals: they are pulled toward the camera and would cover it
   });
   chrome.roughnessMap = chrome.metalnessMap = T(R.orm);
   add(R.logo.clone(), chrome, 5);
