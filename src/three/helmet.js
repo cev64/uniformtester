@@ -35,7 +35,9 @@ import { loadLogo } from './logos.js';
 //   cup         chin cup colour (default white)
 //   logo        { img | t, size, at, side, faces, spear }: size = width in metres;
 //               at = [up, back] offsets of the aim from the ear; also for drawn marks;
-//               spear = colour of a spear laid through the mark
+//               spear = colour of a spear laid through the mark; turn = degrees, front up.
+//               Marks listed in SPOTS below use the size, place and turn measured on the
+//               real helmet instead of the data's; free: true switches that off
 //   numbers, numAt    player number on each side: colour, position like logo.at
 //   nameplate   { bg, fg, text } front bumper (default black, white Riddell wordmark)
 //   nameplate.rear    the same for the rear bumper, in place of the moulded SPEEDFLEX.
@@ -240,6 +242,22 @@ class ShellPainter {
     };
   }
 }
+
+// Where the clubs lay their marks: width in metres, [up, back] of the aim and the turn in
+// degrees (front end up), measured on product photos of the real helmets. These win over
+// size and at in the team data, for every colour of the mark; logo.free: true keeps the
+// data's own values. The last entry says which way the artwork points.
+const SPOTS = {
+  ARI: [0.176, 0.52, 0.60, 28, 'right'], ATL: [0.192, 0.53, 0.25, -6, 'right'], BAL: [0.219, 0.72, -0.11, 7, 'right'],
+  BUF: [0.203, 0.56, 0.17, 20, 'right'], CAR: [0.229, 0.52, 0.70, 18, 'right'], CHI: [0.115, 0.78, -0.06, 10],
+  DAL: [0.156, 0.93, 0.12, 11], DEN: [0.224, 0.63, 0.45, 27, 'right'], DET: [0.188, 0.47, 0.30, 16, 'right'],
+  GB: [0.144, 0.63, 0.18, 8], HOU: [0.185, 0.37, 0.34, 12, 'right'], IND: [0.104, 0.62, 0.09, 16],
+  JAX: [0.170, 0.58, 0.40, 23, 'right'], KC: [0.154, 0.62, 0.14, 4], LAC: [0.250, 0.85, 0.0, 8, 'right'],
+  LV: [0.105, 0.18, 0.08, 6], MIA: [0.152, 0.54, 0.21, 32, 'left'], NE: [0.234, 0.59, 0.63, 29, 'right'],
+  NO: [0.113, 0.50, 0.24, 12], NYG: [0.100, 0.48, 0.24, 10], NYJ_word: [0.232, 1.0, 0.22, 14],
+  PIT: [0.110, 0.38, 0.29, 8], SEA: [0.199, 0.40, 0.63, 27, 'right'], SF: [0.148, 0.60, 0.06, 6],
+  TB: [0.150, 0.51, 0.30, 12, 'right'], WAS: [0.156, 0.67, 0.06, 9],
+};
 
 // Tiger stripes, one side, traced on the shell: the front edge from the centre line
 // down to the point, then the back edge up again. Points are degrees from the crown
@@ -632,11 +650,14 @@ export class Helmet {
       // +x side: seen from outside, the front of the helmet is on the viewer's left
       const facing = sx > 0 ? 'left' : 'right';
       if (img?.image) {
-        // The data's positions were set on an earlier shell; on this one the brow vent, the strap
-        // guide and the strap's tail are a little further back and up.
-        const w = logo.size || 0.125, [up, back] = logo.at || [0.5, 0.08], at = this.hitSide(sx, [up + 0.05, back + 0.08]);
-        this.decal(at, w, (w * img.image.height) / img.image.width, img, film, Boolean(logo.faces && logo.faces !== facing));
-        if (logo.spear) this.decal(at, w * 1.5, w * 0.75, this.canvasDecalTexture(spearCanvas(logo.spear, facing)), film);
+        // Marks without a measured spot sit where the data puts them, moved clear of the brow
+        // vent and the strap guide (the data was laid out on an earlier shell).
+        const spot = logo.free ? null : SPOTS[String(logo.img).split('@')[0]];
+        const [up, back] = logo.at || [0.5, 0.08];
+        const [w, u, b, turn, faces = logo.faces] = spot || [logo.size || 0.125, up + 0.05, back + 0.08, logo.turn ?? 9];
+        const at = this.hitSide(sx, [u, b]), t = turn * -sx;
+        this.decal(at, w, (w * img.image.height) / img.image.width, img, film, Boolean(faces && faces !== facing), t);
+        if (logo.spear) this.decal(at, w * 1.5, w * 0.75, this.canvasDecalTexture(spearCanvas(logo.spear, facing)), film, false, t);
       } else if (logo.t && logo.t !== 'none') {
         const c = paintLogo(logo, facing);
         if (c) {
