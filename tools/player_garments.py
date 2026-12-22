@@ -535,6 +535,8 @@ def fair_underarm(P, X, NQ, par, R, col, pants, waist):
     # an edge of the cloth is evened out along itself only
     edge = np.bincount(NQ.ravel(), minlength=len(X)) < 3
     ew = np.where(edge[row] & ~edge[adj], 0.0, 1.0); ds = np.maximum(np.bincount(row, ew, len(X)), 1)[:, None]
+    # the corners of the blouse over the hips: soft rolls, not crumples
+    w = np.maximum(w, 0.42 * (1 - ss(0.30, 0.62, ang)) * ss(3.0, 6.0, lo) * (1 - ss(30, 46, lo)))
     X = X.copy(); cnt = np.maximum(np.diff(ptr), 1)[:, None]
     avg = lambda a: np.stack([np.bincount(row, a[adj, k], len(X)) for k in range(3)], 1) / cnt
     # the seat dips behind, and the shirt hangs down over the band there instead of riding up with it

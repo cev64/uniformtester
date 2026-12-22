@@ -298,17 +298,25 @@ export function paintLogo(logo, facing, size = 512) {
       // last letters small beside it, leaning with the ball's ends (Bears "GHS")
       ctx.save();
       ctx.translate(cx, cy);
-      const RX = S * 0.46, RY = S * 0.29, edge = logo.stroke || logo.text;
+      const RX = S * 0.46, RY = S * (logo.tall ? 0.38 : logo.seam ? 0.33 : 0.29), edge = logo.stroke || logo.text;
       const fb = (g) => {
         g.moveTo(-RX, 0);
         g.bezierCurveTo(-RX * 0.82, -RY * 0.5, -RX * 0.52, -RY, 0, -RY); g.bezierCurveTo(RX * 0.52, -RY, RX * 0.82, -RY * 0.5, RX, 0);
         g.bezierCurveTo(RX * 0.82, RY * 0.5, RX * 0.52, RY, 0, RY); g.bezierCurveTo(-RX * 0.52, RY, -RX * 0.82, RY * 0.5, -RX, 0); g.closePath();
       };
-      fillStroke(ctx, fb, logo.fill, edge, S * 0.03);
+      fillStroke(ctx, fb, logo.fill, edge, S * (logo.seam ? 0.045 : 0.03));
       ctx.strokeStyle = logo.text; ctx.lineWidth = S * 0.009;
-      const lw = logo.tall ? 0.1 : 0.13, ly = -RY * 0.86;
-      ctx.beginPath(); ctx.moveTo(-lw * S, ly + S * 0.012); ctx.quadraticCurveTo(0, ly - S * 0.004, lw * S, ly + S * 0.012); ctx.stroke();
-      for (let i = 0; i < 6; i++) { const x = (-lw + (i * 2 + 1) * (lw / 6)) * S; ctx.beginPath(); ctx.moveTo(x, ly - S * 0.012); ctx.lineTo(x, ly + S * 0.03); ctx.stroke(); }
+      if (!logo.seam) {
+        const lw = logo.tall ? 0.1 : 0.13, ly = -RY * (logo.tall ? 0.88 : 0.86);
+        if (!logo.tall) { ctx.beginPath(); ctx.moveTo(-lw * S, ly + S * 0.012); ctx.quadraticCurveTo(0, ly - S * 0.004, lw * S, ly + S * 0.012); ctx.stroke(); }
+        for (let i = 0; i < 6; i++) { const x = (-lw + (i * 2 + 1) * (lw / 6)) * S; ctx.beginPath(); ctx.moveTo(x, ly - S * 0.012); ctx.lineTo(x, ly + S * 0.03); ctx.stroke(); }
+      } else {
+        // seam: true: the seam arcs across the ball under the top edge, the laces standing on its middle
+        const ly = -RY * 0.52, lw = 0.13;
+        ctx.lineWidth = S * 0.011;
+        ctx.beginPath(); ctx.moveTo(-RX * 0.68, -RY * 0.12); ctx.quadraticCurveTo(-RX * 0.4, ly, 0, ly); ctx.quadraticCurveTo(RX * 0.4, ly, RX * 0.68, -RY * 0.12); ctx.stroke();
+        for (let i = 0; i < 8; i++) { const x = (-lw + (i * 2 + 1) * (lw / 8)) * S; ctx.beginPath(); ctx.moveTo(x, ly - S * 0.032); ctx.lineTo(x, ly + S * 0.026); ctx.stroke(); }
+      }
       ctx.restore();
       const f = logo.font || 'block';
       if (logo.tall && logo.s.length === 3) {
@@ -316,10 +324,10 @@ export function paintLogo(logo, facing, size = 512) {
         for (const [i, k] of [[0, -1], [2, 1]]) {
           // the letter's height follows the ball: tall next to the centre, short toward the point
           ctx.save();
-          ctx.translate(cx + k * RX * 0.6, cy + RY * 0.02);
+          ctx.translate(cx + k * RX * 0.7, cy + RY * 0.02);
           ctx.transform(1, 0, 0, 1, 0, 0);
           const c2 = makeCanvas(Math.round(RX * 0.5), Math.round(RY * 1.1)), q = c2.getContext('2d');
-          drawLettering(q, logo.s[i], c2.width / 2, c2.height / 2, RY * 0.84, 0.95, [logo.text], f);
+          drawLettering(q, logo.s[i], c2.width / 2, c2.height / 2, RY * 1.02, 0.52, [logo.text], 'angular');
           for (let x = 0; x < c2.width; x += 2) {
             const t = (x / c2.width - 0.5) * k, h = 1 - (t + 0.5) * 0.42;
             ctx.drawImage(c2, x, 0, 2, c2.height, x - c2.width / 2, (-c2.height / 2) * h, 2.3, c2.height * h);
@@ -328,26 +336,37 @@ export function paintLogo(logo, facing, size = 512) {
         }
       } else {
         const n = logo.s.length;
-        drawLettering(ctx, logo.s, cx, cy + RY * 0.1, RY * (n > 2 ? 0.92 : 1.1), n > 2 ? 0.92 : 1.05, [logo.text], f, 0, 0, 0.04);
+        // textStroke: an outline round the lettering
+        drawLettering(ctx, logo.s, cx, cy + RY * (logo.seam ? 0.3 : 0.1), RY * (n > 2 || logo.seam ? 0.92 : 1.1), n > 2 ? 0.92 : 1.05, [logo.text, logo.textStroke], f, logo.textStroke ? S * 0.014 : 0, 0, 0.04);
       }
       break;
     }
     case 'azflag': {
-      // Arizona state flag: 13 red and gold rays over blue, copper star
-      const w = S * 0.9, h = w * 2 / 3, x0 = cx - w / 2, y0 = cy - h / 2;
+      // Arizona state flag: 13 red and gold rays over blue, copper star. Recoloured versions take sky, ray, ground
+      // and star; state: an edge colour cuts the flag to the outline of the state with a sewn border (map
+      // coordinates, so it isn't mirrored on either arm)
+      const { sky = '#BF0A30', ray = '#FED700', ground = '#002868', star = '#CE5C17', state } = logo;
+      const w = S * (state ? 0.78 : 0.9), h = state ? w * 1.186 : w * 2 / 3, x0 = cx - w / 2, y0 = cy - h / 2;
+      const outline = (g) => {
+        const pts = [[-114.05, 37], [-109.05, 37], [-109.05, 31.33], [-111.07, 31.33], [-114.81, 32.49], [-114.72, 32.72], [-114.47, 32.92], [-114.72, 33.4],
+          [-114.52, 33.68], [-114.42, 34.05], [-114.14, 34.3], [-114.4, 34.58], [-114.63, 34.88], [-114.57, 35.15], [-114.7, 35.6], [-114.74, 36.08], [-114.45, 36.16], [-114.05, 36.2]];
+        pts.forEach(([lon, lat], i) => g[i ? 'lineTo' : 'moveTo'](x0 + ((lon + 114.81) / 5.76) * w, y0 + ((37 - lat) / 5.67) * h));
+        g.closePath();
+      };
       ctx.save();
-      ctx.beginPath(); ctx.rect(x0, y0, w, h); ctx.clip();
-      ctx.fillStyle = '#002868'; ctx.fillRect(x0, y0 + h / 2, w, h / 2);
+      if (state) fillStroke(ctx, outline, state, state, S * 0.055);
+      ctx.beginPath(); if (state) outline(ctx); else ctx.rect(x0, y0, w, h); ctx.clip();
+      ctx.fillStyle = ground; ctx.fillRect(x0, y0 + h / 2, w, h / 2);
       for (let i = 0; i < 13; i++) {
         const a0 = Math.PI + (i / 13) * Math.PI, a1 = Math.PI + ((i + 1) / 13) * Math.PI;
-        ctx.fillStyle = i % 2 ? '#FED700' : '#BF0A30';
+        ctx.fillStyle = i % 2 ? ray : sky;
         ctx.beginPath(); ctx.moveTo(cx, y0 + h / 2);
         ctx.lineTo(cx + Math.cos(a0) * w, y0 + h / 2 + Math.sin(a0) * w);
         ctx.lineTo(cx + Math.cos(a1) * w, y0 + h / 2 + Math.sin(a1) * w);
         ctx.fill();
       }
-      ctx.fillStyle = '#CE5C17';
-      ctx.beginPath(); starPath(ctx, cx, y0 + h / 2, h * 0.3, h * 0.12); ctx.fill();
+      ctx.fillStyle = star;
+      ctx.beginPath(); starPath(ctx, cx, y0 + h / 2, h * (state ? 0.23 : 0.3), h * (state ? 0.09 : 0.12)); ctx.fill();
       ctx.restore();
       break;
     }
@@ -701,7 +720,12 @@ export function paintLogo(logo, facing, size = 512) {
         ctx.translate(cx, cy);
         const shape = (g) => {
           if (bg.shape === 'oval') g.ellipse(0, 0, S * 0.46, S * 0.32, 0, 0, Math.PI * 2);
-          else if (bg.shape === 'circle') g.arc(0, 0, S * 0.42, 0, Math.PI * 2);
+          else if (bg.shape === 'lens') {
+            // an oval drawn to a blunt point at either end (Giants memorial patch)
+            g.moveTo(-0.48 * S, 0);
+            g.bezierCurveTo(-0.3 * S, -0.38 * S, 0.3 * S, -0.38 * S, 0.48 * S, 0);
+            g.bezierCurveTo(0.3 * S, 0.38 * S, -0.3 * S, 0.38 * S, -0.48 * S, 0); g.closePath();
+          } else if (bg.shape === 'circle') g.arc(0, 0, S * 0.42, 0, Math.PI * 2);
           else if (bg.shape === 'shield') {
             g.moveTo(-0.36 * S, -0.4 * S); g.lineTo(0.36 * S, -0.4 * S); g.lineTo(0.36 * S, 0.02 * S);
             g.quadraticCurveTo(0.34 * S, 0.3 * S, 0, 0.46 * S);
@@ -730,7 +754,8 @@ export function paintLogo(logo, facing, size = 512) {
         }
       }
       const len = logo.s.length;
-      const h = bg ? (len > 2 ? S * 0.22 : S * 0.42) : (len > 3 ? S * 0.26 : len > 1 ? S * 0.5 : S * 0.66);
+      // h: letter height in mark units
+      const h = logo.h ? S * logo.h : bg ? (len > 2 ? S * 0.22 : S * 0.42) : (len > 3 ? S * 0.26 : len > 1 ? S * 0.5 : S * 0.66);
       const sx = logo.scaleX ?? (len > 3 && !bg ? 0.62 : len > 3 ? 0.55 : 1);
       // shift: [x toward the front, y down] of the lettering in mark units (room for a star)
       const [tdx, tdy] = logo.shift || [0, 0];

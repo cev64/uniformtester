@@ -104,5 +104,7 @@ def jersey_folds(P, yc, z_arm, z_pad, z_waist, even=lambda h: h):
     f = np.where(np.abs(A[:, 0]) < RAD * np.pi / 2, np.abs(A[:, 0]), RAD * np.pi - np.abs(A[:, 0]))
     quiet = (1 - ss(.085, .125, f)) * ss(z_pad - .115, z_pad - .085, A[:, 1])
     H *= 1 - .72 * quiet
+    # at the hips the folds stand on the silhouette: there they are shallow rolls, or the outline looks frayed
+    H *= 1 - .62 * (1 - ss(.045, .105, np.abs(np.abs(A[:, 0]) - .267))) * (1 - ss(z_waist + .15, z_waist + .21, A[:, 1]))
     # nothing over the deck of the pads
     return 1.75 * H * (1 - ss(z_arm + .02, z_arm + .075, A[:, 1]))
