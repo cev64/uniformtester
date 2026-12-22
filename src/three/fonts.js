@@ -48,6 +48,12 @@ export const NUMBER_FONTS = {
   // stem, angled feet) is the closest Google font to the club's H; UnifrakturCook's fraktur H read as a 6
   blackletter: { family: '"Pirata One", "Old English Text MT", Georgia, serif', weight: 400 },
 
+  // Titans 2026 nameplate: narrow bracketed slab (2026 game photos)
+  titansPlate: { family: '"Graduate", "Rockwell", Georgia, serif', weight: 400, scaleX: 0.74 },
+  // Jaguars Prowler throwback (1998-2008 flared set) and Rivalries (high-contrast serif set) numbers
+  jagsClassic: { family: '"Abril Fatface", "Bodoni 72", Didot, Georgia, serif', weight: 400, scaleX: 0.78 },
+  jagsRiv: { family: '"Abril Fatface", "Bodoni 72", Didot, Georgia, serif', weight: 400, scaleX: 0.88 },
+
   // NFC East + NFC North fonts
 
   // NFC South + NFC West fonts
