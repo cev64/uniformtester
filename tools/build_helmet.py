@@ -1,1732 +1,1267 @@
 """
-Builds a Riddell SpeedFlex football helmet with Blender (bpy), modelled from
-Riddell's SpeedFlex product photography (side, 3/4, front and back views of
-retail and NFL "Authentic" SpeedFlex helmets) and Riddell's orthographic
-renders of the SF-2BD-SW facemask (front, side, 3/4).
+Builds the Riddell SpeedFlex helmet (public/models/helmet.glb + helmet.json).
 
 Everything is sized around the player's head (tools/build_player.py): the
 origin is the centre of the head at eye level, x to the player's left, -y
-forward, z up. The web app parks the helmet there (src/three/player.js).
+forward, z up, metres. The web app parks the helmet there (src/three/player.js).
 
-How it is built:
-  * the shell's form is a subdivision-surface cage (a quad sphere, Catmull-
-    Clark) whose control points are fitted so the limit surface passes through
-    the traced side, front and top profiles. The openings, the Flex panel gap
-    and the vent lips are then cut exactly into a dense resampling of that
-    surface, so their edges stay crisp.
-  * the facemask is traced bar by bar from the SF-2BD-SW renders, then fitted
-    to the finished shell: the top bar is solved to run 3 mm off the nameplate
-    bumper and shell along its whole length, the frame drops into the upper
-    clips at the temples and the lower clips on the jaw extensions, and the
-    rest of the mask follows through a smooth (thin-plate) deformation so all
-    the welds stay joined. The clips are moulded onto the shell around the bar.
+Where the shape comes from
+  The form was measured from six studio photos of real SpeedFlex helmets
+  (front, 3/4 and side): the cameras were solved from ~35 landmarks seen in
+  several photos, the shell's form was fitted to the silhouettes, and the vents,
+  creases, clips and facemask bars were traced in the photos and projected back
+  into 3D. The numbers below are the result (about 1-2 mm accurate).
 
-SpeedFlex features reproduced:
-  * the long shell: round crown, flat-sided jaw extensions that run forward
-    along the cheeks and taper in toward the chin, a bottom edge that dips
-    under the ear and rises to the flared rear, where a rubber rear bumper
-    wraps the lower back
-  * the Flex panel: a hexagonal tongue cut into the front of the shell, hinged
-    at the crown, free on three sides with a real gap (you can see the liner
-    through it) and sitting a little below the surrounding shell
-  * vents with sculpted scoops: the forward "<" brow vents, crown slots, the
-    rear upper slots, the slanted jaw/ear vent, two slots low on the back,
-    plus the round jaw-pad port plug
-  * Riddell nameplate bumper (rounded trapezoid wedge) above the brow,
-    black rubber U-channel trim on the face opening and bottom edge
-  * SpeedFlex facemask (SF-2BD-SW: a frame that runs from the top bar back
-    to the temple clips and down the S-shaped side to the lower clips and the
-    chin bar, an eye bar on a centre bridge, two posts, the nose bar and the
-    "SW" side stubs, two lower verticals) in 6.8 mm round bar with weld beads,
-    on four clear quick-release clips with chrome release buttons
-  * 4-point chin strap: a small hard cup that wraps the chin behind the chin
-    bar, upper straps through black rockers behind the temple clips, lower
-    straps through cam buckles and clear ratchet strips to anchors on the
-    lower back
-  * liner, jaw pads and a "SPEEDFLEX" brow pad inside
+How it is built (numpy / scipy; Blender only for its 2D Delaunay)
+  * base(): one smooth closed-form surface (no cage, no facets).
+  * disp(): the sculpted features (vent scoops, crown band, rear ledge, clip
+    pocket) as a smooth displacement of that surface.
+  * Openings are smooth closed outlines. The surface is triangulated between
+    them in a conformal chart of the sphere, so every edge follows its outline
+    exactly, then each edge is rolled over with a real radius and walled in.
+  * Normals are the derivative of the finished surface, never averaged from
+    triangles, so reflections stay clean whatever the triangulation is.
+  * All loose parts (pads, bumpers, clips, straps, buckles) are patches on, or
+    sweeps along, the same surface.
 
-UVs on the shell match the web app's helmet painter:
-  u runs around the head (0 bottom, 0.25 back, 0.5 crown, 0.75 front)
-  v runs side to side (0 = +x side, 0.5 = centre line, 1 = -x side, in canvas-down order)
-The UV of a shell vertex comes from the unit direction it was grown from, so
-the mapping does not depend on the shell's proportions. helmet.json carries the
-centre-line radius per u so stripes can be painted at true widths.
+UVs on the shell: an equidistant chart centred on the crown (see chart_uv). The
+painter in src/three/helmet.js draws stripes and patterns in it; the chart's
+constants and the centre-line radius go along in the GLB's scene extras.
 
-Run:  python3 tools/build_helmet.py --out /tmp/uniformlab-model
+Materials: shell, liner, pad, jawpad, mask, clip, clippad, button, screw,
+hardware (black plastic), ratchet, bumper, backplate, cup, cuppad, strap.
+Facemask meshes are named MALL_ (bars every style shares) and M2BD_, M2EG_, M3BD_.
+
+Run:  python3 tools/build_helmet.py --out /tmp/uniformlab-model [--head head.npz]
+  --head: optional {v, i} arrays of the head mesh in helmet coordinates; the
+  pads and the chin cup were fitted to it once and the result is baked in below.
 """
-import argparse, json, math, os, sys, time
-import bpy, bmesh
-from mathutils import Vector, Matrix
-from mathutils.bvhtree import BVHTree
+import argparse, json, math, os, struct, sys, time
+import numpy as np
+from scipy.spatial import cKDTree
+from scipy.special import sph_harm_y
+import bpy  # noqa: F401  (provides mathutils)
+from mathutils import Vector
+from mathutils.geometry import delaunay_2d_cdt
 
 ap = argparse.ArgumentParser()
 ap.add_argument('--out', required=True)
-args = ap.parse_args(sys.argv[sys.argv.index('--') + 1:] if '--' in sys.argv else sys.argv[1:])
+ap.add_argument('--draft', action='store_true', help='coarse mesh, for quick looks')
+args = ap.parse_args()
 os.makedirs(args.out, exist_ok=True)
-bpy.ops.wm.read_factory_settings(use_empty=True)
-
-
-def smooth(a, b, x):
-    t = min(1.0, max(0.0, (x - a) / (b - a)))
-    return t * t * (3 - 2 * t)
-
-
-def lerp(a, b, t):
-    return a + (b - a) * t
-
-
-def material(name):
-    return bpy.data.materials.get(name) or bpy.data.materials.new(name)
-
-
-def interp(pts, x):
-    """piecewise linear through [(x, y), ...] sorted by x"""
-    if x <= pts[0][0]:
-        return pts[0][1]
-    for (x0, y0), (x1, y1) in zip(pts, pts[1:]):
-        if x <= x1:
-            return lerp(y0, y1, (x - x0) / (x1 - x0))
-    return pts[-1][1]
-
-
-P = lambda x, y, z: Vector((x, y, z))
 _T0 = time.time()
+A = np.array
+RNG = np.random.default_rng(5)
+K = 1.7 if args.draft else 1.0     # mesh size factor
 
 
 def tick(msg):
     print(f'[{time.time() - _T0:6.1f}s] {msg}', flush=True)
 
 
-# ─── head landmarks (from the player build, relative to the helmet origin) ──
-# forehead front y -0.105 at z +0.03; top of the skull z +0.110; back of the
-# skull y +0.107; head half-width 0.077 at the brow, 0.089 across the ears;
-# ear canal about (±0.08, +0.03, -0.02); nose tip (0, -0.123, -0.044);
-# chin (0, -0.104, -0.134).
-
-# ─── shell form: a subdivision cage fitted to the traced profiles ──────
-# Proportions from the photos, scaled to the head: half width just above the
-# ear, front reach at the brow, back reach, crown height, jaw depth.
-AX = 0.127
-AY_F, AY_B = 0.152, 0.164
-AZ_T, AZ_B = 0.141, 0.172
-BROW_Z = 0.03
-SHELL_T = 0.0042      # shell wall
+def unit(v):
+    v = np.asarray(v, float)
+    return v / np.maximum(np.linalg.norm(v, axis=-1, keepdims=True), 1e-12)
 
 
-def profile_point(o):
-    """The traced form along direction o: sections whose semi-axes follow the
-    side, front and top profiles. Side: the crown peaks a little behind the
-    middle. Front: the jaw extensions are flat-sided and run forward along the
-    cheeks, tapering in toward the chin (the front photos show the lower front
-    ~12% narrower than the temples). The cage below smooths the seams between
-    the front/back and upper/lower semi-axes."""
-    x, y, z = o
-    ay = AY_F if y < 0 else AY_B
-    az = AZ_T if z > 0 else AZ_B
-    ax = AX * (1 - 0.12 * smooth(-0.05, -0.7, z) * smooth(0.3, -0.7, y))
-    m = 2.0 + 1.6 * smooth(0.05, -0.45, z) * smooth(0.05, -0.55, y)
-    n = lerp(2.1, 2.6, smooth(0.15, -0.35, z))
-    rxy = (abs(x / ax) ** m + abs(y / ay) ** m) ** (1 / m)
-    r = (rxy ** n + abs(z / az) ** n) ** (-1 / n)
-    p = Vector((x, y, z)) * r
-    p.z += 0.005 * smooth(0.3, 1.0, z) * math.exp(-((y - 0.25) / 0.6) ** 2)
-    return p
+def S5(a, b, x):
+    """C2 smoothstep"""
+    t = np.clip((np.asarray(x, float) - a) / (b - a), 0, 1)
+    return t * t * t * (t * (6 * t - 15) + 10)
 
 
-CAGE_N = 10           # control points per cube-face edge (600 cage faces)
-CAGE_LEVELS = 3
+# ─── base surface: radius from CEN along a direction ───────────────────
+# Upper part: a superellipsoid plus low-order spherical harmonics fitted to the
+# photo silhouettes. Below the ears it blends into flat-sided jaw extensions.
+CEN = A([0.0, 0.0189, 0.00175])
+FIT = json.loads(r'''{"S": 0.83, "prior": [0.14971, 0.20024, 0.17011, 0.167, 0.17467, 1.9528, 1.91687, -0.01641, -0.12886], "c": [0.000724, 0.005048, 0.002323, 0.006728, -0.002354, -0.004051, 0.002813, -0.00088, -0.002685, -0.010956, 0.000179, -0.000811, 0.001265, -0.001788, -0.00272], "low": [0.118, 0.16916, 0.13, 0.2259, 3.2, 2.0, 0.0, 2.0], "modes": [[0, 0], [1, -1], [1, 1], [2, -2], [2, 0], [2, 2], [3, -3], [3, -1], [3, 1], [3, 3], [4, -4], [4, -2], [4, 0], [4, 2], [4, 4]]}''')
+_PR, _SH, _LOW, _MODES = A(FIT['prior']), A(FIT['c']), A(FIT['low']), FIT['modes']
 
 
-def build_cage():
-    """Quad-sphere control mesh (no poles: only the eight cube corners are
-    extraordinary), Catmull-Clark subdivided. Each control point moves along
-    its own direction; a few fitting passes make the limit surface pass
-    through the traced form at every control direction."""
-    bm = bmesh.new()
-    bmesh.ops.create_cube(bm, size=2.0)
-    bmesh.ops.subdivide_edges(bm, edges=bm.edges[:], cuts=CAGE_N - 1, use_grid_fill=True)
-    for v in bm.verts:
-        v.co = Vector([math.tan(c * math.pi / 4) for c in v.co]).normalized()
-    me = bpy.data.meshes.new('ShellCage'); bm.to_mesh(me); bm.free()
-    ob = bpy.data.objects.new('ShellCage', me); bpy.context.collection.objects.link(ob)
-    sub = ob.modifiers.new('Sub', 'SUBSURF'); sub.levels = sub.render_levels = CAGE_LEVELS
-    dirs = [v.co.copy() for v in me.vertices]
-    rho = [profile_point(d).length for d in dirs]
-    for it in range(6):
-        for v, d, r in zip(me.vertices, dirs, rho):
-            v.co = d * r
-        me.update(); bpy.context.view_layer.update()
-        bvh = BVHTree.FromObject(ob, bpy.context.evaluated_depsgraph_get())
-        worst = 0.0
-        for i, d in enumerate(dirs):
-            hit = bvh.ray_cast(Vector((0, 0, 0)), d)[0]
-            want = profile_point(d).length
-            worst = max(worst, abs(hit.length - want))
-            rho[i] *= want / hit.length
-        tick(f'cage fit {it}: worst {worst * 1000:.2f} mm')
-    for v, d, r in zip(me.vertices, dirs, rho):
-        v.co = d * r
-    me.update(); bpy.context.view_layer.update()
-    oe = ob.evaluated_get(bpy.context.evaluated_depsgraph_get())
-    em = oe.to_mesh()
-    em.calc_loop_triangles()
-    V = [v.co.copy() for v in em.vertices]
-    N = [n.vector.copy() for n in em.vertex_normals]
-    T = [tuple(t.vertices) for t in em.loop_triangles]
-    oe.to_mesh_clear()
-    bpy.data.objects.remove(ob)
-    return V, N, T
+def _s3(a, b, x):
+    t = np.clip((x - a) / (b - a), 0, 1)
+    return t * t * (3 - 2 * t)
 
 
-CAGE_V, CAGE_NRM, CAGE_T = build_cage()
-BASE = BVHTree.FromPolygons(CAGE_V, CAGE_T)
-ORIGIN = Vector((0, 0, 0))
+def base_r(o):
+    x, y, z = o.T
+    ax, ayf, ayb, azt, azb, ex, ez, tap, slope = _PR
+    ay = ayf + (ayb - ayf) * S5(-.75, .75, y)
+    az = azb + (azt - azb) * S5(-.75, .75, z)
+    a = ax * (1 - tap * _s3(0, -1, z)) * (1 - slope * _s3(0, -1, y))
+    rxy = (np.abs(x / a) ** ex + np.abs(y / ay) ** ex) ** (1 / ex)
+    hi = (rxy ** ez + np.abs(z / az) ** ez) ** (-1 / ez)
+    th, ph = np.arccos(np.clip(x, -1, 1)), np.arctan2(z, y)
+    for (l, m), c in zip(_MODES, _SH):
+        Y = sph_harm_y(l, abs(m), th, ph)
+        hi = hi + c * (Y.real if m >= 0 else Y.imag) * (1.414 if m else 1)
+    hi = hi * FIT['S']
+    ax, ayf, ayb, az, ef, ez, tf, eb = _LOW
+    ay = ayf + (ayb - ayf) * S5(-.8, .8, y)
+    e = ef + (eb - ef) * S5(-.7, .7, y)
+    rxy = (np.abs(x / ax) ** e + np.abs(y / ay) ** e) ** (1 / e)
+    lo = (rxy ** ez + np.abs(z / az) ** ez) ** (-1 / ez)
+    w = S5(.08, -.62, z)
+    return hi * (1 - w) + lo * w
 
 
-def base_hit(o):
-    hit = BASE.ray_cast(ORIGIN, o)
-    if hit[0] is None:
-        hit = BASE.ray_cast(ORIGIN, (o + Vector((1e-5, 2e-5, 3e-5))).normalized())
-    return hit
+def base(o):
+    return CEN + o * base_r(o)[:, None]
 
 
-def base_point(o):
-    """the limit surface of the cage along direction o"""
-    return base_hit(o)[0]
+def dirs(p):
+    return unit(np.atleast_2d(np.asarray(p, float)) - CEN)
 
 
-def base_normal(o):
-    """outward normal of the limit surface, interpolated from the subdivided
-    vertex normals so reflections never show the facets"""
-    p, _, idx, _ = base_hit(o)
-    a, b, c = (CAGE_V[i] for i in CAGE_T[idx])
-    v0, v1, v2 = b - a, c - a, p - a
-    d00, d01, d11, d20, d21 = v0.dot(v0), v0.dot(v1), v1.dot(v1), v2.dot(v0), v2.dot(v1)
-    den = d00 * d11 - d01 * d01 or 1e-12
-    wb = (d11 * d20 - d01 * d21) / den
-    wc = (d00 * d21 - d01 * d20) / den
-    na, nb, nc = (CAGE_NRM[i] for i in CAGE_T[idx])
-    n = (na * (1 - wb - wc) + nb * wb + nc * wc).normalized()
-    return n if n.dot(o) > 0 else -n
+# ─── charts of the direction sphere ────────────────────────────────────
+# centred on the crown, tilted back so brow and nape are about equally far
+TILT = math.radians(20)
+C0 = A([0, math.sin(TILT), math.cos(TILT)])        # chart centre
+CF = A([0, -math.cos(TILT), math.sin(TILT)])       # chart "up": toward the brow
+CX = A([1.0, 0, 0])
+THMAX = math.radians(140)
 
 
-def centre_point(z_target):
-    """front centre-line shell point at height z (bisection on the elevation)"""
-    lo, hi = -0.5, 1.5
-    for _ in range(50):
-        e = (lo + hi) / 2
-        p = base_point(Vector((0, -math.cos(e), math.sin(e))))
-        lo, hi = (e, hi) if p.z < z_target else (lo, e)
-    return p
+def stereo(o):
+    """conformal chart for meshing"""
+    k = 2 / (1 + o @ C0)
+    return np.stack([o @ CX * k, o @ CF * k], 1)
 
 
-# ─── Flex panel ────────────────────────────────────────────────────────
-# Outline in (|x|, s) with s = angle from the crown toward the front:
-# parallel sides up top, tapering to a flat bottom edge 2.3 cm above the nameplate.
-PANEL_HW, PANEL_HW_B = 0.056, 0.040
-PANEL_TOP_S, PANEL_KNEE_S = 0.27, 0.60
-NP_TOP = BROW_Z + 0.043                # nameplate top edge (the plate is 4.1 cm tall)
-_pb = centre_point(NP_TOP + 0.023)
-PANEL_BOT_S = math.atan2(-_pb.y, _pb.z)
-PANEL_R = 0.15                          # arc-length scale for s
-PANEL_GAP = 0.0042
-GAP_FROM_S = 0.47                       # the gap runs from here down; above it the hinge is a step
+def unstereo(q):
+    s = (q ** 2).sum(1) / 4
+    c = (1 - s) / (1 + s)
+    k = (1 + c) / 2
+    return q[:, :1] * k[:, None] * CX + q[:, 1:] * k[:, None] * CF + c[:, None] * C0
 
 
-def panel_s(p):
-    return math.atan2(-p.y, p.z)
+def chart_uv(o):
+    """equidistant chart for painting: distance from (.5, .5) = angle from the
+    crown axis; +v = back in glTF's v-down convention, u = player's left"""
+    th = np.arccos(np.clip(o @ C0, -1, 1))
+    a, b = o @ CX, o @ CF
+    n = np.maximum(np.hypot(a, b), 1e-12)
+    r = th / THMAX * .5
+    return np.stack([.5 + r * a / n, .5 - r * b / n], 1)
 
 
-def panel_e(p):
-    """distance to the Flex panel outline (positive inside)"""
-    if p.z < 0.0 or p.y > 0.09:
-        return -1.0
-    s = panel_s(p)
-    k = min(1.0, max(0.0, (s - PANEL_KNEE_S) / (PANEL_BOT_S - PANEL_KNEE_S)))
-    hw = lerp(PANEL_HW, PANEL_HW_B, k)
-    side = (hw - abs(p.x)) * (0.93 if k > 0 else 1.0)
-    return min(side, (PANEL_BOT_S - s) * PANEL_R, (s - PANEL_TOP_S) * PANEL_R)
+# ─── curves ────────────────────────────────────────────────────────────
+def poly_len(P):
+    return np.r_[0, np.cumsum(np.linalg.norm(np.diff(P, axis=0), axis=1))]
 
 
-def panel_depth(p):
-    return lerp(0.0020, 0.0028, smooth(PANEL_TOP_S, PANEL_KNEE_S, panel_s(p)))
+def resample(P, step=None, n=None, closed=False):
+    P = np.asarray(P, float)
+    if closed:
+        P = np.vstack([P, P[:1]])
+    L = poly_len(P)
+    n = n or max(2 if not closed else 8, int(round(L[-1] / step)) + (0 if closed else 1))
+    s = np.linspace(0, L[-1], n, endpoint=not closed)
+    return np.stack([np.interp(s, L, P[:, k]) for k in range(P.shape[1])], 1)
 
 
-# ─── vents ─────────────────────────────────────────────────────────────
-def seg_dist(p, a, b):
-    ab = (b[0] - a[0], b[1] - a[1]); ap = (p[0] - a[0], p[1] - a[1])
-    t = max(0.0, min(1.0, (ap[0] * ab[0] + ap[1] * ab[1]) / (ab[0] ** 2 + ab[1] ** 2)))
-    return math.hypot(ap[0] - ab[0] * t, ap[1] - ab[1] * t)
+def spline(P, step=.001, closed=False):
+    """centripetal Catmull-Rom through the points, evenly resampled"""
+    P = np.asarray(P, float)
+    E = np.vstack([P[-1:], P, P[:2]]) if closed else np.vstack([2 * P[0] - P[1], P, 2 * P[-1] - P[-2]])
+    out = []
+    for i in range(len(E) - 3):
+        p0, p1, p2, p3 = E[i:i + 4]
+        t0 = 0.0
+        t1 = t0 + max(np.linalg.norm(p1 - p0), 1e-9) ** .5
+        t2 = t1 + max(np.linalg.norm(p2 - p1), 1e-9) ** .5
+        t3 = t2 + max(np.linalg.norm(p3 - p2), 1e-9) ** .5
+        t = np.linspace(t1, t2, 24, endpoint=False)[:, None]
+        a1 = (t1 - t) / (t1 - t0) * p0 + (t - t0) / (t1 - t0) * p1
+        a2 = (t2 - t) / (t2 - t1) * p1 + (t - t1) / (t2 - t1) * p2
+        a3 = (t3 - t) / (t3 - t2) * p2 + (t - t2) / (t3 - t2) * p3
+        b1 = (t2 - t) / (t2 - t0) * a1 + (t - t0) / (t2 - t0) * a2
+        b2 = (t3 - t) / (t3 - t1) * a2 + (t - t1) / (t3 - t1) * a3
+        out.append((t2 - t) / (t2 - t1) * b1 + (t - t1) / (t2 - t1) * b2)
+    Q = np.vstack(out if closed else out + [P[-1:]])
+    return resample(Q, step, closed=closed)
 
 
-def poly_sd(p, poly):
-    """signed distance to a simple polygon (negative inside)"""
-    d = min(seg_dist(p, poly[i], poly[(i + 1) % len(poly)]) for i in range(len(poly)))
-    inside = False
-    for i in range(len(poly)):
-        (x0, y0), (x1, y1) = poly[i], poly[(i + 1) % len(poly)]
-        if (y0 > p[1]) != (y1 > p[1]) and p[0] < x0 + (p[1] - y0) * (x1 - x0) / (y1 - y0):
-            inside = not inside
-    return -d if inside else d
+def round_corners(P, R, closed=True, step=.0004):
+    """polygon with every corner replaced by a tangent arc-like blend that
+    starts R[i] from the corner (works in 3D)"""
+    P = np.asarray(P, float)
+    n = len(P)
+    R = np.broadcast_to(np.asarray(R, float), (n,))
+    out = []
+    for i in range(n):
+        if not closed and i in (0, n - 1):
+            out.append(P[i:i + 1])
+            continue
+        a, b, c = P[i - 1], P[i], P[(i + 1) % n]
+        la, lc = np.linalg.norm(a - b), np.linalg.norm(c - b)
+        t = min(R[i], la * .48, lc * .48)
+        p0, p1 = b + (a - b) / la * t, b + (c - b) / lc * t
+        s = np.linspace(0, 1, 13)[:, None]
+        # a cubic close to a circular arc for ordinary corner angles
+        h = .62
+        q0, q1 = p0 + (b - p0) * h, p1 + (b - p1) * h
+        out.append((1 - s) ** 3 * p0 + 3 * (1 - s) ** 2 * s * q0 + 3 * (1 - s) * s ** 2 * q1 + s ** 3 * p1)
+    return resample(np.vstack(out), step, closed=closed)
 
 
-class Vent:
-    """A vent cut through the shell. `poly` is in side projection (y, z) for
-    proj='side' (mirrored on both sides) or back projection (|x|, z) for
-    proj='back'. The scoop recesses the shell on the right-hand side of the
-    `lip` line (a0 → a1), fading over `fade`, so the lip edge stays crisp."""
-
-    def __init__(self, poly, proj='side', lip=None, depth=0.0, fade=0.016, rnd=0.0):
-        self.poly, self.proj, self.lip, self.depth, self.fade, self.rnd = poly, proj, lip, depth, fade, rnd
-        xs = [q[0] for q in poly]; ys = [q[1] for q in poly]
-        m = fade + 0.01
-        self.box = (min(xs) - m, max(xs) + m, min(ys) - m, max(ys) + m)
-
-    def coords(self, p):
-        if self.proj == 'side':
-            return (p.y, p.z) if abs(p.x) > 0.035 else None
-        return (abs(p.x), p.z) if p.y > 0.04 else None
-
-    def sd(self, p):
-        c = self.coords(p)
-        if c is None or not (self.box[0] < c[0] < self.box[1] and self.box[2] < c[1] < self.box[3]):
-            return 1.0
-        return poly_sd(c, self.poly) - self.rnd
-
-    def lip_side(self, p):
-        """signed distance to the lip line inside the scoop region (None elsewhere)"""
-        if not self.depth:
-            return None
-        c = self.coords(p)
-        if c is None or not (self.box[0] < c[0] < self.box[1] and self.box[2] < c[1] < self.box[3]):
-            return None
-        if poly_sd(c, self.poly) > self.fade + 0.002:
-            return None
-        (a0, b0), (a1, b1) = self.lip
-        return ((a1 - a0) * (c[1] - b0) - (b1 - b0) * (c[0] - a0)) / math.hypot(a1 - a0, b1 - b0)
-
-    def scoop(self, p):
-        if not self.depth:
-            return 0.0
-        c = self.coords(p)
-        if c is None or not (self.box[0] < c[0] < self.box[1] and self.box[2] < c[1] < self.box[3]):
-            return 0.0
-        d = poly_sd(c, self.poly)
-        if d > self.fade:
-            return 0.0
-        (a0, b0), (a1, b1) = self.lip
-        L = math.hypot(a1 - a0, b1 - b0)
-        side = ((a1 - a0) * (c[1] - b0) - (b1 - b0) * (c[0] - a0)) / L
-        # only alongside the opening: the scoop dies out just past its ends
-        ux, uy = (a1 - a0) / L, (b1 - b0) / L
-        ts = [(q[0] - a0) * ux + (q[1] - b0) * uy for q in self.poly]
-        t = (c[0] - a0) * ux + (c[1] - b0) * uy
-        along = max(min(ts) - t, t - max(ts), 0.0)
-        return (self.depth * (1 - smooth(0.0, self.fade, max(d, 0.0))) * (1 - smooth(0.0, 0.004, along))
-                * (1 - smooth(-LIP_W, 0.0, side)))
+def on_base(P):
+    return base(dirs(P))
 
 
-VENTS = [
-    # forward-facing brow vent beside the Flex panel: slanted slot, front end high,
-    # in a scoop that opens toward the front
-    Vent([(-0.088, 0.095), (-0.080, 0.098), (-0.056, 0.087), (-0.041, 0.083), (-0.039, 0.072),
-          (-0.056, 0.070), (-0.084, 0.083)],
-         lip=((-0.092, 0.099), (-0.038, 0.084)), depth=0.005, fade=0.02),
-    # crown slot
-    Vent([(-0.004, 0.138), (0.046, 0.127), (0.049, 0.121), (-0.002, 0.132)],
-         lip=((-0.008, 0.140), (0.052, 0.126)), depth=0.0032, fade=0.014),
-    # rear upper slot, slanting down toward the back
-    Vent([(0.093, 0.090), (0.101, 0.092), (0.131, 0.046), (0.124, 0.042)],
-         lip=((0.122, 0.038), (0.091, 0.093)), depth=0.003, fade=0.012),
-    # jaw / ear vent: long slanted pentagon with a crisp top edge
-    Vent([(-0.044, -0.045), (-0.036, -0.022), (0.018, -0.019), (0.025, -0.029), (-0.020, -0.047)],
-         lip=((-0.048, -0.0215), (0.030, -0.0170)), depth=0.0032, fade=0.018, rnd=0.0),
-    # two slots low on the back
-    Vent([(0.052, -0.019), (0.090, -0.008), (0.091, -0.001), (0.054, -0.011)], proj='back',
-         lip=((0.048, -0.008), (0.096, 0.004)), depth=0.0028, fade=0.014),
+def mirror(P):
+    return np.asarray(P, float)[::-1] * A([-1, 1, 1])
+
+
+def both(P):
+    """half outline (first and last point near x = 0) → the whole, symmetric loop"""
+    P = np.asarray(P, float)
+    return np.vstack([P, mirror(P)])
+
+
+class Polyline:
+    """distance queries against a dense polyline"""
+
+    def __init__(self, P, closed=False):
+        self.P = np.asarray(P, float)
+        self.closed = closed
+        self.tree = cKDTree(self.P)
+        self.Q = stereo(dirs(self.P))
+
+    def query(self, p, q, reach=np.inf):
+        """distance, side (+ = left of the direction of travel, seen from outside), parameter 0..1"""
+        n = len(self.P)
+        d, i = self.tree.query(p, distance_upper_bound=reach)
+        ok = np.isfinite(d)
+        D, side, t = np.full(len(p), np.inf), np.ones(len(p)), np.zeros(len(p))
+        if not ok.any():
+            return D, side, t
+        i, p, q = i[ok], p[ok], q[ok]
+        best, bt, bs = np.full(len(p), np.inf), np.zeros(len(p)), np.ones(len(p))
+        for k in (-1, 0):
+            a, b = i + k, i + k + 1
+            if self.closed:
+                a, b = a % n, b % n
+                good = np.ones(len(i), bool)
+            else:
+                good = (a >= 0) & (b < n)
+                a, b = np.clip(a, 0, n - 1), np.clip(b, 0, n - 1)
+            pa, ab = self.P[a], self.P[b] - self.P[a]
+            u = np.clip(((p - pa) * ab).sum(1) / np.maximum((ab ** 2).sum(1), 1e-18), 0, 1)
+            dd = np.where(good, np.linalg.norm(p - pa - ab * u[:, None], axis=1), np.inf)
+            qa, qab = self.Q[a], self.Q[b] - self.Q[a]
+            cr = qab[:, 0] * (q[:, 1] - qa[:, 1]) - qab[:, 1] * (q[:, 0] - qa[:, 0])
+            m = dd < best
+            best = np.where(m, dd, best); bt = np.where(m, (a + u) / max(n - 1, 1), bt); bs = np.where(m, np.sign(cr), bs)
+        D[ok], side[ok], t[ok] = best, bs, bt
+        return D, side, t
+
+
+# ─── sculpted creases ──────────────────────────────────────────────────
+# Each crease is a line on the shell with a high and a low side: the surface
+# drops by h within `w` of the line on the low side and climbs back over `fade`.
+class Crease:
+    def __init__(self, P, low, h, w, fade, ends=(.12, .12)):
+        self.line = Polyline(on_base(spline(P, .0008)))
+        self.low, self.h, self.w, self.fade, self.ends = low, h, w, fade, ends
+
+    def __call__(self, p, q):
+        d, side, t = self.line.query(p, q, self.w + self.fade)
+        s = np.where(np.isfinite(d), d * side * self.low, -1)
+        e0, e1 = self.ends
+        h = self.h * (S5(0, e0, t) if e0 else 1) * (S5(1, 1 - e1, t) if e1 else 1)
+        f = 1 - S5(0, self.fade, s - self.w) if self.fade < 1 else 1
+        return np.where(s > 0, -h * S5(0, self.w, s) * f, 0)
+
+
+def mir_crease(P, low, *a, **k):
+    return [Crease(P, low, *a, **k), Crease(A(P) * A([-1, 1, 1]), -low, *a, **k)]
+
+
+# vent outlines (player's left side), traced; the first run of points is the high lip
+VENTS = {
+    'brow': dict(P=[(.0785, -.0730, .0790), (.0915, -.0620, .0685), (.1035, -.0345, .0655), (.0890, -.0700, .0652), (.0775, -.0775, .0745)],
+                 R=[.0016, .004, .0003, .0035, .0022]),
+    'crown': dict(P=[(.0608, .0045, .1218), (.0628, .0160, .1195), (.0646, .0270, .1172), (.0662, .0370, .1148), (.0672, .0440, .1130),
+                     (.0712, .0375, .1112), (.0688, .0255, .1150), (.0652, .0135, .1185)],
+                  R=[.0004, .004, .004, .004, .0012, .002, .005, .005]),
+    'rear': dict(P=[(.0702, .0860, .0888), (.0718, .0980, .0765), (.0737, .1100, .0612), (.0752, .1128, .0550), (.0800, .1095, .0515),
+                    (.0893, .1005, .0462), (.0888, .0975, .0525), (.0837, .0945, .0648), (.0782, .0903, .0757)],
+                 R=[.0006, .006, .004, .003, .003, .0018, .003, .005, .005]),
+    'jaw': dict(P=[(.1160, -.0245, -.0465), (.1170, -.0185, -.0418), (.1185, .0020, -.0383), (.1185, .0260, -.0353), (.1155, .0372, -.0437),
+                   (.1130, .0030, -.0618), (.1135, -.0030, -.0595)],
+                R=[.0018, .004, .006, .0045, .003, .003, .004]),
+    'back': dict(P=[(.0790, .1245, -.0122), (.0700, .1335, -.0102), (.0540, .1440, -.0100), (.0530, .1440, -.0172), (.0650, .1360, -.0160)],
+                 R=[.0006, .004, .002, .0025, .006]),
+}
+class Dent:
+    """soft hollow along a line: h deep on the line, gone at distance w"""
+
+    def __init__(self, P, h, w):
+        self.line, self.h, self.w = Polyline(on_base(spline(P, .001))), h, w
+
+    def __call__(self, p, q):
+        d, _, _ = self.line.query(p, q, self.w)
+        return np.where(np.isfinite(d), -self.h * (1 - S5(0, self.w, np.minimum(d, self.w))), 0)
+
+
+def mir_dent(P, *a):
+    return [Dent(P, *a), Dent(A(P) * A([-1, 1, 1]), *a)]
+
+
+_LEDGE = [(.1165, .0450, -.0260), (.1120, .0700, -.0180), (.1000, .0980, -.0100), (.0820, .1230, -.0040), (.0650, .1390, .0005), (.0300, .1570, .0050)]
+CREASES = [
+    # the fold that runs on from the tail of the brow vent
+    *mir_crease([(.1010, -.0430, .0660), (.1050, -.0290, .0650), (.1085, -.0150, .0632), (.1115, .0050, .0610)],
+                -1, .0022, .0030, .030, ends=(.30, .62)),
+    # raised crown band from behind the Flex panel to the rear ledge
+    *mir_crease([(.0430, -.0560, .1180), (.0470, -.0300, .1270), (.0500, -.0050, .1290), (.0515, .0200, .1260), (.0530, .0450, .1190), (.0550, .0700, .1070),
+                 (.0565, .0920, .0900), (.0575, .1090, .0720), (.0575, .1240, .0500), (.0565, .1340, .0280), (.0550, .1410, .0100)],
+                -1, .0027, .0075, .055, ends=(.25, .10)),
+    # ledge across the back, dipping toward the ears
+    Crease(np.vstack([A(_LEDGE), [(0, .1605, .0060)], A(_LEDGE[::-1]) * A([-1, 1, 1])]), 1, .0040, .0055, .060, ends=(.20, .20)),
+    # the recessed pocket the facemask frame and its clips sit in
+    *mir_crease([(.0790, -.1050, .0330), (.0950, -.0840, .0325), (.1075, -.0610, .0320), (.1165, -.0310, .0308), (.1185, -.0240, .0265), (.1212, -.0185, .0150), (.1215, -.0155, .0030),
+                 (.1210, -.0175, -.0095), (.1170, -.0400, -.0195), (.1125, -.0570, -.0310), (.1095, -.0620, -.0450), (.1080, -.0640, -.0600), (.1050, -.0620, -.0800), (.1000, -.0560, -.1050), (.0960, -.0520, -.1250)],
+                1, .0028, .0030, .080, ends=(.10, 0)),
 ]
-PLUG = ((-0.050, -0.071), 0.0062)
-LIP_W = 0.0016                              # width of the bevel at a vent lip
-STEP_W = 0.0014                             # and at the Flex panel's edge          # jaw-pad port, side projection (y, z), radius
+# hollows that lead the air into the vents (deepest on the lower lip)
+CREASES += [
+    *mir_dent([(.0790, -.0790, .0720), (.0890, -.0700, .0640), (.0990, -.0480, .0630)], .0020, .016),
+    *mir_dent([(.0690, .0110, .1180), (.0712, .0375, .1112)], .0015, .014),
+    *mir_dent([(.0810, .0900, .0720), (.0880, .0990, .0500)], .0018, .024),
+    *mir_dent([(.1140, -.0140, -.0560), (.1130, .0030, -.0640), (.1150, .0250, -.0540)], .0012, .024),
+]
 
 
-# The jaw extension is stepped: in front of a ridge that runs down from under
-# the temple clip, the shell is recessed a few millimetres, and the mask's
-# S-shaped side bar nests in that channel (side photos).
-RIDGE = [(0.008, -0.011), (0.0, -0.014), (-0.015, -0.020), (-0.041, -0.028), (-0.067, -0.036),
-         (-0.093, -0.039), (-0.14, -0.041)]          # (z, y) of the ridge, seen from the side
-JAW_RECESS, JAW_STEP = 0.0042, 0.0022
-
-
-def jaw_e(p):
-    """distance in front of the jaw ridge (side projection), None away from it"""
-    if abs(p.x) < 0.06 or p.y > 0.02 or p.z > 0.012 or p.z < -0.16:
-        return None
-    return interp(list(reversed(RIDGE)), p.z) - p.y
-
-
-def jaw_recess(p):
-    e = jaw_e(p)
-    if e is None:
-        return 0.0
-    return JAW_RECESS * smooth(0.0, JAW_STEP, e) * (1 - smooth(-0.006, 0.008, p.z))
-
-
-def displace_amount(p):
-    d = -jaw_recess(p)
-    e = panel_e(p)
-    if e > -0.01:
-        d -= panel_depth(p) * smooth(-STEP_W, 0.0, e)
-    for v in VENTS:
-        d -= v.scoop(p)
-    # the lower back flares out to the rear bumper
-    d += 0.0075 * smooth(0.02, 0.14, p.y) * smooth(-0.045, -0.10, p.z)
+def disp(p, q):
+    d = np.zeros(len(p))
+    for c in CREASES:
+        d = d + c(p, q)
     return d
 
 
-def displace(p):
-    return p + p.normalized() * displace_amount(p)
+def surface(q, extra=None):
+    """finished shell point for chart positions q"""
+    o = unstereo(q)
+    b = base(o)
+    d = disp(b, q)
+    if extra is not None:
+        d = d + extra(b, q)
+    return b + o * d[:, None]
 
 
-def surf(o):
-    return displace(base_point(o))
+def normals(q, f=surface, h=.0012):
+    """outward normals from central differences in the (conformal) chart"""
+    ex, ey = A([h, 0]), A([0, h])
+    du, dv = f(q + ex) - f(q - ex), f(q + ey) - f(q - ey)
+    n = unit(np.cross(du, dv))
+    return n * np.sign((n * unstereo(q)).sum(1))[:, None]
 
 
-# ─── openings ──────────────────────────────────────────────────────────
-# face opening edge seen from the side: just in front of the upper clip at the
-# temple, then down the jaw extension a few mm ahead of the mask's S-shaped
-# side bar, so the frame lies over the shell between the clips; the jaw
-# extension reaches forward under the lower clip.
-EDGE_Y = [(-0.17, -0.097), (-0.14, -0.095), (-0.12, -0.090), (-0.10, -0.083), (-0.08, -0.078),
-          (-0.072, -0.071), (-0.06, -0.064), (-0.045, -0.068), (-0.03, -0.065), (-0.015, -0.060),
-          (-0.005, -0.056), (0.008, -0.070), (0.02, -0.082), (0.035, -0.105), (0.05, -0.14)]
-OPEN_HW = [(-0.16, 0.080), (-0.10, 0.083), (-0.06, 0.088), (0.0, 0.094), (0.05, 0.09)]  # half width of the opening from the front
-# lower edge by y: low along the jaw extensions, rising steeply behind the ear
-# to the rear bumper at the base of the skull (side photos)
-BOTTOM_Z = [(-0.2, -0.128), (-0.11, -0.134), (-0.06, -0.138), (-0.02, -0.136), (0.02, -0.126),
-            (0.05, -0.114), (0.08, -0.104), (0.12, -0.098), (0.2, -0.095)]
+# ─── meshing ───────────────────────────────────────────────────────────
+def inside(q, loops):
+    """even-odd point-in-polygon against closed chart loops"""
+    r = np.zeros(len(q), bool)
+    for L in loops:
+        x0, y0 = L[:, 0], L[:, 1]
+        x1, y1 = np.roll(x0, -1), np.roll(y0, -1)
+        for s in range(0, len(q), 4000):
+            px, py = q[s:s + 4000, 0][:, None], q[s:s + 4000, 1][:, None]
+            c = ((y0 > py) != (y1 > py)) & (px < (x1 - x0) * (py - y0) / np.where(y1 == y0, 1e-18, y1 - y0) + x0)
+            r[s:s + 4000] ^= (c.sum(1) & 1).astype(bool)
+    return r
 
 
-def brow_z(x):
-    return BROW_Z + 0.013 * (abs(x) / 0.1) ** 2.4
+def triangulate(loops, lines=(), hmax=.0045, grow=.28, hmin=.0011, f=surface):
+    """triangles between closed chart loops (even-odd), with the open chart lines
+    kept as edges; element size grows away from both"""
+    hmax *= K
+    feats = np.vstack([f(np.vstack(loops))] + ([f(np.vstack(lines))] if len(lines) else []))
+    tree = cKDTree(feats)
+    fixed = np.vstack(list(loops) + list(lines))
+    # local size at a feature point = spacing of its own polyline
+    sp = []
+    for L, cl in [(l, True) for l in loops] + [(l, False) for l in lines]:
+        P = f(L)
+        e = np.linalg.norm(np.roll(P, -1, 0) - P, axis=1)
+        if not cl:
+            e[-1] = e[-2]
+        sp.append(e)
+    sp = np.maximum(np.concatenate(sp), hmin)
+
+    def size(P):
+        d, i = tree.query(P, k=6)
+        return np.minimum((sp[i] + grow * d).min(1), hmax)
+
+    lo, hi = np.vstack(loops).min(0), np.vstack(loops).max(0)
+    # dart throwing with a hash grid
+    area = (hi - lo).prod()
+    pts, cell, grid = [], hmin * .8, {}
+    P_all, Q_all, H_all = [], [], []
+    for rnd in range(14):
+        q = lo + RNG.random((60000 if rnd < 9 else 90000, 2)) * (hi - lo)
+        # even density on the surface rather than in the chart
+        w = 1 / (1 + (q ** 2).sum(1) / 4) ** 2
+        q = q[RNG.random(len(q)) < w / w.max()]
+        q = q[inside(q, loops)]
+        P = f(q)
+        H = size(P)
+        d, _ = tree.query(P)
+        k = d > H * .8
+        q, P, H = q[k], P[k], H[k]
+        if P_all:
+            T = cKDTree(np.vstack(P_all))
+            d, i = T.query(P)
+            k = d > H * .82
+            q, P, H = q[k], P[k], H[k]
+        # thin the batch itself: visit in random order, drop close neighbours
+        T = cKDTree(P)
+        keep = np.ones(len(P), bool)
+        nb = T.query_ball_point(P, H * .82)
+        for i, js in enumerate(nb):
+            if keep[i]:
+                for j in js:
+                    if j != i:
+                        keep[j] = False
+        q, P, H = q[keep], P[keep], H[keep]
+        Q_all.append(q); P_all.append(P)
+        if len(q) < 40:
+            break
+    free = np.vstack(Q_all)
+
+    def cdt(free):
+        V = np.vstack([fixed, free])
+        E, o = [], 0
+        for L in loops:
+            n = len(L); E += [(o + i, o + (i + 1) % n) for i in range(n)]; o += n
+        for L in lines:
+            n = len(L); E += [(o + i, o + i + 1) for i in range(n - 1)]; o += n
+        v, _, faces, orig, _, _ = delaunay_2d_cdt([Vector(x) for x in V], E, [], 0, 1e-9)
+        v = A([tuple(x) for x in v]); F = A([tuple(x) for x in faces])
+        idx = A([o_[0] if o_ else -1 for o_ in orig])
+        return v, F, idx
+
+    for it in range(3):            # a few relaxation passes for even triangles
+        v, F, idx = cdt(free)
+        F = F[inside(v[F].mean(1), loops)]
+        W = np.zeros(len(v)); Sx = np.zeros((len(v), 2))
+        for a, b in ((0, 1), (1, 2), (2, 0)):
+            for s, t in ((a, b), (b, a)):
+                np.add.at(Sx, F[:, s], v[F[:, t]]); np.add.at(W, F[:, s], 1)
+        nf = len(fixed)
+        mv = (idx >= nf) & (W > 0)
+        new = free.copy()
+        new[idx[mv] - nf] = v[mv] * .4 + (Sx[mv] / W[mv][:, None]) * .6
+        free = new[inside(new, loops)]
+    v, F, idx = cdt(free)
+    F = F[inside(v[F].mean(1), loops)]
+    # orient outward (counter-clockwise in the chart, which is seen from outside)
+    a, b, c = v[F[:, 0]], v[F[:, 1]], v[F[:, 2]]
+    cw = np.cross(np.c_[b - a, np.zeros(len(a))], np.c_[c - a, np.zeros(len(a))])[:, 2] < 0
+    F[cw] = F[cw][:, ::-1]
+    F = F if HAND > 0 else F[:, ::-1]
+    used = np.unique(F)
+    m = np.full(len(v), -1); m[used] = np.arange(len(used))
+    # index of every loop vertex in the result
+    back = {int(i): int(m[k]) for k, i in enumerate(idx) if i >= 0 and m[k] >= 0}
+    lid, o = [], 0
+    for L in loops:
+        lid.append(A([back.get(o + i, -1) for i in range(len(L))])); o += len(L)
+    return v[used], m[F], lid
 
 
-def f_face(p):
-    x, y, z = p
-    front = min(y - interp(EDGE_Y, z), max(abs(x) - interp(OPEN_HW, z), y + 0.01))
-    return max(z - brow_z(x), front)
+# is the chart (x: CX, y: CF) right-handed seen from outside?
+HAND = np.sign(np.cross(CX, CF) @ C0)
+
+MESH = {}            # name → material → list of (V, N, UV, F)
 
 
-def f_bottom(p):
-    return p.z - interp(BOTTOM_Z, p.y)
+def add(name, mat, V, N, F, UV=None):
+    V, N, F = np.asarray(V, float), np.asarray(N, float), np.asarray(F, int)
+    if UV is None:
+        UV = np.zeros((len(V), 2))
+    MESH.setdefault((name, mat), []).append((V, N, np.asarray(UV, float), F))
 
 
-def f_gap(p):
-    e = panel_e(p)
-    if e < -0.009 or e > 0.009:
-        return 1.0
-    return max(e, -(e + PANEL_GAP), (GAP_FROM_S - panel_s(p)) * PANEL_R)
+def add_both(name, mat, V, N, F, UV=None):
+    add(name, mat, V, N, F, UV)
+    m = A([-1, 1, 1])
+    add(name, mat, np.asarray(V) * m, np.asarray(N) * m, np.asarray(F)[:, ::-1], UV)
 
 
-def f_plug(p):
-    if abs(p.x) < 0.05:
-        return 1.0
-    return math.hypot(p.y - PLUG[0][0], p.z - PLUG[0][1]) - PLUG[1]
+def grid_faces(n, m, wrap_n=False, wrap_m=False):
+    F = []
+    for i in range(n if wrap_n else n - 1):
+        for j in range(m if wrap_m else m - 1):
+            a, b = i * m + j, ((i + 1) % n) * m + j
+            c, d = ((i + 1) % n) * m + (j + 1) % m, i * m + (j + 1) % m
+            F += [(a, b, c), (a, c, d)]
+    return A(F)
 
 
-CUTS = [f_face, f_bottom, f_gap] + [v.sd for v in VENTS]
-
-
-def cut_value(p):
-    return min(f(p) for f in CUTS)
-
-
-# ─── shell mesh ────────────────────────────────────────────────────────
-bpy.ops.mesh.primitive_uv_sphere_add(segments=352, ring_count=216, radius=1.0)
-shell = bpy.context.active_object
-shell.name = 'Shell'
-me = shell.data
-bm = bmesh.new(); bm.from_mesh(me)
-OL = [bm.verts.layers.float.new(k) for k in ('ox', 'oy', 'oz')]   # the direction each vertex grew from
-
-
-def set_o(v, o):
-    for l, c in zip(OL, o):
-        v[l] = c
-
-
-def get_o(v):
-    return Vector((v[OL[0]], v[OL[1]], v[OL[2]]))
-
-
-for v in bm.verts:
-    o = v.co.normalized()
-    set_o(v, o)
-    v.co = surf(o)
-
-# densify around the Flex panel outline and the vents so the thin gap and the
-# scoop lips have vertices to land on
-def near_detail(p):
-    e = panel_e(p)
-    if -0.0055 < e < 0.0025 and p.z > 0.0 and panel_s(p) > GAP_FROM_S - 0.03:
-        return 2
-    if min(v.sd(p) for v in VENTS) < 0.0035:
-        return 1
-    e = jaw_e(p)
-    if e is not None and -0.003 < e < JAW_STEP + 0.003 and p.z < 0.006:
-        return 1
-    return 0
-
-
-tick('grown')
-for cuts in (2, 1):
-    edges = [e for e in bm.edges if any(near_detail(v.co) == cuts for v in e.verts)]
-    tick(f'densify {cuts}: {len(edges)} edges, {len(bm.verts)} verts')
-    bmesh.ops.subdivide_edges(bm, edges=edges, cuts=cuts, use_grid_fill=True)
-    for v in bm.verts:
-        o = get_o(v)
-        o = o.normalized() if o.length > 0.5 else v.co.normalized()
-        set_o(v, o)
-        v.co = surf(o)
-
-def split_contour(bm, field):
-    """Split the mesh along the zero contour of field(point) (None = no opinion):
-    every edge whose ends differ in sign gets a vertex at the crossing (found by
-    bisection on the shell), and the crossings in each triangle are joined.
-    Returns the per-vertex field values."""
-    bmesh.ops.triangulate(bm, faces=bm.faces[:])
-    F = {v: field(v.co) for v in bm.verts}
-    zero = set()
-    for e in list(bm.edges):
-        a, b = e.verts
-        fa, fb = F[a], F[b]
-        if fa is None or fb is None or (fa < 0) == (fb < 0) or fa == 0 or fb == 0:
-            continue
-        oa, ob = get_o(a), get_o(b)
-        lo, hi = 0.0, 1.0
-        for _ in range(14):
-            t = (lo + hi) / 2
-            fv = field(surf(oa.lerp(ob, t).normalized()))
-            if fv is None:
-                break
-            lo, hi = (t, hi) if (fv < 0) == (fa < 0) else (lo, t)
-        t = (lo + hi) / 2
-        o = oa.lerp(ob, t).normalized()
-        # a crossing right next to a vertex moves that vertex instead of making a sliver
-        near = a if t < 0.2 else b if t > 0.8 else None
-        if near is not None and near not in zero:
-            set_o(near, o)
-            near.co = surf(o)
-            F[near] = 0.0
-            zero.add(near)
-            continue
-        ne, nv = bmesh.utils.edge_split(e, a, t)
-        set_o(nv, o)
-        nv.co = surf(o)
-        F[nv] = 0.0
-        zero.add(nv)
-    for f in list(bm.faces):
-        zs = [v for v in f.verts if v in zero]
-        if len(zs) == 2 and not bm.edges.get(zs):
-            bmesh.utils.face_split(f, zs[0], zs[1])
+def fix_winding(V, N, F):
+    """make triangle winding agree with the vertex normals"""
+    fn = np.cross(V[F[:, 1]] - V[F[:, 0]], V[F[:, 2]] - V[F[:, 0]])
+    bad = (fn * N[F].sum(1)).sum(1) < 0
+    F = F.copy(); F[bad] = F[bad][:, ::-1]
     return F
 
 
-# vertex rows exactly along the vent lips and the Flex panel's edge, so the
-# scoops and the panel step get clean bevels instead of stair steps
-for v in VENTS:
-    if v.depth:
-        for off in (0.0, LIP_W):
-            split_contour(bm, lambda p, v=v, off=off: (lambda q: None if q is None else q + off)(v.lip_side(p)))
-for off in (0.0, STEP_W):
-    split_contour(bm, lambda p, off=off: (lambda e: None if e < -0.006 else e + off)(panel_e(p)))
-for off in (0.0, -JAW_STEP):
-    split_contour(bm, lambda p, off=off: (lambda e: None if e is None or p.z > 0.004 else e + off)(jaw_e(p)))
-tick(f'lips split {len(bm.verts)}')
-
-# exact cut: split along the zero contour of the cut field, drop the negative side
-F = split_contour(bm, cut_value)
-tick(f'cut {len(bm.verts)}')
-bmesh.ops.delete(bm, geom=[f for f in bm.faces if any(F[v] < 0 for v in f.verts)], context='FACES')
-bmesh.ops.delete(bm, geom=[v for v in bm.verts if not v.link_faces], context='VERTS')
-# sliver triangles at the crossings are harmless, but merge crossings that land on top of each other
-bmesh.ops.remove_doubles(bm, verts=[v for v in bm.verts if v.is_boundary], dist=0.0002)
-bm.normal_update()
+def chart_offset(q, r, f=surface):
+    """move a closed chart loop outward (away from its interior) by r metres"""
+    P = f(q)
+    T = np.roll(P, -1, 0) - np.roll(P, 1, 0)
+    n = unstereo(q)
+    s = unit(np.cross(T, n))
+    c = q.mean(0)
+    # orientation: a small step along s must leave the polygon
+    area = .5 * np.sum(q[:, 0] * np.roll(q[:, 1], -1) - np.roll(q[:, 0], -1) * q[:, 1])
+    s = s * (1 if area * HAND > 0 else -1)
+    out = stereo(dirs(P + s * r))
+    return out
 
 
-def ordered_loops(bm):
-    loops, seen = [], set()
-    for e in bm.edges:
-        if not e.is_boundary or e in seen:
+def edge_ring(q, P, N, holeside, r, wall, bev=5):
+    """Roll the boundary over with radius r and run a wall inwards. holeside:
+    unit in-surface vectors pointing into the opening. Returns strips (V, N, F)
+    whose first row coincides with the boundary."""
+    rows, nrm = [], []
+    for b in np.linspace(0, math.pi / 2, bev):
+        rows.append(P + holeside * (r * math.sin(b)) - N * (r * (1 - math.cos(b))))
+        nrm.append(N * math.cos(b) + holeside * math.sin(b))
+    for d in np.linspace(r, wall, 3)[1:]:
+        rows.append(P + holeside * r - N * d)
+        nrm.append(holeside)
+    n = len(P); m = len(rows)
+    V = np.stack(rows, 1).reshape(-1, 3); Nn = np.stack(nrm, 1).reshape(-1, 3)
+    F = grid_faces(n, m, wrap_n=True)
+    return V, Nn, fix_winding(V, Nn, F), n, m
+
+
+def into_hole(q, P, N, sign):
+    T = np.roll(P, -1, 0) - np.roll(P, 1, 0)
+    s = unit(np.cross(T, N))
+    area = .5 * np.sum(q[:, 0] * np.roll(q[:, 1], -1) - np.roll(q[:, 0], -1) * q[:, 1])
+    s = s * (1 if area * HAND > 0 else -1)      # points out of the polygon
+    s = s * sign
+    return unit(s - N * (s * N).sum(1, keepdims=True))
+
+
+# ─── the shell ─────────────────────────────────────────────────────────
+WALL = .0044
+EDGE_R = .0013
+
+# Flex panel: centre line of the gap (left half), from the hook at the crown
+# round the panel to the middle of its lower edge
+GAP = [(.0265, -.0250, .1345), (.0315, -.0245, .1335), (.0370, -.0275, .1310), (.0490, -.0445, .1200), (.0528, -.0560, .1125), (.0500, -.0670, .1065), (.0408, -.0960, .0880), (.0330, -.1010, .0852), (.0150, -.1068, .0838), (.0, -.1082, .0834)]
+GAP_R = [0, .0035, .004, .010, .0085, .008, .013, .010, .008, .008]
+_g = round_corners(np.vstack([A(GAP), mirror(GAP)[1:]]), A(GAP_R + GAP_R[-2::-1]), closed=False, step=.0005)
+_g = on_base(resample(_g, .0006))
+
+
+def gap_outline():
+    """closed outline of the slot around its centre line: 2.8 mm at the sides,
+    5 mm along the bottom, rounded ends"""
+    q = stereo(dirs(_g))
+    P = _g
+    T = np.gradient(P, axis=0)
+    s = unit(np.cross(T, dirs(P)))
+    L = poly_len(P); t = L / L[-1]
+    hw = .00135 + .0012 * S5(.33, .43, t) * S5(.67, .57, t)
+    a, b = P + s * hw[:, None], P - s * hw[:, None]
+    def cap(i, d):
+        c, e = P[i], unit(T[i]) * d
+        k = np.linspace(0, math.pi, 9)[1:-1]
+        return c, e, k
+    c, e, k = cap(-1, 1)
+    end = c + np.outer(np.cos(k), a[-1] - c) + np.outer(np.sin(k), e * hw[-1])
+    c, e, k = cap(0, -1)
+    beg = c + np.outer(np.cos(k), b[0] - c) + np.outer(np.sin(k), e * hw[0])
+    return np.vstack([a, end, b[::-1], beg])
+
+
+# Shell edge, left half, from the middle of the brow round the face opening and
+# jaw to the middle of the nape
+FACE = [(0, -.1400, .0335), (.0300, -.1340, .0335), (.0500, -.1230, .0325), (.0770, -.1060, .0268), (.0985, -.0830, .0188), (.1030, -.0775, .0140), (.1060, -.0735, .0020), (.1095, -.0660, -.0165),
+        (.1095, -.0665, -.0250), (.1060, -.0770, -.0400), (.0990, -.0920, -.0560), (.0905, -.1050, -.0690), (.0872, -.1085, -.0775), (.0872, -.1050, -.0880), (.0868, -.0900, -.1100), (.0900, -.0790, -.1155),
+        (.0955, -.0585, -.1175), (.0980, -.0440, -.1160), (.1010, -.0300, -.1110), (.1025, -.0100, -.1110), (.1030, .0080, -.1090), (.1050, .0380, -.0985), (.1015, .0620, -.0990), (.0900, .0860, -.1015),
+        (.0600, .1140, -.1030), (.0300, .1260, -.1035), (0, .1300, -.1035)]
+FACE_R = [0, .012, .012, .012, .010, .006, .012, .010, .010, .014, .014, .010, .008, .010, .012, .012, .014, .014, .012, .014, .014, .012, .014, .02, .02, .02, 0]
+
+
+def closed_half(P, R, step):
+    P = A(P); R = A(R, float)
+    Q = np.vstack([P, mirror(P)[1:-1]]); RR = np.r_[R, R[::-1][1:-1]]
+    Q = np.roll(Q, 0, 0)
+    return on_base(round_corners(Q, np.maximum(RR, .004), closed=True, step=step))
+
+
+def build_shell():
+    loops, kinds = [], []
+    outer = stereo(dirs(closed_half(FACE, FACE_R, .0018 * K)))
+    outer = chart_offset(outer, -.0016)
+    loops.append(outer); kinds.append(('edge', .0016, -1))
+    g = stereo(dirs(on_base(resample(gap_outline(), .0012 * K, closed=True))))
+    loops.append(chart_offset(g, .0014)); kinds.append(('gap', .0014, -1))
+    for name, v in VENTS.items():
+        P = on_base(round_corners(A(v['P']), A(v['R']), step=.0009 * K))
+        for sx in (1, -1):
+            q = stereo(dirs(P * A([sx, 1, 1])))
+            loops.append(chart_offset(q, EDGE_R)); kinds.append(('vent', EDGE_R, -1))
+    # crease rows: vertices along the crest, mid slope and foot of every crease
+    lines = []
+    for c in CREASES:
+        if isinstance(c, Dent):
             continue
-        a, b = e.verts
-        loop = [a]
-        seen.add(e)
-        cur = b
-        while cur is not a:
-            loop.append(cur)
-            nxt = [x for x in cur.link_edges if x.is_boundary and x not in seen]
-            if not nxt:
-                break
-            seen.add(nxt[0])
-            cur = nxt[0].other_vert(cur)
-        loops.append(loop)
+        st = float(np.clip(c.w * .5, .0010, .0028)) * K
+        P = c.line.P
+        T = np.gradient(P, axis=0)
+        s = unit(np.cross(T, dirs(P)))
+        want = c.low
+        qq, pp = stereo(dirs(P + s * .001)), P + s * .001
+        _, sd, _ = c.line.query(on_base(pp), qq)
+        s = s * (np.median(sd) * c.low)
+        for off in (0, .5, 1) if c.w < .004 else (0, .25, .5, .75, 1):
+            L = on_base(resample(P + s * (c.w * off), st))
+            q = stereo(dirs(L))
+            # keep only the parts well inside the shell and clear of the openings
+            ok = inside(q, [loops[0]])
+            for l, (kind, r, _) in zip(loops[1:], kinds[1:]):
+                ok &= ~inside(q, [l])
+            for l in loops:
+                d, _ = cKDTree(surface(l)).query(surface(q))
+                ok &= d > .0009
+            run = []
+            for i in range(len(q)):
+                if ok[i]:
+                    run.append(q[i])
+                if (not ok[i] or i == len(q) - 1) and run:
+                    if len(run) > 3:
+                        lines.append(A(run))
+                    run = []
+    # rows of different creases that nearly touch would force slivers: thin them
+    kept, tree = [], None
+    for L in sorted(lines, key=len, reverse=True):
+        P = surface(L)
+        if tree is not None:
+            d, _ = tree.query(P)
+            m = d > .0011
+            segs, run = [], []
+            for i in range(len(L)):
+                if m[i]:
+                    run.append(L[i])
+                if (not m[i] or i == len(L) - 1) and run:
+                    if len(run) > 3:
+                        segs.append(A(run))
+                    run = []
+        else:
+            segs = [L]
+        for s_ in segs:
+            kept.append(s_)
+        if kept:
+            tree = cKDTree(np.vstack([surface(x) for x in kept]))
+    tick(f'shell outlines: {sum(map(len, loops))} loop, {sum(map(len, kept))} crease vertices')
+    q, F, lid = triangulate(loops, kept)
+    P, N = surface(q), normals(q)
+    UV = chart_uv(unstereo(q))
+    add('Shell', 'shell', P, N, fix_winding(P, N, F), UV)
+    tick(f'shell: {len(q)} vertices, {len(F)} triangles')
+    for (kind, r, _), L in zip(kinds, loops):
+        P, N = surface(L), normals(L)
+        sign = 1 if kind == 'edge' else -1
+        t = into_hole(L, P, N, sign)
+        V, Nn, Fr, n, m = edge_ring(L, P, N, t, r, WALL)
+        uv = np.repeat(chart_uv(unstereo(L)), m, axis=0)
+        add('ShellEdge', 'shell', V, Nn, Fr, uv)
+        # dark return behind the painted wall, down to the liner
+        a = V.reshape(n, m, 3)[:, -1]
+        depth = .010
+        W = np.stack([a, a - N * (depth - WALL)], 1).reshape(-1, 3)
+        Wn = np.repeat(t, 2, axis=0)
+        add('Liner', 'liner', W, Wn, fix_winding(W, Wn, grid_faces(n, 2, wrap_n=True)))
     return loops
 
 
-def surf_normal(o):
-    """outward normal of the (undisplaced) shell surface at direction o"""
-    return base_normal(o)
+# ─── generic parts on the surface ──────────────────────────────────────
+def patch(outline, height, mat, name, r=.0011, spacing=.004, uv=None, h_fd=.0009, skirt=.0006, both_sides=False, step=.0016, seat=None):
+    """a part sitting on the shell: `outline` is a closed 3D loop, `height(p, d)`
+    the thickness above the shell for a point p at distance d from the rim. The
+    rim is rounded with radius r and walled down to the shell (skirt = how far
+    below its surface the wall ends). seat: None follows the sculpted shell, a
+    number is a constant offset from the smooth base surface under it."""
+    ground = surface if seat is None else (lambda q: base(unstereo(q)) + unstereo(q) * seat)
+    q0 = stereo(dirs(resample(on_base(outline), step * K, closed=True)))
+    qi = chart_offset(q0, -r)
+    line = Polyline(base(unstereo(qi)), closed=True)
+
+    def f(q):
+        o = unstereo(q)
+        b = base(o)
+        d, _, _ = line.query(b, q)
+        return ground(q) + o * height(b, np.where(inside(q, [qi]), d, 0))[:, None]
+
+    q, F, lid = triangulate([qi], hmax=spacing, hmin=step * .8, grow=.35, f=f)
+    P = f(q)
+    N = normals(q, f, h=h_fd)
+    go = add_both if both_sides else add
+    go(name, mat, P, N, fix_winding(P, N, F), uv(P) if uv else None)
+    P, o = f(qi), unstereo(qi)
+    # normals on the rim itself: take them a little inside, where f is smooth
+    N = normals(chart_offset(qi, -.0012), f, h=h_fd)
+    t = into_hole(qi, P, N, 1)
+    depth = np.maximum(((P - ground(qi)) * o).sum(1).max() + skirt, r * 1.2)
+    V, Nn, Fr, n, m = edge_ring(qi, P, N, t, r, depth)
+    # the wall follows the shell's own normal down
+    go(name, mat, V, Nn, Fr, uv(V) if uv else None)
 
 
-loops = ordered_loops(bm)
-# tiny holes (a lone face dropped by the cut) are filled back in
-for loop in [l for l in loops if 3 <= len(l) < 7]:
-    try:
-        bm.faces.new(loop)
-    except ValueError:
-        pass
-loops = [l for l in loops if len(l) >= 7]
-main_loop = min(loops, key=lambda l: min(v.co.z for v in l))   # face opening + bottom edge
-trim_path = [v.co.copy() for v in main_loop]
-trim_norm = [surf_normal(get_o(v)) for v in main_loop]
+def crown(T, w, k=.7):
+    """thickness k*T at the rim, swelling to T at distance w inside it"""
+    return lambda p, d: T * (k + (1 - k) * (1 - (1 - np.minimum(d / w, 1)) ** 2))
 
-SKIRT = bm.faces.layers.int.new('skirt')
-# walls: the shell edge (4 mm, shell coloured) then dark liner behind it, so
-# vents, the panel gap and the face opening show depth instead of a paper edge
-for loop in loops:
-    N = len(loop)
-    r1, r2 = {}, {}
-    # the Flex panel gap is dark all the way down; vents show the shell wall first
-    in_gap = sum(abs(f_gap(v.co)) < 0.0005 for v in loop) > N * 0.6
-    for v in loop:
-        n = surf_normal(get_o(v))
-        a = bm.verts.new(v.co - n * SHELL_T); set_o(a, get_o(v)); r1[v] = a
-        b = bm.verts.new(v.co - n * (SHELL_T + 0.009)); set_o(b, get_o(v)); r2[v] = b
-    for i in range(N):
-        a, b = loop[i], loop[(i + 1) % N]
-        e = bm.edges.get((a, b))
-        if e is None or not e.link_faces:
+
+def frame_at(p, n, along):
+    n = unit(n); x = unit(along - n * (along @ n)); y = np.cross(n, x)
+    return x, y, n
+
+
+def lathe(name, mat, prof, at, n, seg=24, both_sides=True):
+    """profile [(r, h), ...] (outer edge at the foot → centre) turned about n at `at`; creases where points repeat"""
+    x, y, z = frame_at(at, n, A([.3, .5, 1.0]))
+    V, N, F = [], [], []
+    prof = A(prof, float)
+    for (r0, h0), (r1, h1) in zip(prof[:-1], prof[1:]):
+        e = A([r1 - r0, h1 - h0]); L = np.hypot(*e)
+        if L < 1e-9:
             continue
-        f = e.link_faces[0]
-        fwd = any(l.vert is a and l.link_loop_next.vert is b for l in f.loops)
-        if not fwd:
-            a, b = b, a
-        q1 = bm.faces.new((b, a, r1[a], r1[b])); q1.material_index = 1 if in_gap else 0
-        q2 = bm.faces.new((r1[b], r1[a], r2[a], r2[b])); q2.material_index = 1
-        q1[SKIRT] = q2[SKIRT] = 1
-        e.smooth = False
-
-# UVs from the growth directions
-uvl = bm.loops.layers.uv.new('UVMap')
-for f in bm.faces:
-    us = []
-    for l in f.loops:
-        o = get_o(l.vert)
-        a = math.atan2(o.y, -o.z)
-        l[uvl].uv = ((a / (2 * math.pi)) % 1.0, 1 - math.acos(max(-1, min(1, o.x))) / math.pi)
-        us.append(l[uvl].uv.x)
-    if max(us) - min(us) > 0.5:
-        for l in f.loops:
-            if l[uvl].uv.x < 0.5:
-                l[uvl].uv.x += 1
-for f in bm.faces:
-    f.smooth = True
-bm.to_mesh(me); bm.free()
-me.validate(clean_customdata=False)
+        nr, nh = e[1] / L, -e[0] / L
+        o = len(V)
+        for k in range(seg):
+            a = 2 * math.pi * k / seg
+            c = x * math.cos(a) + y * math.sin(a)
+            V += [at + c * r0 + z * h0, at + c * r1 + z * h1]
+            N += [c * nr + z * nh] * 2
+        for k in range(seg):
+            a, b = o + 2 * k, o + 2 * ((k + 1) % seg)
+            F += [(a, b, b + 1), (a, b + 1, a + 1)]
+    V, N, F = A(V), A(N), A(F)
+    (add_both if both_sides else add)(name, mat, V, N, fix_winding(V, N, F))
 
 
-def surf_normal_disp(o, h=0.0004):
-    """outward normal of the displaced shell (panel recess and scoops
-    included): the smooth base normal tilted by the slope of the displacement"""
-    n = base_normal(o)
-    if displace_amount(base_point(o)) == 0.0:
-        return n
-    t1 = n.orthogonal().normalized()
-    t2 = n.cross(t1).normalized()
-    g = Vector((0, 0, 0))
-    for t in (t1, t2):
-        qa, qb = base_point((o + t * h).normalized()), base_point((o - t * h).normalized())
-        da, db = displace_amount(qa), displace_amount(qb)
-        e = qa - qb
-        L = e.length
-        g += e.normalized() * ((da - db) / L)
-    return (n - g).normalized()
+def box(name, mat, c, x, y, z, size, both_sides=True):
+    x, y, z = unit(x), unit(y), unit(z)
+    V, N, F = [], [], []
+    for ax, s in [(0, 1), (0, -1), (1, 1), (1, -1), (2, 1), (2, -1)]:
+        e = [x * size[0] / 2, y * size[1] / 2, z * size[2] / 2]
+        n = [x, y, z][ax] * s
+        u, w = e[(ax + 1) % 3], e[(ax + 2) % 3]
+        o = len(V)
+        V += [c + e[ax] * s + u * i + w * j for i, j in ((-1, -1), (1, -1), (1, 1), (-1, 1))]
+        N += [n] * 4
+        F += [(o, o + 1, o + 2), (o, o + 2, o + 3)]
+    V, N, F = A(V), A(N), A(F)
+    (add_both if both_sides else add)(name, mat, V, N, fix_winding(V, N, F))
 
 
-# shade the outer surface from the analytic shape, so the triangulation left by
-# the cuts never shows in reflections; the walls keep flat normals
-ox, oy, oz = (me.attributes[k].data for k in ('ox', 'oy', 'oz'))
-skirt = me.attributes['skirt'].data
-vn = {}
-loop_normals = []
-for poly in me.polygons:
-    for li in poly.loop_indices:
-        vi = me.loops[li].vertex_index
-        if skirt[poly.index].value:
-            loop_normals.append(tuple(poly.normal))
-        else:
-            if vi not in vn:
-                vn[vi] = tuple(surf_normal_disp(Vector((ox[vi].value, oy[vi].value, oz[vi].value)).normalized()))
-            loop_normals.append(vn[vi])
-me.normals_split_custom_set(loop_normals)
-for k in ('ox', 'oy', 'oz', 'skirt'):
-    me.attributes.remove(me.attributes[k])
-while len(me.uv_layers) > 1:
-    me.uv_layers.remove(me.uv_layers[0])
-shell.data.materials.append(material('shell'))
-shell.data.materials.append(material('liner'))
-tick(f'shell verts {len(me.vertices)}')
+def tube(name, mat, P, r, sides=14, caps=False, closed=False, both_sides=False):
+    """round bar along P (N x 3); r is a radius or one per point"""
+    P = np.asarray(P, float); n = len(P)
+    r = np.broadcast_to(np.asarray(r, float), (n,))
+    T = unit(np.roll(P, -1, 0) - np.roll(P, 1, 0)) if closed else unit(np.gradient(P, axis=0))
+    u = np.zeros((n, 3)); u[0] = unit(np.cross(T[0], A([.31, .2, .93])))
+    for i in range(1, n):
+        v = u[i - 1] - T[i] * (u[i - 1] @ T[i]); u[i] = unit(v)
+    if closed:       # spread the leftover twist
+        v = u[-1] - T[0] * (u[-1] @ T[0]); v = unit(v)
+        ang = math.atan2(np.cross(v, u[0]) @ T[0], v @ u[0])
+        for i in range(n):
+            a = ang * i / n; w = np.cross(T[i], u[i]); u[i] = u[i] * math.cos(a) + w * math.sin(a)
+    w = np.cross(T, u)
+    a = np.linspace(0, 2 * math.pi, sides, endpoint=False)
+    nn = u[:, None] * np.cos(a)[None, :, None] + w[:, None] * np.sin(a)[None, :, None]
+    dr = np.gradient(r) / np.maximum(np.linalg.norm(np.gradient(P, axis=0), axis=1), 1e-9)
+    N = unit(nn - T[:, None] * dr[:, None, None])
+    V = P[:, None] + nn * r[:, None, None]
+    V, N = V.reshape(-1, 3), N.reshape(-1, 3)
+    F = grid_faces(n, sides, wrap_n=closed, wrap_m=True)
+    go = add_both if both_sides else add
+    go(name, mat, V, N, fix_winding(V, N, F))
+    if caps:
+        for i, s in ((0, -1), (-1, 1)):
+            rows, nr = [], []
+            for b in np.linspace(0, math.pi / 2, 4):
+                rows.append(P[i] + (nn[i] * math.cos(b)) * r[i] + T[i] * s * math.sin(b) * r[i] * .8)
+                nr.append(nn[i] * math.cos(b) + T[i] * s * math.sin(b))
+            V, N = np.vstack(rows), np.vstack(nr)
+            go(name, mat, V, N, fix_winding(V, N, grid_faces(4, sides, wrap_m=True)))
 
 
-# Fine surface detail baked into a bump map in the painter's UV space:
-# the hinge step across the top of the Flex panel and along its upper sides.
-def detail_height(p):
-    h = 0.0
-    e = panel_e(p)
-    if e > -0.004 and panel_s(p) < GAP_FROM_S + 0.02:
-        h -= 1.0 * (1 - smooth(0.0, 0.0011, abs(e + 0.0004)))
-    return h
+def ribbon(name, mat, P, N, width, thick, both_sides=True, r=.0007, uvscale=None, sub=1):
+    """flat webbing: centre line P (its underside), surface normals N"""
+    P, N = np.asarray(P, float), unit(N); n = len(P)
+    T = unit(np.gradient(P, axis=0))
+    B = unit(np.cross(N, T)); N = np.cross(T, B)
+    width = np.broadcast_to(np.asarray(width, float), (n,))
+    # cross-section: rounded rectangle, from the lower left edge round the top
+    sec, sn = [], []
+    for (cx, cy), a0 in (((-1, 1), math.pi), ((1, 1), math.pi / 2), ((1, 0), 0), ((-1, 0), -math.pi / 2)):
+        for a in np.linspace(a0, a0 - math.pi / 2, 4):
+            sec.append((cx, cy, math.cos(a) * r, math.sin(a) * r)); sn.append((math.cos(a), math.sin(a)))
+    m = len(sec)
+    V = np.zeros((n, m, 3)); Nn = np.zeros((n, m, 3))
+    for j, ((cx, cy, ex, ey), (nx, ny)) in enumerate(zip(sec, sn)):
+        xx = cx * (width / 2 - r) + ex
+        yy = cy * (thick - 2 * r) + r + ey
+        V[:, j] = P + B * xx[:, None] + N * yy
+        Nn[:, j] = B * nx + N * ny
+    L = poly_len(P)
+    UV = np.zeros((n, m, 2)); UV[..., 0] = A([s[0] * .5 + .5 for s in sec])[None]; UV[..., 1] = L[:, None]
+    V, Nn, UV = V.reshape(-1, 3), Nn.reshape(-1, 3), UV.reshape(-1, 2)
+    go = add_both if both_sides else add
+    go(name, mat, V, Nn, fix_winding(V, Nn, grid_faces(n, m, wrap_m=True)), UV)
+    for i, s in ((0, -1), (n - 1, 1)):          # end faces
+        o = i * m
+        F = A([(0, k, k + 1) for k in range(1, m - 1)])
+        go(name, mat, V[o:o + m], np.tile(T[i] * s, (m, 1)), fix_winding(V[o:o + m], np.tile(T[i] * s, (m, 1)), F), UV[o:o + m])
 
 
-def bake_detail(path, W=1024, H=512):
-    from PIL import Image
-    img = Image.new('L', (W, H), 128)
-    px = img.load()
-    for j in range(H):
-        vv = (j + 0.5) / H
-        th = vv * math.pi
-        sx, sr = math.cos(th), math.sin(th)
-        if abs(sx) > 0.6:
-            continue
-        for i in range(W):
-            a = ((i + 0.5) / W) * 2 * math.pi
-            o = Vector((sx, math.sin(a) * sr, -math.cos(a) * sr))
-            if o.z < 0.2 or o.y > 0.3:
-                continue
-            px[i, j] = int(128 + 120 * detail_height(base_point(o)))
-    img.save(path)
+# ─── inside: liner and pads ────────────────────────────────────────────
+DEPTH = .013
+# measured on the player's head (tools/build_player.py), in mm
+_CY = np.arange(-110, -29, 10) / 1000
+_CZ = A([.02, 0, -.02, -.04, -.06, -.08, -.10, -.12])
+_CHEEK = A([[20, 34, 49, 56, 61, 63, 64, 66, 68], [20, 34, 46, 57, 63, 66, 67, 68, 69], [18, 30, 42, 54, 61, 65, 68, 69, 71], [18, 28, 43, 55, 61, 64, 66, 68, 69],
+            [18, 28, 41, 50, 55, 59, 61, 64, 66], [18, 27, 38, 45, 50, 54, 58, 61, 63], [16, 24, 33, 39, 44, 48, 52, 54, 56], [10, 16, 24, 30, 34, 37, 40, 43, 48]]) / 1000
 
 
-bake_detail(os.path.join(args.out, 'helmet_detail.png'))
+def cheek_x(y, z):
+    r = A([np.interp(y, _CY, row) for row in _CHEEK])
+    return float(np.interp(-z, -_CZ, r))
 
 
-# ─── helpers ───────────────────────────────────────────────────────────
-def select_only(ob):
-    for o in bpy.context.selected_objects:
-        o.select_set(False)
-    ob.select_set(True)
-    bpy.context.view_layer.objects.active = ob
-
-
-def mesh_object(name, verts, faces, mat, smooth_shade=True, uvs=None):
-    mesh = bpy.data.meshes.new(name); mesh.from_pydata(verts, [], faces)
-    if uvs is not None:
-        uvl = mesh.uv_layers.new(name='UVMap')
-        for poly in mesh.polygons:
-            for li in poly.loop_indices:
-                uvl.data[li].uv = uvs[mesh.loops[li].vertex_index]
-    ob = bpy.data.objects.new(name, mesh); bpy.context.collection.objects.link(ob)
-    ob.data.materials.append(material(mat))
-    if smooth_shade:
-        ob.data.shade_smooth()
-    return ob
-
-
-def tube(name, pts, radius, mat, cyclic=False, res=4, sides=None):
-    cd = bpy.data.curves.new(name, 'CURVE')
-    cd.dimensions = '3D'
-    cd.bevel_depth = radius
-    cd.bevel_resolution = res
-    cd.use_fill_caps = not cyclic
-    sp = cd.splines.new('POLY')
-    sp.points.add(len(pts) - 1)
-    for p, co in zip(sp.points, pts):
-        p.co = (co.x, co.y, co.z, 1)
-    sp.use_cyclic_u = cyclic
-    ob = bpy.data.objects.new(name, cd)
-    bpy.context.collection.objects.link(ob)
-    select_only(ob)
-    bpy.ops.object.convert(target='MESH')
-    ob = bpy.context.active_object
-    ob.data.materials.append(material(mat))
-    ob.data.shade_smooth()
-    return ob
-
-
-def catmull(pts, n=6):
-    out = []
-    for i in range(len(pts) - 1):
-        p0 = pts[max(0, i - 1)]; p1 = pts[i]; p2 = pts[i + 1]; p3 = pts[min(len(pts) - 1, i + 2)]
-        for k in range(n):
-            t = k / n
-            out.append(0.5 * ((2 * p1) + (-p0 + p2) * t + (2 * p0 - 5 * p1 + 4 * p2 - p3) * t * t + (-p0 + 3 * p1 - 3 * p2 + p3) * t ** 3))
-    out.append(pts[-1])
-    return out
-
-
-def resample(pts, step):
-    out = [pts[0]]
-    acc = 0.0
-    for a, b in zip(pts, pts[1:]):
-        seg = (b - a).length
-        while acc + seg >= step:
-            t = (step - acc) / seg
-            a = a.lerp(b, t)
-            out.append(a)
-            seg = (b - a).length
-            acc = 0.0
-        acc += seg
-    return out
-
-
-def blob(name, center, radii, mat, n=3.0, keep=None, seg=32, rings=16):
-    bpy.ops.mesh.primitive_uv_sphere_add(segments=seg, ring_count=rings, radius=1.0, location=(0, 0, 0))
-    ob = bpy.context.active_object
-    ob.name = name
-    for v in ob.data.vertices:
-        o = v.co.copy()
-        r = (abs(o.x) ** n + abs(o.y) ** n + abs(o.z) ** n) ** (-1 / n)
-        v.co = Vector((o.x * r * radii[0], o.y * r * radii[1], o.z * r * radii[2])) + Vector(center)
-    if keep:
-        bm = bmesh.new(); bm.from_mesh(ob.data)
-        bmesh.ops.delete(bm, geom=[f for f in bm.faces if not keep(f.calc_center_median())], context='FACES')
-        bm.to_mesh(ob.data); bm.free()
-    ob.data.materials.append(material(mat))
-    ob.data.shade_smooth()
-    return ob
-
-
-def rbox(name, size, mat, bevel=0.35, segments=3):
-    bpy.ops.mesh.primitive_cube_add(size=1, location=(0, 0, 0))
-    ob = bpy.context.active_object
-    ob.name = name
-    ob.scale = size
-    bpy.ops.object.transform_apply(scale=True, rotation=True, location=False)
-    bev = ob.modifiers.new('Bevel', 'BEVEL'); bev.width = min(size) * bevel; bev.segments = segments
-    bpy.ops.object.modifier_apply(modifier='Bevel')
-    ob.data.materials.append(material(mat))
-    ob.data.shade_smooth()
-    return ob
-
-
-def frame(at, normal, along):
-    """matrix with z along normal and x along `along` (projected), placed at `at`"""
-    n = normal.normalized()
-    ax = (along - n * along.dot(n)).normalized()
-    ay = n.cross(ax)
-    M = Matrix((ax, ay, n)).transposed().to_4x4()
-    M.translation = at
-    return M
-
-
-def place(ob, M):
-    ob.data.transform(M)
-    return ob
-
-
-def cylinder(name, radius, depth, mat, verts=24, bevel=0.0):
-    bpy.ops.mesh.primitive_cylinder_add(vertices=verts, radius=radius, depth=depth, location=(0, 0, depth / 2))
-    ob = bpy.context.active_object; ob.name = name
-    bpy.ops.object.transform_apply(location=True)
-    if bevel:
-        b = ob.modifiers.new('B', 'BEVEL'); b.width = bevel; b.segments = 2
-        bpy.ops.object.modifier_apply(modifier='B')
-    ob.data.materials.append(material(mat))
-    ob.data.shade_smooth()
-    return ob
-
-
-bm = bmesh.new(); bm.from_mesh(shell.data); shell_bvh = BVHTree.FromBMesh(bm); bm.free()
-
-
-def on_shell(target, lift=0.0):
-    """project a point onto the outer shell, along the ray from the origin
-    (over a hole in the shell, the nearest point of the shell instead)"""
-    d = target.normalized()
-    hit = shell_bvh.ray_cast(d * 0.4, -d)
-    if hit[0] is None or hit[0].dot(d) < 0:
-        hit = shell_bvh.find_nearest(target)
-    return hit[0] + hit[1] * lift, hit[1]
-
-
-def on_shell_dir(origin, direction, lift=0.0, dist=0.32):
-    hit = shell_bvh.ray_cast(origin, direction, dist)
-    return (hit[0] + hit[1] * lift, hit[1]) if hit[0] is not None else (None, None)
-
-
-# ─── rubber trim on the face opening and bottom edge ───────────────────
-# U-channel over the shell edge, stopping where the rear bumper takes over
-BUMPER_Y = 0.055
-segs, cur = [], []
-for p, n in zip(trim_path, trim_norm):
-    if p.y < BUMPER_Y + 0.004 or p.z > -0.08:
-        cur.append((p, n))
-    elif cur:
-        segs.append(cur); cur = []
-if cur:
-    if segs and (segs[0][0][0] - cur[-1][0]).length < 0.01:
-        segs[0] = cur + segs[0]
-    else:
-        segs.append(cur)
-for i, sg in enumerate(segs):
-    if len(sg) < 6:
-        continue
-    pts = [p - n * (SHELL_T * 0.5) for p, n in sg]
-    closed = (pts[0] - pts[-1]).length < 0.006 and len(segs) == 1
-    for _ in range(3):
-        pts = [pts[0]] + [(pts[k - 1] + pts[k] * 2 + pts[k + 1]) / 4 for k in range(1, len(pts) - 1)] + [pts[-1]]
-    tube(f'Trim{i}', pts, 0.0025, 'trim', cyclic=closed, res=3)
-
-
-# ─── rear bumper ───────────────────────────────────────────────────────
-def edge_point(phi):
-    """bottom edge of the shell at azimuth phi (0 = straight back)"""
-    lo, hi = -1.2, 0.3
+def shell_x(y, z):
+    lo, hi = 0.0, .16
     for _ in range(40):
-        e = (lo + hi) / 2
-        o = Vector((math.sin(phi) * math.cos(e), math.cos(phi) * math.cos(e), math.sin(e)))
-        p = surf(o)
-        lo, hi = (lo, e) if f_bottom(p) > 0 else (e, hi)
-    return e
-
-
-def build_bumper():
-    COLS, ROWS = 72, 7
-    H = 0.022                                  # height up the shell
-    phis = []
-    # azimuth range: from where the bottom edge passes y = BUMPER_Y on each side
-    lim = 1.2
-    for _ in range(30):
-        e = edge_point(lim)
-        p = surf(Vector((math.sin(lim) * math.cos(e), math.cos(lim) * math.cos(e), math.sin(e))))
-        lim += 0.02 if p.y > BUMPER_Y else -0.02
-    verts, uvs = [], []
-    for i in range(COLS):
-        t = i / (COLS - 1)
-        phi = (t * 2 - 1) * lim
-        e0 = edge_point(phi)
-        # ends of the bumper roll off: shorter and thinner
-        endk = smooth(0.0, 0.08, min(t, 1 - t))
-        col = []
-        e = e0
-        # march up the surface to the strip height
-        pts = []
-        prev = surf(Vector((math.sin(phi) * math.cos(e), math.cos(phi) * math.cos(e), math.sin(e))))
-        dist = 0.0
-        target = H * lerp(0.55, 1.0, endk)
-        k = 0
-        while dist < target and k < 400:
-            e += 0.002
-            q = surf(Vector((math.sin(phi) * math.cos(e), math.cos(phi) * math.cos(e), math.sin(e))))
-            dist += (q - prev).length; prev = q; k += 1
-        e1 = e
-        for j in range(ROWS):
-            h = j / (ROWS - 1)                 # 0 bottom, 1 top
-            ee = lerp(e0, e1, h)
-            o = Vector((math.sin(phi) * math.cos(ee), math.cos(phi) * math.cos(ee), math.sin(ee)))
-            p = surf(o)
-            n = p.normalized()
-            # the lower edge flares outward and hangs a little below the shell
-            out = 0.0012 + 0.0030 * (1 - h) ** 1.8 * endk
-            down = 0.0015 * (1 - h) ** 3 * endk
-            verts.append(p + n * out - P(0, 0, down))
-            uvs.append((t, h))
-    faces = [(i * ROWS + j, i * ROWS + j + 1, (i + 1) * ROWS + j + 1, (i + 1) * ROWS + j)
-             for i in range(COLS - 1) for j in range(ROWS - 1)]
-    ob = mesh_object('RearBumper', verts, faces, 'backplate', uvs=uvs)
-    # orientation: outward
-    me = ob.data
-    me.update()
-    c = sum((v.co for v in me.vertices), Vector()) / len(me.vertices)
-    if me.polygons[len(me.polygons) // 2].normal.dot(me.polygons[len(me.polygons) // 2].center) < 0:
-        for poly in me.polygons:
-            poly.flip()
-    sol = ob.modifiers.new('S', 'SOLIDIFY'); sol.thickness = 0.0035; sol.offset = -1
-    select_only(ob); bpy.ops.object.modifier_apply(modifier='S')
-    ob.data.shade_smooth()
-    return ob
-
-
-bumper = build_bumper()
-
-
-# ─── Riddell nameplate bumper above the brow ───────────────────────────
-def rounded_trapezoid(hw_bot, hw_top, z0, z1, r_top, r_bot, n=10):
-    """outline (x, z), counter-clockwise seen from the front"""
-    pts = []
-    def arc(cx, cz, r, a0, a1):
-        for k in range(n + 1):
-            a = lerp(a0, a1, k / n)
-            pts.append((cx + r * math.cos(a), cz + r * math.sin(a)))
-    # corner arcs; the straight sides connect them
-    corners = [(hw_bot - r_bot, z0 + r_bot, r_bot, -math.pi / 2, 0.0),
-               (hw_top - r_top, z1 - r_top, r_top, 0.0, math.pi / 2),
-               (-hw_top + r_top, z1 - r_top, r_top, math.pi / 2, math.pi),
-               (-hw_bot + r_bot, z0 + r_bot, r_bot, math.pi, 1.5 * math.pi)]
-    for cx, cz, r, a0, a1 in corners:
-        arc(cx, cz, r, a0, a1)
-    # even spacing so the long straight edges follow the shell too
-    loop = [Vector((x, z, 0)) for x, z in pts] + [Vector((pts[0][0], pts[0][1], 0))]
-    out = resample(loop, 0.0025)[:-1]
-    return [(q.x, q.y) for q in out]
-
-
-def plate_on_shell(name, outline, mat, thick_fn, rings=6, dirn=Vector((0, 1, 0))):
-    """a plate whose back follows the shell, built from a 2D outline (x, z) projected along dirn"""
-    cx = sum(q[0] for q in outline) / len(outline); cz = sum(q[1] for q in outline) / len(outline)
-    xs = [q[0] for q in outline]; zs = [q[1] for q in outline]
-    x0, x1, z0, z1 = min(xs), max(xs), min(zs), max(zs)
-    N = len(outline)
-    verts, uvs, faces = [], [], []
-    grid = []
-    for j in range(rings + 1):
-        t = j / rings
-        row = []
-        for k in range(N if j else 1):
-            if j == 0:
-                q = (cx, cz)
-            else:
-                q = (cx + (outline[k][0] - cx) * t, cz + (outline[k][1] - cz) * t)
-            hit, n = on_shell_dir(Vector((q[0], -0.4, q[1])), dirn)
-            if hit is None:
-                hit, n = Vector((q[0], -0.15, q[1])), Vector((0, -1, 0))
-            u, v = (q[0] - x0) / (x1 - x0), (q[1] - z0) / (z1 - z0)
-            row.append(len(verts))
-            verts.append(hit + n * thick_fn(u, v)); uvs.append((u, v))
-        grid.append(row)
-    for k in range(N):
-        faces.append((grid[0][0], grid[1][k], grid[1][(k + 1) % N]))
-    for j in range(1, rings):
-        for k in range(N):
-            a, b = grid[j][k], grid[j][(k + 1) % N]
-            c, d = grid[j + 1][(k + 1) % N], grid[j + 1][k]
-            faces.append((a, d, c, b))
-    # side wall down to the shell
-    rim = grid[rings]
-    base = []
-    for k in range(N):
-        q = outline[k]
-        hit, n = on_shell_dir(Vector((q[0], -0.4, q[1])), dirn)
-        if hit is None:
-            hit, n = Vector((q[0], -0.15, q[1])), Vector((0, -1, 0))
-        base.append(len(verts)); verts.append(hit - n * 0.001); uvs.append((0.0, 0.0))
-    for k in range(N):
-        faces.append((rim[k], base[k], base[(k + 1) % N], rim[(k + 1) % N]))
-    ob = mesh_object(name, verts, faces, mat, uvs=uvs)
-    me = ob.data; me.update()
-    # outward-facing check on the centre fan
-    if me.polygons[0].normal.y > 0:
-        for poly in me.polygons:
-            poly.flip()
-    bev = ob.modifiers.new('B', 'BEVEL'); bev.width = 0.0012; bev.segments = 2; bev.limit_method = 'ANGLE'
-    select_only(ob); bpy.ops.object.modifier_apply(modifier='B')
-    ob.data.shade_smooth()
-    return ob
-
-
-np_outline = rounded_trapezoid(0.056, 0.046, BROW_Z + 0.0025, NP_TOP, 0.012, 0.003)
-# the bumper is thickest in the middle and thins toward its ends
-nameplate = plate_on_shell('Nameplate', np_outline, 'bumper',
-                           lambda u, v: lerp(0.0062, 0.0048, v) * (1 - 0.5 * smooth(0.55, 1.0, abs(2 * u - 1))))
-
-# hard surface the facemask is fitted against: the finished shell and the bumper
-_hard_v, _hard_f = [], []
-for ob in (shell, nameplate):
-    for v in ob.data.vertices:
-        _hard_v.append(v.co.copy())
-    off = len(_hard_v) - len(ob.data.vertices)
-    for poly in ob.data.polygons:
-        _hard_f.append([off + i for i in poly.vertices])
-HARD = BVHTree.FromPolygons(_hard_v, _hard_f)
-
-
-def hard_dist(q):
-    """signed distance from q to the shell/bumper surface (negative inside)"""
-    hit, n, _, d = HARD.find_nearest(q)
-    if hit is None:
-        return 1.0, q, Vector((0, 0, 1))
-    return (d if (q - hit).dot(n) >= 0 else -d), hit, n
-
-
-# ─── SpeedFlex facemasks ───────────────────────────────────────────────
-# Traced from Riddell's orthographic renders of the SF-2BD-SW (front, side,
-# 3/4). Points are (X, Y, Z) in render pixels: X from the front view (out from
-# the centre line), Y and Z from the side view (Y back from the front, Z down).
-# Both renders share one scale. The frame is a single bar per side: the top
-# bar across the brow steps down round the corner of the face opening, runs
-# back above the temple to the "horn", drops through the upper clip, swings
-# forward and down the S-shaped side to the nose-bar junction, back to the
-# lower corner in the lower clip and forward again as the chin bar.
-MR = 0.0034            # 6.8 mm bar (1/4" + powder coat)
-TOP_GAP = 0.003        # top bar to bumper/shell, surface to surface
-CLIP_BAR_H = 0.0064    # bar centre above the shell where a clip holds it
-MASK_S = 0.000275      # m per render pixel (frame width at the horns = shell width at the temples)
-MASK_Z0 = 0.045        # top bar centre height: across the lower third of the nameplate bumper
-PX_Y0, PX_Z0 = 400, 238
-
-FRAME_PX = [(0, 400, 238), (150, 437, 238), (300, 525, 240), (362, 585, 270), (418, 708, 254),
-            (470, 830, 240), (488, 893, 345), (450, 782, 440), (425, 742, 560), (418, 760, 600),
-            (410, 800, 665), (403, 855, 750), (365, 720, 835), (300, 657, 865), (230, 581, 895),
-            (150, 506, 925), (0, 430, 945)]
-FRAME_TOP_END = 5      # FRAME_PX[:6] is the top bar (fitted to the bumper and shell)
-UPPER_CLIP_PX = (481, 867, 303)   # on the drop from the horn
-LOWER_CLIP_PX = (403, 855, 750)   # the lower corner
-EYE_PX = [(0, 380, 292), (300, 470, 305), (425, 625, 327)]
-BRIDGE_PX = [(0, 400, 238), (0, 368, 265), (0, 380, 292)]
-POST_PX = [(428, 625, 282), (420, 628, 330), (390, 633, 450), (355, 640, 600), (315, 645, 720), (262, 655, 880)]
-NOSE_PX = [(0, 330, 642), (100, 355, 640), (200, 450, 632), (300, 590, 620), (350, 690, 612), (418, 760, 606),
-           (450, 768, 605)]
-STUB_PX = [(340, 640, 688), (410, 760, 670), (450, 805, 665)]
-LOWV_PX = [(175, 340, 632), (150, 375, 780), (130, 425, 935)]
-EYEGUARD_PX = [(175, 432, 298), (175, 424, 465), (175, 426, 634)]
-
-
-def px(q, y0):
-    X, Y, Z = q
-    return P(X * MASK_S, y0 + (Y - PX_Y0) * MASK_S, MASK_Z0 - (Z - PX_Z0) * MASK_S)
-
-
-def mirror(pts):
-    return [P(-q.x, q.y, q.z) for q in pts]
-
-
-def fillet(pts, R):
-    """polyline with every corner rounded to radius R (bent bar stock)"""
-    if len(pts) < 3:
-        return list(pts)
-    out = [pts[0]]
-    for a, b, c in zip(pts, pts[1:], pts[2:]):
-        u, w = (a - b), (c - b)
-        la, lc = u.length, w.length
-        u.normalize(); w.normalize()
-        ang = math.acos(max(-1.0, min(1.0, u.dot(w))))
-        if ang > math.pi - 0.02:
-            out.append(b); continue
-        t = min(R / math.tan(ang / 2), la * 0.45, lc * 0.45)
-        p0, p1 = b + u * t, b + w * t
-        # quadratic Bezier through the corner: close to an arc, tangent at both ends
-        for k in range(9):
-            s = k / 8
-            out.append(p0 * (1 - s) ** 2 + b * 2 * s * (1 - s) + p1 * s * s)
-    out.append(pts[-1])
-    return out
-
-
-def resample(pts, step):
-    out = [pts[0]]
-    acc = 0.0
-    for a, b in zip(pts, pts[1:]):
-        seg = (b - a).length
-        while acc + seg >= step:
-            t = (step - acc) / seg
-            a = a.lerp(b, t)
-            out.append(a)
-            seg = (b - a).length
-            acc = 0.0
-        acc += seg
-    if (out[-1] - pts[-1]).length > step * 0.3:
-        out.append(pts[-1])
-    else:
-        out[-1] = pts[-1]
-    return out
-
-
-def fair(pts, n=3, keep_ends=True):
-    for _ in range(n):
-        pts = [pts[0]] + [(pts[i - 1] + pts[i] * 2 + pts[i + 1]) / 4 for i in range(1, len(pts) - 1)] + [pts[-1]]
-    return pts
-
-
-def solve_top(q, gap, check=True):
-    """move a top-bar point horizontally toward the z axis until the bar sits
-    `gap` off the bumper/shell (surface to surface); None over the opening"""
-    d = Vector((q.x, q.y, 0.0))
-    if d.length < 1e-6:
-        return None
-    d.normalize()
-    axis = P(0, 0, q.z)
-    hit = HARD.ray_cast(axis + d * 0.4, -d, 0.4)
-    if hit[0] is None:
-        return None
-    ts = (hit[0] - axis).dot(d)
-    t_trace = (q - axis).dot(d)
-    if check and (t_trace - ts > 0.03 or ts - t_trace > 0.025):
-        return None                  # the ray went through the face opening
-    want = MR + gap
-    lo, hi = ts, ts + 0.04
-    for _ in range(30):
-        mid = (lo + hi) / 2
-        lo, hi = (mid, hi) if hard_dist(axis + d * mid)[0] < want else (lo, mid)
-    return axis + d * ((lo + hi) / 2)
-
-
-def on_hard(q, lift):
-    s, hit, n = hard_dist(q)
-    return hit + n * lift, n
-
-
-def trace_bars(style, y0):
-    """the traced bars of one mask style, filleted and resampled (2 mm)"""
-    def half(pxs, R=0.008):
-        return fillet([px(q, y0) for q in pxs], R)
-
-    bars = {}
-    fr = resample(half(FRAME_PX, 0.0075), 0.002)
-    # one closed loop: top centre → +x side → chin centre → -x side → (top centre)
-    bars['frame'] = fr + list(reversed(mirror(fr)))[1:-1]
-    eye = resample(half(EYE_PX, 0.02), 0.002)
-    bars['eye'] = list(reversed(eye))[:-1] + mirror(eye)
-    bars['bridge'] = resample(half(BRIDGE_PX, 0.012), 0.002)
-    post = resample(half(POST_PX, 0.01), 0.002)
-    bars['postL'], bars['postR'] = post, mirror(post)
-    nose = resample(half(NOSE_PX, 0.02), 0.002)
-    bars['nose'] = list(reversed(nose))[:-1] + mirror(nose)
-    stub = resample(half(STUB_PX, 0.01), 0.002)
-    bars['stubL'], bars['stubR'] = stub, mirror(stub)
-    if style in ('2BD', '2EG'):
-        lv = resample(half(LOWV_PX, 0.02), 0.002)
-        bars['lowvL'], bars['lowvR'] = lv, mirror(lv)
-    if style == '2EG':
-        eg = resample(half(EYEGUARD_PX, 0.02), 0.002)
-        bars['guardL'], bars['guardR'] = eg, mirror(eg)
-    if style == '3BD':
-        # lineman cage: two more bars between the posts below the nose bar and
-        # a centre bar from the nose bar to the chin bar; inner verticals stay
-        lv = resample(half(LOWV_PX, 0.02), 0.002)
-        bars['lowvL'], bars['lowvR'] = lv, mirror(lv)
-        for k, Z in enumerate((702, 775)):
-            yc = 330 + (Z - 642) * 0.26
-            xp = 355 - (Z - 600) * (40 / 120)
-            ypost = 640 + (Z - 600) * 0.05
-            pts = [(xp * f, yc + (ypost - yc) * f ** 2.2, Z - 6 * (1 - f)) for f in (0, 0.25, 0.5, 0.75, 0.9, 1.0)]
-            h = resample(half(pts, 0.02), 0.002)
-            bars[f'cage{k}'] = list(reversed(h))[:-1] + mirror(h)
-        bars['centre'] = resample(half([(0, 330, 642), (0, 372, 790), (0, 430, 945)], 0.02), 0.002)
-    return bars
-
-
-def build_mask(style):
-    tag = f'M{style}_'
-    # place the trace so its top bar centre sits TOP_GAP off the bumper
-    front = solve_top(P(0, -0.25, MASK_Z0), TOP_GAP, check=False)
-    y0 = front.y
-    bars = trace_bars(style, y0)
-    fr = bars['frame']
-    horn = px(FRAME_PX[FRAME_TOP_END], y0)
-    top_ids = [i for i, q in enumerate(fr) if q.y <= horn.y + 1e-4 and q.z >= horn.z - 0.012
-               and q.z > px(FRAME_PX[7], y0).z + 0.01]
-    # 1. the top bar: solved against the bumper and shell sample by sample,
-    # then faired and kept at least 2 mm off
-    solved = {}
-    for i in top_ids:
-        if fr[i].x >= -1e-6:          # +x half; the -x half mirrors it
-            s = solve_top(fr[i], TOP_GAP)
-            if s is not None:
-                solved[i] = s
-    ids = sorted(solved)
-    # drop outliers (a solve that caught the end of the bumper), then fair
-    # along the bar, never closer than 85% of the gap
-    for i in ids:
-        a, b = solved.get(i - 2), solved.get(i + 2)
-        if a is not None and b is not None and (solved[i] - (a + b) / 2).length > 0.0012:
-            solved[i] = (a + b) / 2
-    for _ in range(20):
-        new = {}
-        for i in ids:
-            a, b = solved.get(i - 1), solved.get(i + 1)
-            new[i] = (a + solved[i] * 2 + b) / 4 if a is not None and b is not None else solved[i]
-        for i in ids:
-            q = new[i]
-            sd, hit, n = hard_dist(q)
-            if sd < MR + TOP_GAP * 0.85:
-                q = hit + n * (MR + TOP_GAP * 0.85)
-            solved[i] = q
-    for i in top_ids:
-        if fr[i].x < -1e-6:
-            m = P(-fr[i].x, fr[i].y, fr[i].z)
-            k = min(ids, key=lambda j: (fr[j] - m).length)
-            if (fr[k] - m).length < 0.003:
-                q = solved[k]
-                solved[i] = P(-q.x, q.y, q.z)
-    ids = sorted(solved)
-    # 2. the clips: the frame drops into the upper clip at the temple and sits in
-    # the lower clip at its lower corner, both CLIP_BAR_H off the shell
-    clips = []
-    anchors, disp = [], []
-    for side in (1, -1):
-        for key, pxq in (('Hi', UPPER_CLIP_PX), ('Lo', LOWER_CLIP_PX)):
-            q = px(pxq, y0)
-            if side < 0:
-                q = P(-q.x, q.y, q.z)
-            tgt, n = on_hard(q, CLIP_BAR_H)
-            # nearest frame sample is the one the clip holds
-            j = min(range(len(fr)), key=lambda k: (fr[k] - q).length)
-            anchors.append(fr[j].copy()); disp.append(tgt - fr[j])
-            clips.append((key, side, tgt, n, j))
-    for i in ids[::3]:
-        anchors.append(fr[i].copy()); disp.append(solved[i] - fr[i])
-    # 3. everything follows through a smooth thin-plate field, so the welds
-    # stay joined and the bars keep their traced shape
-    from scipy.interpolate import RBFInterpolator
-    import numpy as np
-    rbf = RBFInterpolator(np.array([tuple(a) for a in anchors]), np.array([tuple(d) for d in disp]),
-                          kernel='thin_plate_spline', smoothing=1e-9)
-
-    def warp(pts):
-        if not pts:
-            return pts
-        D = rbf(np.array([tuple(q) for q in pts]))
-        return [q + Vector(tuple(d)) for q, d in zip(pts, D)]
-
-    for name in bars:
-        bars[name] = warp(bars[name])
-    fr = bars['frame']
-    for i in ids:
-        fr[i] = solved[i]
-    for key, side, tgt, n, j in clips:
-        fr[j] = tgt
-    bars['frame'] = fair(fr, 2)
-    # 4. nothing may sink into the shell (outside the clips): push out, fair the push
-    clip_pts = [tgt for _, _, tgt, _, _ in clips]
-    for name, pts in bars.items():
-        for _ in range(6):
-            push = []
-            for q in pts:
-                if min((q - c).length for c in clip_pts) < 0.014:
-                    push.append(Vector((0, 0, 0))); continue
-                hit, _, _, dist = HARD.find_nearest(q)
-                need = MR + 0.0028          # room for a chin strap under the bar
-                # away from the nearest surface point (the face normal is no
-                # guide at the open edges of the shell)
-                push.append((q - hit).normalized() * (need - dist) if dist < need else Vector((0, 0, 0)))
-            if max(p.length for p in push) < 1e-5:
-                break
-            push = fair(push, 2)
-            pts = [q + p for q, p in zip(pts, push)]
-        bars[name] = pts
-    # 5. the "SW" stubs and the nose-bar ends run out until they touch the jaw extension
-    for name in ('stubL', 'stubR'):
-        bars[name] = run_to_shell(bars[name])
-    nose = bars['nose']
-    bars['nose'] = list(reversed(run_to_shell(list(reversed(run_to_shell(nose))))))
-    return bars, clips
-
-
-def run_to_shell(pts, max_ext=0.02):
-    """extend (or trim) the last end of a bar along its direction until the bar touches the shell"""
-    d = (pts[-1] - pts[-3]).normalized()
-    q = pts[-1]
-    if hard_dist(q)[0] < MR:
-        while len(pts) > 4 and hard_dist(pts[-2])[0] < MR:
-            pts = pts[:-1]
-        return pts
-    ext = []
-    for k in range(1, int(max_ext / 0.001)):
-        r = q + d * (k * 0.001)
-        ext.append(r)
-        if hard_dist(r)[0] < MR + 0.0002:
-            break
-    else:
-        return pts
-    return pts + ext[1::2] + [ext[-1]]
-
-
-def top_clearance(bars, clips):
-    """surface-to-surface distance from the top bar to the bumper/shell"""
-    horn_z = min(c[2].z for c in clips if c[0] == 'Hi') + 0.012
-    ds = []
-    for q in bars['frame']:
-        if q.z > horn_z and q.y < max(c[2].y for c in clips if c[0] == 'Hi') + 0.005:
-            sd = hard_dist(q)[0] - MR
-            if sd < 0.02:
-                ds.append(sd)
-    return ds
-
-
-WELDS = [('bridge', 'frame'), ('bridge', 'eye'), ('eye', 'postL'), ('eye', 'postR'), ('postL', 'frame'),
-         ('postR', 'frame'), ('nose', 'postL'), ('nose', 'postR'), ('nose', 'frame'), ('stubL', 'postL'),
-         ('stubR', 'postR'), ('stubL', 'frame'), ('stubR', 'frame'), ('lowvL', 'nose'), ('lowvR', 'nose'),
-         ('lowvL', 'frame'), ('lowvR', 'frame'), ('guardL', 'eye'), ('guardR', 'eye'), ('guardL', 'nose'),
-         ('guardR', 'nose'), ('centre', 'nose'), ('centre', 'frame'), ('cage0', 'postL'), ('cage0', 'postR'),
-         ('cage1', 'postL'), ('cage1', 'postR'), ('cage0', 'lowvL'), ('cage0', 'lowvR'), ('cage1', 'lowvL'),
-         ('cage1', 'lowvR'), ('centre', 'cage0'), ('centre', 'cage1')]
-
-
-def snap_welds(bars):
-    """where two bars meet, pull the lighter bar onto the other (blended back
-    along it) so every joint really touches; return the weld positions"""
-    import numpy as np
-    welds = []
-    for a, b in WELDS:
-        if a not in bars or b not in bars:
-            continue
-        A, B = bars[a], bars[b]
-        Bn = np.array([tuple(q) for q in B])
-        best = None
-        for i, q in enumerate(A):
-            d = np.linalg.norm(Bn - np.array(tuple(q)), axis=1)
-            j = int(d.argmin())
-            if best is None or d[j] < best[0]:
-                best = (d[j], i, j)
-        dist, i, j = best
-        if dist > 0.03:
-            continue
-        # a bar that ends on another stops there (no tail past the joint)
-        if 0 < i < len(A) - 1 and min(i, len(A) - 1 - i) < len(A) * 0.2:
-            tail_end = i > len(A) / 2
-            A = A[:i + 1] if tail_end else A[i:]
-            i = len(A) - 1 if tail_end else 0
-            bars[a] = A
-        # crossings: within 2 bar radii; ends: pull A's point onto B
-        # an end meets the other bar's centre line; crossing bars sit on each other
-        want = 0.0 if i in (0, len(A) - 1) else MR * 1.8
-        if dist > want + 1e-4:
-            delta = (B[j] - A[i]) * (1 - want / dist)
-            # arc length from i
-            acc = [0.0] * len(A)
-            for k in range(i + 1, len(A)):
-                acc[k] = acc[k - 1] + (A[k] - A[k - 1]).length
-            for k in range(i - 1, -1, -1):
-                acc[k] = acc[k + 1] + (A[k] - A[k + 1]).length
-            A = [q + delta * (1 - smooth(0.0, 0.035, acc[k])) for k, q in enumerate(A)]
-            bars[a] = A
-        welds.append((A[i] + B[j]) / 2)
-    return welds
-
-
-def end_cap(name, at, d, mat):
-    """rounded end on a cut bar"""
-    return blob(name, at, (MR, MR, MR), mat, n=2.0, seg=12, rings=8)
-
-
-MASK_STYLES = ('2BD', '2EG', '3BD')
-mask_parts = []
-mask_info = {}
-for st in MASK_STYLES:
-    bars, clips = build_mask(st)
-    welds = snap_welds(bars)
-    tag = f'M{st}_'
-    for name, pts in bars.items():
-        pts = [pts[0]] + pts[1:-1:2] + [pts[-1]] if len(pts) > 40 else pts   # 4 mm along the bar is plenty
-        loop = name == 'frame'
-        mask_parts.append(tube(f'{tag}{name}', pts, MR, 'mask', cyclic=loop, res=3))
-        if not loop:
-            for k, (e, e2) in enumerate(((pts[0], pts[1]), (pts[-1], pts[-2]))):
-                mask_parts.append(end_cap(f'{tag}{name}_end{k}', e, e - e2, 'mask'))
-    for i, w in enumerate(welds):
-        mask_parts.append(blob(f'{tag}weld{i}', w, (MR * 1.35, MR * 1.35, MR * 1.35), 'mask', n=2.0, seg=12, rings=8))
-    mask_info[st] = (bars, clips)
-    ds = top_clearance(bars, clips)
-    tick(f'mask {st}: top bar clearance min {min(ds) * 1000:.2f} mm, max {max(ds) * 1000:.2f} mm over {len(ds)} samples')
-TOP_CLEARANCE = top_clearance(*mask_info['2BD'])
-if os.environ.get('HELMET_DEBUG'):
-    json.dump({st: {'bars': {k: [tuple(q) for q in v] for k, v in mask_info[st][0].items()},
-                    'clips': [(c[0], c[1], tuple(c[2]), tuple(c[3])) for c in mask_info[st][1]]}
-               for st in MASK_STYLES} | {'y0': solve_top(P(0, -0.25, MASK_Z0), TOP_GAP, check=False).y},
-              open(os.path.join(args.out, 'mask_debug.json'), 'w'))
-
-
-# ─── quick-release clips ───────────────────────────────────────────────
-# Clear polycarbonate housings moulded round the bar, ~46 x 26 mm, the base
-# following the shell, the chrome release button toward the front end and the
-# bar held in a channel across the rear end.
-clips = []
-CLIP_L, CLIP_W, CLIP_H = 0.048, 0.026, 0.0118
-CLIP_BAR_AT = 0.0115   # bar centre this far in from the housing's rear end
-
-
-def qr_clip(name, bar_at, n, along):
-    """housing whose rear end wraps the bar at bar_at"""
-    n = n.normalized()
-    ax = (along - n * along.dot(n)).normalized()
-    ay = n.cross(ax)
-    base_c = bar_at - n * CLIP_BAR_H + ax * (CLIP_L / 2 - CLIP_BAR_AT)
-    # footprint: rounded rectangle, projected onto the shell along -n
-    NU, NV, RINGS = 40, 1, 7
-    outline = []
-    rr = 0.0085
-    hx, hy = CLIP_L / 2, CLIP_W / 2
-    for k in range(64):
-        a = 2 * math.pi * k / 64
-        c, s = math.cos(a), math.sin(a)
-        # superellipse footprint, squarer along its length
-        e = 4.0
-        r = (abs(c / hx) ** e + abs(s / hy) ** e) ** (-1 / e)
-        outline.append((c * r, s * r))
-    verts, faces = [], []
-    grid = []
-    for j in range(RINGS + 1):
-        t = j / RINGS
-        row = []
-        for k in range(len(outline) if j else 1):
-            u, v = (0.0, 0.0) if j == 0 else (outline[k][0] * t, outline[k][1] * t)
-            q = base_c + ax * u + ay * v
-            hit, hn, _, _ = shell_bvh.find_nearest(q)
-            if hit is None:
-                hit, hn = q, n
-            # flat-topped dome with rounded shoulders; the rear third, where the
-            # bar runs through, stands a little taller
-            rear = smooth(0.1, 0.6, -u / hx)
-            h = CLIP_H * (1 - t ** 8) ** 0.5 * (0.84 + 0.16 * rear)
-            row.append(len(verts)); verts.append(hit + hn * h)
-        grid.append(row)
-    N = len(outline)
-    for k in range(N):
-        faces.append((grid[0][0], grid[1][k], grid[1][(k + 1) % N]))
-    for j in range(1, RINGS):
-        for k in range(N):
-            faces.append((grid[j][k], grid[j + 1][k], grid[j + 1][(k + 1) % N], grid[j][(k + 1) % N]))
-    rim = grid[RINGS]
-    base = []
-    for k in range(N):
-        q = verts[rim[k]]
-        hit, hn, _, _ = shell_bvh.find_nearest(q)
-        base.append(len(verts)); verts.append(hit - hn * 0.0006)
-    for k in range(N):
-        faces.append((rim[k], base[k], base[(k + 1) % N], rim[(k + 1) % N]))
-    housing = mesh_object(name, verts, faces, 'clip')
-    me = housing.data; me.update()
-    if me.polygons[0].normal.dot(n) < 0:
-        for poly in me.polygons:
-            poly.flip()
-    housing.data.shade_smooth()
-    top = base_c + n * (CLIP_H * 0.86)
-    btn_at = top + ax * 0.007
-    hit, hn, _, _ = shell_bvh.find_nearest(btn_at)
-    btn_at = hit + hn * (CLIP_H * 0.84)
-    btn = cylinder(name + '_btn', 0.0052, 0.0022, 'button', verts=28, bevel=0.0007)
-    place(btn, frame(btn_at, hn, ax))
-    pin = cylinder(name + '_pin', 0.0016, 0.0010, 'clipscrew', verts=16)
-    place(pin, frame(btn_at + hn * 0.0022, hn, ax))
-    ring = cylinder(name + '_base', 0.0068, 0.0010, 'clipscrew', verts=24)
-    place(ring, frame(btn_at - hn * 0.0006, hn, ax))
-    return [housing, btn, pin, ring]
-
-
-bars0, clips0 = mask_info['2BD']
-for key, side, tgt, n, j in clips0:
-    along = P(0, -1, -0.12) if key == 'Hi' else P(0, -1, 0.3)
-    clips += qr_clip(f'Clip{key}{side}', tgt, n, along)
-hi_at = next(c[2] for c in clips0 if c[0] == 'Hi' and c[1] == 1)
-lo_at = next(c[2] for c in clips0 if c[0] == 'Lo' and c[1] == 1)
-
-
-# ─── chin strap ────────────────────────────────────────────────────────
-# The hard cup is small and wraps the chin (chin at y -0.104, z -0.134): its
-# front sits ~1 cm off the chin, 4 cm behind the chin bar, and its lower edge
-# hides behind the chin bar in the front view.
-CUP_C = P(0, -0.080, -0.1325)           # centre of the cup's curvature
-
-
-CUP_A, CUP_ZH, CUP_N = 1.22, 0.0205, 2.8          # angular half-width, half-height, outline roundness
-CUP_HOLES = ((-0.34, -0.006, 0.21, 0.0062), (0.34, -0.006, 0.21, 0.0062))   # (a, z, ra, rz)
-
-
-def cup_point(a, z, inset):
-    rx, ry = 0.041 - inset, 0.035 - inset
-    # the lower edge tucks under the chin, the upper edge leans back a little
-    curl = 0.36 * (min(z, 0) ** 2) / 0.03 + 0.10 * (max(z, 0) ** 2) / 0.03
-    return P(math.sin(a) * rx, -math.cos(a) * ry + curl, z) + CUP_C
-
-
-def cup_sheet(name, mat, inset, holes):
-    """the hard cup: a rounded, chin-wrapping shell with two oval vents"""
-    NA, NZ = 96, 44
-    bm = bmesh.new()
-    az = {}
-    grid = {}
-    for j in range(NZ + 1):
-        for i in range(NA + 1):
-            a = lerp(-CUP_A * 1.05, CUP_A * 1.05, i / NA); z = lerp(-CUP_ZH * 1.05, CUP_ZH * 1.05, j / NZ)
-            v = bm.verts.new(cup_point(a, z, inset)); az[v] = (a, z); grid[(i, j)] = v
-    outside = lambda a, z: abs(a / CUP_A) ** CUP_N + abs(z / CUP_ZH) ** CUP_N > 1
-    in_hole = lambda a, z: holes and any(((a - ha) / ra) ** 2 + ((z - hz) / rz) ** 2 < 1 for ha, hz, ra, rz in CUP_HOLES)
-    for j in range(NZ):
-        for i in range(NA):
-            vs = [grid[(i, j)], grid[(i, j + 1)], grid[(i + 1, j + 1)], grid[(i + 1, j)]]
-            if any(outside(*az[v]) or in_hole(*az[v]) for v in vs):
-                continue
-            bm.faces.new(vs)
-    bmesh.ops.delete(bm, geom=[v for v in bm.verts if not v.link_faces], context='VERTS')
-    # pull the jagged boundary onto the true outline / hole ellipses
-    for v in [v for v in bm.verts if v.is_boundary]:
-        a, z = az[v]
-        best = None
-        k = (abs(a / CUP_A) ** CUP_N + abs(z / CUP_ZH) ** CUP_N) ** (-1 / CUP_N)
-        cand = [(abs(k - 1), a * k, z * k)]
-        if holes:
-            for ha, hz, ra, rz in CUP_HOLES:
-                da, dz = a - ha, z - hz
-                r = math.hypot(da / ra, dz / rz) or 1e-6
-                cand.append((abs(r - 1) * 0.7, ha + da / r, hz + dz / r))
-        _, a2, z2 = min(cand)
-        v.co = cup_point(a2, z2, inset)
-    me = bpy.data.meshes.new(name); bm.to_mesh(me); bm.free()
-    ob = bpy.data.objects.new(name, me); bpy.context.collection.objects.link(ob)
-    ob.data.materials.append(material(mat))
-    me.update()
-    mid = max(me.polygons, key=lambda q: -abs(q.center.x) - abs(q.center.z - CUP_C.z))
-    if mid.normal.y > 0:
-        for poly in me.polygons:
-            poly.flip()
-    ob.data.shade_smooth()
-    return ob
-
-
-cup = cup_sheet('ChinCup', 'cup', 0.0, True)
-sol = cup.modifiers.new('S', 'SOLIDIFY'); sol.thickness = 0.003; sol.offset = -1
-bev = cup.modifiers.new('B', 'BEVEL'); bev.width = 0.0012; bev.segments = 2; bev.limit_method = 'ANGLE'
-select_only(cup); bpy.ops.object.modifier_apply(modifier='S'); bpy.ops.object.modifier_apply(modifier='B')
-cup.data.shade_smooth()
-cup_liner = cup_sheet('ChinCupLiner', 'cuppad', 0.0055, False)
-cup_rim = []
-straps = []
-up_out = lambda p: (p - P(0, -0.03, -0.05)).normalized()
-
-
-def ribbon(name, path, width, thick, mat, up_fn):
-    """flat strap following `path`, its face turned toward up_fn(point)"""
-    verts, faces = [], []
-    for i, p in enumerate(path):
-        t = (path[min(i + 1, len(path) - 1)] - path[max(i - 1, 0)]).normalized()
-        n = up_fn(p)
-        side = t.cross(n).normalized()
-        n = side.cross(t).normalized()
-        for a, b in ((-1, -1), (1, -1), (1, 1), (-1, 1)):
-            verts.append(p + side * (a * width / 2) + n * (b * thick / 2))
-    for i in range(len(path) - 1):
-        for k in range(4):
-            a, b = i * 4 + k, i * 4 + (k + 1) % 4
-            faces.append((a, b, b + 4, a + 4))
-    faces.append((0, 3, 2, 1)); m = (len(path) - 1) * 4; faces.append((m, m + 1, m + 2, m + 3))
-    return mesh_object(name, verts, faces, mat)
-
-
-def shell_normal_fn(p):
-    return on_shell(p)[1]
-
-
-hw_parts = []
-STRAP_LIFT = 0.0026
-for s in (1, -1):
-    sm = (lambda q: q) if s > 0 else (lambda q: P(-q.x, q.y, q.z))
-    # upper strap: cup → up the front of the jaw flap, under the temple clip → rocker → tail
-    # the rocker sits ~3 cm behind the temple clip, leaning back at the top
-    rk_top, _ = on_shell(sm(P(0.126, 0.019, 0.023)), 0.0)
-    rk_bot, _ = on_shell(sm(P(0.126, 0.004, -0.013)), 0.0)
-    rk_c, rk_n = on_shell((rk_top + rk_bot) / 2, 0.0)
-    # (under the mask frame, between the jaw vent and the temple clip)
-    path = [CUP_C + sm(P(0.037, -0.013, 0.012)), sm(P(0.074, -0.106, -0.096)),
-            on_shell(sm(P(0.118, -0.058, -0.060)), STRAP_LIFT)[0], on_shell(sm(P(0.127, -0.036, -0.011)), STRAP_LIFT)[0],
-            rk_c + rk_n * 0.0045, on_shell(sm(P(0.126, 0.025, 0.031)), 0.0025)[0]]
-    path = catmull(path, 8)
-    path = [on_shell(q, STRAP_LIFT)[0] if q.y > -0.066 and q.z > -0.09 else q for q in path]
-    straps.append(ribbon(f'StrapHi{s}', path, 0.017, 0.0018, 'strap', lambda p: on_shell(p)[1] if p.y > -0.1 else up_out(p)))
-    # rocker the upper strap threads through
-    rocker = rbox(f'Rocker{s}', (0.046, 0.0125, 0.0055), 'buckle', bevel=0.45)
-    place(rocker, frame(rk_c + rk_n * 0.0035, rk_n, rk_top - rk_bot))
-    hw_parts.append(rocker)
-    sc = cylinder(f'RockerScrew{s}', 0.0033, 0.0016, 'screw', verts=16, bevel=0.0004)
-    place(sc, frame(rk_bot + rk_n * 0.0062 + (rk_top - rk_bot).normalized() * 0.004, rk_n, P(0, 1, 0)))
-    hw_parts.append(sc)
-
-    # lower strap: cup → under the jaw → cam buckle at the bottom edge → ratchet strip → anchor
-    cb, cbn = on_shell(sm(P(0.121, -0.010, -0.119)), 0.0)
-    an, ann = on_shell(sm(P(0.125, 0.044, -0.086)), 0.0)
-    rs, rsn = on_shell(sm(P(0.125, 0.0, -0.106)), 0.0)
-    path = [CUP_C + sm(P(0.038, -0.013, -0.014)), sm(P(0.082, -0.100, -0.149)), sm(P(0.112, -0.052, -0.142)),
-            cb + cbn * 0.006]
-    path = catmull(path, 8)
-    straps.append(ribbon(f'StrapLo{s}', path, 0.017, 0.0018, 'strap', lambda p: up_out(p)))
-    cam = rbox(f'CamBuckle{s}', (0.030, 0.021, 0.008), 'buckle', bevel=0.3)
-    place(cam, frame(cb + cbn * 0.0055, cbn, an - cb))
-    hw_parts.append(cam)
-    rpath = [on_shell(cb.lerp(an, t), 0.0028)[0] for t in [0.12 + 0.88 * k / 10 for k in range(11)]]
-    straps.append(ribbon(f'Ratchet{s}', rpath, 0.014, 0.0016, 'ratchet', lambda p: on_shell(p)[1]))
-    anc = rbox(f'Anchor{s}', (0.022, 0.016, 0.006), 'buckle', bevel=0.4)
-    place(anc, frame(an + ann * 0.0035, ann, an - cb))
-    hw_parts.append(anc)
-    sc = cylinder(f'AnchorScrew{s}', 0.003, 0.0014, 'screw', verts=16, bevel=0.0004)
-    place(sc, frame(an + ann * 0.0068, ann, P(0, 1, 0)))
-    hw_parts.append(sc)
-
-    # jaw-pad port plug
-    pc, pn = on_shell(sm(P(0.12, PLUG[0][0], PLUG[0][1])), 0.0)
-    plug = cylinder(f'Plug{s}', PLUG[1], 0.0014, 'buckle', verts=24, bevel=0.0005)
-    place(plug, frame(pc - pn * 0.0002, pn, P(0, 1, 0)))
-    slot = rbox(f'PlugSlot{s}', (0.0062, 0.0011, 0.0006), 'liner', bevel=0.3, segments=1)
-    place(slot, frame(pc + pn * 0.0012, pn, P(0, 1, 0)))
-    hw_parts += [plug, slot]
-
-
-# ─── interior: liner, jaw pads, brow pad ───────────────────────────────
-inner = blob('Padding', (0, 0, 0), (1, 1, 1), 'pad', n=2.0, seg=128, rings=80)
-for v in inner.data.vertices:
-    o = v.co.normalized()
-    v.co = surf(o) - o * 0.0075
-bm = bmesh.new(); bm.from_mesh(inner.data)
-
-
-def _open(c):
-    q = c + c.normalized() * 0.0075
-    return min(f_face(q), f_bottom(q)) < 0.006     # the cut edge hides behind the shell wall
-
-
-bmesh.ops.delete(bm, geom=[f for f in bm.faces if _open(f.calc_center_median())], context='FACES')
-for f in bm.faces:
-    f.normal_flip()
-bm.to_mesh(inner.data); bm.free()
-
-# jaw pads sit inside the jaw flap: clamped to the inside of the shell wall and
-# set back so only their front edge shows in the face opening
-pads = []
-for s in (1, -1):
-    jp = blob(f'JawPad{s}', (s * 0.087, -0.045, -0.082), (0.014, 0.036, 0.044), 'pad', n=2.6)
-    for v in jp.data.vertices:
-        o = v.co.normalized()
-        r_in = surf(o).length - SHELL_T - 0.0015
-        if v.co.length > r_in:
-            v.co = o * r_in
-    pads.append(jp)
-
-# brow pad: a curved band behind the brow edge with "SPEEDFLEX" printed on it
-BR, A0 = 0.118, 0.72
-verts, uvs, faces = [], [], []
-COLS, ROWS = 33, 5
-for j in range(ROWS):
-    z = lerp(BROW_Z - 0.010, BROW_Z + 0.022, j / (ROWS - 1))
-    for i in range(COLS):
-        a = lerp(-A0, A0, i / (COLS - 1))
-        bulge = 0.004 * math.sin(math.pi * j / (ROWS - 1))
-        r = BR + bulge - 0.004 * (1 - j / (ROWS - 1)) ** 4
-        verts.append(P(math.sin(a) * r, -math.cos(a) * r + 0.006, z))
-        uvs.append((i / (COLS - 1), j / (ROWS - 1)))
-for j in range(ROWS - 1):
-    for i in range(COLS - 1):
-        a = j * COLS + i
-        faces.append((a, a + COLS, a + COLS + 1, a + 1))
-brow = mesh_object('BrowPad', verts, faces, 'browpad', uvs=uvs)
-brow.data.update()
-if brow.data.polygons[len(faces) // 2].normal.y > 0:
-    for poly in brow.data.polygons:
-        poly.flip()
+        m = (lo + hi) / 2
+        d = A([m, y, z]) - CEN
+        r = np.linalg.norm(d)
+        lo, hi = (m, hi) if r < base_r((d / r)[None])[0] else (lo, m)
+    return lo
+
+
+def loft(name, mat, rings, both_sides=False, cap=True, uv=None):
+    """closed rings (n, m, 3) → smooth tube with its own normals"""
+    R = np.asarray(rings, float); n, m, _ = R.shape
+    if cap:            # close the ends with a small rounding
+        def end(r, inward):
+            c = r.mean(0)
+            return [c + (r - c) * (1 - .16 * (1 - math.cos(b))) + inward * (.0022 * math.sin(b)) for b in np.linspace(0, math.pi / 2, 4)[1:]]
+        d0, d1 = unit(R[0].mean(0) - R[1].mean(0)), unit(R[-1].mean(0) - R[-2].mean(0))
+        R = np.concatenate([A(end(R[0], d0))[::-1], R, A(end(R[-1], d1))]); n = len(R)
+    du = np.gradient(R, axis=0); dv = np.roll(R, -1, 1) - np.roll(R, 1, 1)
+    N = unit(np.cross(du, dv))
+    c = R.mean(1, keepdims=True)
+    if ((R - c) * N).sum() < 0:
+        N = -N
+    V, Nn = R.reshape(-1, 3), N.reshape(-1, 3)
+    (add_both if both_sides else add)(name, mat, V, Nn, fix_winding(V, Nn, grid_faces(n, m, wrap_m=True)))
+    if cap:
+        for r, d in ((R[0], unit(R[0].mean(0) - R[3].mean(0))), (R[-1], unit(R[-1].mean(0) - R[-4].mean(0)))):
+            v = np.vstack([r, r.mean(0)]); nn = np.tile(d, (m + 1, 1))
+            f = A([(k, (k + 1) % m, m) for k in range(m)])
+            (add_both if both_sides else add)(name, mat, v, nn, fix_winding(v, nn, f))
+
+
+def rrect(w0, w1, h0, h1, r, k=5):
+    """rounded rectangle loop [w0,w1] x [h0,h1]"""
+    out = []
+    for (cx, cy), a0 in (((w1 - r, h1 - r), 0), ((w0 + r, h1 - r), 90), ((w0 + r, h0 + r), 180), ((w1 - r, h0 + r), 270)):
+        for a in np.radians(np.linspace(a0, a0 + 90, k)):
+            out.append((cx + r * math.cos(a), cy + r * math.sin(a)))
+    return A(out)
+
+
+def build_inside(loops):
+    f = lambda q: base(unstereo(q)) - unstereo(q) * DEPTH
+    q, F, _ = triangulate([resample(chart_offset(loops[0], .0012), n=150, closed=True)], hmax=.012, hmin=.004, f=f)
+    P = f(q); N = -normals(q, f)
+    add('Liner', 'liner', P, N, fix_winding(P, N, F))
+
+    # brow pad: fills the space between the shell and the forehead
+    head = lambda az: np.interp(abs(math.degrees(az)), [0, 10, 20, 30, 40, 50, 60, 70], A([101, 101, 100, 96, 88, 81, 75, 73]) / 1000)
+    rings = []
+    for az in np.radians(np.linspace(-66, 66, 45)):
+        d = A([math.sin(az), -math.cos(az), 0])
+        x, z0 = d * .13, .0365
+        out = np.linalg.norm(base(dirs(A([d[0] * .135, d[1] * .135, .05])))[0][:2]) - .0065
+        ring = rrect(head(az) + .0012, out, z0 - .002, z0 + .036, .006)
+        # lean back with the shell
+        rings.append([d * (r - max(z - z0, 0) * .28) + A([0, 0, z]) for r, z in ring])
+    loft('Pads', 'pad', rings)
+
+    # jaw pads: white hard side against the shell, dark cushion against the cheek
+    zs = np.linspace(.031, -.108, 33)
+    yf = lambda z: np.interp(-z, [-.034, -.012, .0, .02, .04, .06, .08, .10, .115], [-.0700, -.0620, -.0550, -.0490, -.0590, -.0760, -.0850, -.0760, -.0600])
+    k = np.ones(7) / 7
+    fr = np.convolve(np.pad([yf(z) for z in zs], 3, mode='edge'), k, 'valid')
+    hard, soft = [], []
+    for z, y0 in zip(zs, fr):
+        y1 = y0 + .046
+        xo = shell_x(y0 + .012, z) - .0085
+        xi = max(cheek_x(y0 + .008, z), cheek_x(y1 - .010, z) - .004) + .0025
+        mid = xi + (xo - xi) * .24
+        hard.append([(x, y, z) for y, x in rrect(y0, y1, mid, xo, .0055)])
+        soft.append([(x, y, z) for y, x in rrect(y0 + .0045, y1 - .003, xi, mid + .004, .0065)])
+    loft('Pads', 'jawpad', hard, both_sides=True)
+    loft('Pads', 'pad', soft, both_sides=True)
+
+    # nape pad
+    rings = []
+    for az in np.radians(np.linspace(-58, 58, 33)):
+        d = A([math.sin(az), math.cos(az), 0])
+        ring = []
+        for r, z in rrect(0, 1, -.099, -.050, .0055):
+            i = math.hypot(.082 * d[0], .097 * d[1])
+            o = np.linalg.norm((base(dirs(CEN + A([d[0] * .12, d[1] * .12, z - CEN[2]])))[0])[:2]) - .010
+            t = (r - .0) / 1.0
+            ring.append(d * (i + (o - i) * t) + A([0, 0, z]))
+        rings.append(ring)
+    loft('Pads', 'pad', rings)
+
+
+# ─── outside parts ─────────────────────────────────────────────────────
+def surf_at(p):
+    q = stereo(dirs(p))
+    return surface(q)[0], normals(q)[0]
+
+
+def local(p, along):
+    """tangent frame on the shell: P, x (along), y, n"""
+    P, n = surf_at(p)
+    x = unit(A(along, float) - n * (A(along, float) @ n))
+    return P, x, np.cross(n, x), n
+
+
+def on_tangent(fr, pts, R, closed=True):
+    P, x, y, n = fr
+    L = P + np.outer(A(pts)[:, 0], x) + np.outer(A(pts)[:, 1], y)
+    return round_corners(L, R, closed=closed)
+
+
+def build_bumpers():
+    # front nameplate, wrapping just under the brow
+    half = [(0, -.1390, .0305), (.0465, -.1255, .0300), (.0478, -.1235, .0385), (.0400, -.1175, .0580), (.0300, -.1165, .0675), (0, -.1200, .0692)]
+    lo, up = .0300, .0692
+    uv = lambda P: np.stack([.5 + .5 * np.arctan2(P[:, 0], -(P[:, 1] + .02)) / .455, 1 - np.clip((P[:, 2] - lo) / (up - lo), 0, 1)], 1)
+    P = np.vstack([A(half), mirror(half)[1:-1]])
+    R = A([.01, .006, .010, .012, .012, .01]); R = np.r_[R, R[::-1][1:-1]]
+    patch(round_corners(P, R), crown(.0030, .006, .8), 'bumper', 'Nameplate', r=.0014, spacing=.005, uv=uv, skirt=.002)
+    # rear bumper: grows out of the lower edge, pointed at the sides
+    half = [(0, .1420, -.0690), (.0350, .1330, -.0705), (.0680, .1130, -.0750), (.0880, .0930, -.0800), (.1000, .0700, -.0870), (.1060, .0370, -.0965),
+            (.1040, .0420, -.1035), (.0950, .0720, -.1055), (.0740, .1000, -.1060), (.0400, .1230, -.1065), (0, .1310, -.1068)]
+    P = np.vstack([A(half), mirror(half)[1:-1]])
+    R = A([.02, .02, .02, .02, .02, .003, .006, .02, .02, .02, .02]); R = np.r_[R, R[::-1][1:-1]]
+
+    def h(p, d):
+        t = np.clip((-.066 - p[:, 2]) / .04, 0, 1)
+        side = 1 - .45 * S5(.055, .106, np.abs(p[:, 0]))
+        return crown(1, .008, .8)(p, d) * (.0030 + .0040 * t * t) * side
+
+    uv = lambda P: np.stack([.5 + .5 * np.arctan2(-P[:, 0], P[:, 1] - .0) / 1.25, 1 - np.clip((P[:, 2] + .107) / .038, 0, 1)], 1)
+    patch(round_corners(P, R), h, 'backplate', 'RearBumper', r=.0016, spacing=.005, uv=uv, skirt=.003)
+
+
+def screw(p, n, r=.0042, h=.0016, slot=True, mat='screw', name='Hardware', both_sides=True):
+    lathe(name, mat, [(r, 0), (r, h * .55), (r * .82, h), (r * .82, h), (0, h * 1.06)], p, n, 20, both_sides)
+    if slot:
+        x, y, z = frame_at(p, n, A([.4, .6, .5]))
+        for a in ((x, y), (y, x)):
+            box(name, 'liner', p + z * (h * 1.03), a[0], a[1], z, (r * 1.15, r * .26, .0003), both_sides)
+
+
+def build_hardware(bars):
+    # upper strap guide with its screw
+    fr = local((.1222, -.0085, .0110), (.0, .42, -.91))
+    P, x, y, n = fr
+    out = on_tangent(fr, [(-.0215, -.0072), (-.0215, .0072), (.0140, .0088), (.0220, .0060), (.0220, -.0060), (.0140, -.0088)], [.005, .005, .010, .006, .006, .010])
+
+    def h(p, d):
+        u, v = (p - P) @ x, (p - P) @ y
+        w = S5(-.0170, -.0145, u) * S5(.0080, .0055, u) * S5(.0044, .0026, np.abs(v))
+        return crown(.0072, .004, .8)(p, d) - .0024 * w
+
+    patch(out, h, 'hardware', 'Hardware', r=.0012, spacing=.0011, both_sides=True, step=.0012, seat=0, skirt=.003)
+    sp = P + x * .0135; sp, sn = surf_at(sp)
+    screw(sp + sn * .0070, sn, .0042)
+
+    # jaw plug, and the two inflation ports on the centre line
+    p, m = surf_at((.1090, -.0365, -.0755))
+    lathe('Hardware', 'hardware', [(.0082, -.0005), (.0082, .0010), (.0074, .0017), (.0074, .0017), (.0052, .0017), (.0052, .0008), (0, .0008)], p, m, 32)
+    a, b, c = frame_at(p, m, A([.2, .7, -.5]))
+    box('Hardware', 'liner', p + c * .0010, a, b, c, (.0088, .0014, .0006))
+    for nm, y_, z_ in (('PortTop', .0480, .1330), ('PortBack', .1520, .0440)):
+        p, m = surf_at((0, y_, z_))
+        lathe(nm, 'hardware', [(.0050, -.0005), (.0050, .0006), (.0043, .0010), (.0018, .0010), (.0018, -.0004), (0, -.0004)], p, m, 24, both_sides=False)
+
+    # facemask clips: clear blocks from the snap button to the frame bar
+    for bt in ((.1197, -.0525, .0033), (.1035, -.0822, -.0890)):
+        p0, _ = surf_at(bt)
+        i = np.argmin(np.linalg.norm(bars['frame'] - p0, axis=1) + 1e3 * (np.abs(bars['frame'][:, 0]) < .05))
+        near = bars['frame'][max(0, i - 40):i + 40]
+        if bt[2] > -.05:                    # the upright part behind the button
+            near = near[(near[:, 1] > -.034) & (np.abs(near[:, 2] - .002) < .012)]
+        else:
+            near = near[(near[:, 2] < -.088) & (near[:, 2] > -.106) & (near[:, 1] > -.078)]
+        bar = near.mean(0)
+        fr = local(bt, bar - p0)
+        P, x, y, n = fr
+        reach = (bar - P) @ x
+        o = unit(bar - CEN); hb = np.linalg.norm(bar - CEN) - np.linalg.norm(surf_at(bar)[0] - CEN)
+        print(f'   clip: bar {reach * 1000:.1f} mm from the button, {hb * 1000:.1f} mm above the shell')
+        e = reach + .0055
+        out = on_tangent(fr, [(-.0098, -.0062), (-.0098, .0062), (-.0040, .0108), (e - .002, .0104), (e, .0085), (e, -.0085), (e - .002, -.0104), (-.0040, -.0108)],
+                         [.004, .004, .005, .003, .002, .002, .003, .005])
+        top = max(hb + .0044, .0050) + .0004
+
+        def h(p, d, P=P, x=x, y=y, reach=reach, top=top):
+            u = (p - P) @ x
+            base_h = .0060 + (top - .0060) * S5(reach - .010, reach - .003, u)
+            rib = .0006 * (np.sin((p - P) @ y * 2 * math.pi / .0032) * .5 + .5) * S5(reach - .004, reach - .002, u)
+            return crown(1, .003, .86)(p, d) * (base_h - rib)
+
+        patch(out, h, 'clip', 'Clips', r=.0012, spacing=.0022, both_sides=True, step=.0013, seat=-.0024)
+        lathe('Clips', 'clippad', [(.0086, 0), (.0086, .0012), (0, .0012)], P, n, 28)
+        lathe('Clips', 'button', [(.0064, .0048), (.0064, .0064), (.0056, .0073), (.0040, .0073), (.0034, .0062), (.0034, .0062), (0, .0062)], P, n, 32)
+        lathe('Clips', 'screw', [(.0020, .0062), (.0020, .0068), (0, .0068)], P, n, 6)
+
+
+# ─── facemask ──────────────────────────────────────────────────────────
+BAR = .0034
+MASK = json.loads(r"""{"top": [[-0.0002, -0.1468, 0.0529], [0.0509, -0.1348, 0.0494], [0.0884, -0.1119, 0.0376], [0.107, -0.0894, 0.0282]], "upper": [[0.1068, -0.0894, 0.0285], [0.1128, -0.0593, 0.0262], [0.1248, -0.0364, 0.0235], [0.1221, -0.0297, 0.0104], [0.1249, -0.0297, -0.0064], [0.1216, -0.0408, -0.012], [0.1144, -0.0592, -0.0177], [0.107, -0.0718, -0.0366], [0.1078, -0.0801, -0.0499]], "lower": [[0.1075, -0.0799, -0.0495], [0.106, -0.0743, -0.0668], [0.106, -0.0682, -0.0843], [0.104, -0.064, -0.0981], [0.101, -0.0761, -0.1051], [0.0965, -0.0904, -0.1105], [0.0871, -0.1073, -0.1094], [0.071, -0.1215, -0.1131], [0.0565, -0.1478, -0.1161], [0.0294, -0.1728, -0.1213], [-0.0002, -0.1763, -0.1231]], "eye": [[-0.0001, -0.1558, 0.0415], [0.0434, -0.1481, 0.0365], [0.0873, -0.1205, 0.0249], [0.1063, -0.0942, 0.0124]], "nose": [[-0.0001, -0.1848, -0.0328], [0.0228, -0.1796, -0.0338], [0.0458, -0.173, -0.0328], [0.0664, -0.139, -0.0407], [0.0904, -0.1048, -0.0451], [0.1082, -0.0801, -0.0499]], "post": [[0.1058, -0.0939, 0.0127], [0.0972, -0.097, -0.0161], [0.0916, -0.1033, -0.0454], [0.0861, -0.1073, -0.0646], [0.0777, -0.1132, -0.0895], [0.0712, -0.121, -0.1134]], "stub": [[0.086, -0.1075, -0.0651], [0.1011, -0.0935, -0.0658], [0.1064, -0.0735, -0.0696]], "lowv": [[0.0444, -0.1738, -0.0326], [0.0405, -0.178, -0.063], [0.0349, -0.1775, -0.0953], [0.0295, -0.1732, -0.1218]]}""")
+
+
+def build_mask():
+    M = {k: A(v, float) for k, v in MASK.items()}
+    for k in ('top', 'eye', 'nose'):
+        M[k][0, 0] = 0
+    M['lower'][-1, 0] = 0
+    # the frame is one closed bar: brow → temples → jaw → chin
+    half = np.vstack([M['top'], M['upper'][1:], M['lower'][1:]])
+    loop = np.vstack([half, mirror(half)[1:-1]])
+    frame = spline(loop, .0030, closed=True)
+    tube('MALL_Frame', 'mask', frame, BAR, closed=True)
+    dense = {'frame': spline(loop, .001, closed=True)}
+
+    def bar(style, P, to, step=.0030, r=BAR, both_sides=False):
+        """a bar welded at both ends: snap the ends to the bars in `to` and flare them"""
+        P = A(P, float).copy()
+        for e, t in ((0, to[0]), (-1, to[1])):
+            if t:
+                T = dense[t]; P[e] = T[np.argmin(np.linalg.norm(T - P[e], axis=1))]
+        C = spline(P, step)
+        L = poly_len(C); d0, d1 = L, L[-1] - L
+        # extra rings where the weld flares
+        s = np.unique(np.r_[L, A([.0030, .0038, .0046, .0056, .0070]), L[-1] - A([.0030, .0038, .0046, .0056, .0070])])
+        s = s[(s >= 0) & (s <= L[-1])]
+        C = np.stack([np.interp(s, L, C[:, k]) for k in range(3)], 1)
+        fl = lambda d: .55 * np.clip(1 - d / .0072, 0, 1) ** 2.2
+        R = r * (1 + (fl(s) if to[0] else 0) + (fl(L[-1] - s) if to[1] else 0))
+        tube(f'{style}_Bar', 'mask', C, R, both_sides=both_sides)
+        return spline(P, .001)
+
+    def full(style, key, H, to):
+        P = np.vstack([mirror(H), A(H)[1:]])
+        dense[key] = bar(style, P, (to, to))
+
+    full('MALL', 'eye', M['eye'], None)
+    # uprights from the brow corner through the eye bar down to the jaw
+    post = np.vstack([M['top'][-1], M['post']])
+    dense['post'] = bar('MALL', post, ('frame', 'frame'), both_sides=True)
+    full('MALL', 'nose', M['nose'], 'frame')
+    bar('MALL', M['stub'], ('post', 'frame'), both_sides=True)
+    bar('MALL', [M['top'][0], (M['top'][0] + M['eye'][0]) / 2 + A([0, -.0008, 0]), M['eye'][0]], ('frame', 'eye'))
+    lv = M['lowv']
+    bar('MALL', lv, ('nose', 'frame'), both_sides=True)
+    # 2EG: two more uprights across the eyes
+    e = dense['eye'][np.argmin(np.abs(dense['eye'][:, 0] - .0560))]
+    k = dense['nose'][np.argmin(np.abs(dense['nose'][:, 0] - .0500))]
+    bar('M2EG', [e, (e + k) / 2 + A([.0015, -.0030, 0]), k], ('eye', 'nose'), both_sides=True)
+    # 3BD: a second nose bar just under the first and a centre upright
+    H = M['nose'] + A([0, 0, -.0150]) + np.outer(np.linspace(0, 1, len(M['nose'])) ** 2, A([-.0010, .0010, .0010]))
+    H = np.vstack([H[:-1], [dense['frame'][np.argmin(np.linalg.norm(dense['frame'] - (H[-1] + A([0, 0, .001])), axis=1))]]])
+    full('M3BD', 'nose2', H, 'frame')
+    c0, c1 = M['nose'][0], M['lower'][-1]
+    m = [c0 + (c1 - c0) * t + A([0, -.0075 * math.sin(math.pi * t), 0]) for t in (.33, .66)]
+    bar('M3BD', [c0, *m, c1], ('nose', 'frame'))
+    return dense
+
+
+# ─── chin cup and straps ───────────────────────────────────────────────
+CUP_C = A([0, -.052, -.112])
+
+
+def cup_point(az, el, off=0.0):
+    d = np.stack([np.sin(az) * np.cos(el), -np.cos(az) * np.cos(el), np.sin(el)], -1)
+    ax = np.where(d[..., 2] > 0, .050, .028)
+    e = 2.45
+    r = (np.abs(d[..., 0] / .046) ** e + np.abs(d[..., 1] / .064) ** e + np.abs(d[..., 2] / ax) ** e) ** (-1 / e)
+    return CUP_C + d * (r + off)[..., None]
+
+
+def build_chin():
+    n, m = 57, 29
+    s, t = np.meshgrid(np.linspace(-1, 1, n), np.linspace(-1, 1, m), indexing='ij')
+    # tighten the spacing at the rim so its rounding is smooth
+    ease = lambda v: np.sin(v * math.pi / 2) * .55 + v * .45
+    s, t = ease(s), ease(t)
+    S_, T_ = s * np.sqrt(1 - t * t * .34), t * np.sqrt(1 - s * s * .42)
+
+    def shell(off, scale, dome_w):
+        def f(S_, T_, rim):
+            az = S_ * math.radians(66) * scale
+            el = math.radians(-22) + T_ * math.radians(40) * scale + math.radians(6) * np.abs(S_) ** 2 * np.clip(T_, 0, 1)
+            return cup_point(az, el, off * rim)
+        rim = np.sqrt(np.clip(1 - np.clip(1 - (1 - np.maximum(np.abs(s), np.abs(t))) / dome_w, 0, 1) ** 2, 0, 1))
+        P = f(S_, T_, rim)
+        N = unit(np.cross(np.gradient(P, axis=0), np.gradient(P, axis=1)))
+        if ((P - CUP_C) * N).sum() < 0:
+            N = -N
+        return P, N
+
+    P, N = shell(.0030, 1.0, .07)
+    ix = np.maximum(np.abs(s), np.abs(t))
+    # a pressed channel across the cup where the straps cross
+    V, Nn = P.reshape(-1, 3), N.reshape(-1, 3)
+    uv = np.stack([s * .5 + .5, .5 - t * .5], -1).reshape(-1, 2)
+    add('ChinCup', 'cup', V, Nn, fix_winding(V, Nn, grid_faces(n, m)), uv)
+    P2, N2 = shell(-.0045, .965, .10)
+    V, Nn = P2.reshape(-1, 3), -N2.reshape(-1, 3)
+    add('ChinCup', 'cuppad', V, Nn, fix_winding(V, Nn, grid_faces(n, m)), uv)
+    # rim between hard cup and cushion
+    def rim_loop(Q):
+        return np.vstack([Q[:-1, 0], Q[-1, :-1], Q[::-1, -1][:-1], Q[0, ::-1][:-1]])
+    a, b = rim_loop(P), rim_loop(P2)
+    nr = unit(a - a.mean(0))
+    for x, y, mat in ((a, a * .45 + b * .55, 'cup'), (a * .45 + b * .55, b, 'cuppad')):
+        V = np.stack([x, y], 1).reshape(-1, 3); Nn = np.repeat(nr, 2, 0)
+        add('ChinCup', mat, V, Nn, fix_winding(V, Nn, grid_faces(len(a), 2, wrap_n=True)))
+
+    lift = lambda pts, h: [surf_at(p)[0] + surf_at(p)[1] * h for p in pts]
+    nor = lambda P, fn: A([fn(p) for p in P])
+    out_n = lambda p: surf_at(p)[1]
+
+    # upper webbing: cup → out through the notch of the opening → strap guide → loose tail
+    a, b = cup_point(A(math.radians(52)), A(math.radians(4)), -.0010), A([.1045, -.0745, -.0345])
+    free = [a, *[a + (b - a) * t + A([.004, -.006, -.002]) * math.sin(math.pi * t) for t in (.25, .5, .75)], b]
+    on = lift([(.1125, -.0600, -.0215), (.1170, -.0450, -.0135), (.1205, -.0290, -.0050)], .0016)
+    on += lift([(.1222, -.0125, .0065), (.1230, .0010, .0155), (.1215, .0150, .0245), (.1200, .0270, .0320)], .0018)
+    C = spline(np.vstack([free, on]), .0025)
+    nn = []
+    L = poly_len(C)
+    d, j = cKDTree(C).query(A(on[0]))
+    for i, p in enumerate(C):
+        w = float(S5(L[j] - .030, L[j] + .004, L[i]))
+        nn.append(unit(out_n(p) * w + unit(A([p[0], p[1] + .030, 0])) * (1 - w)))
+    ribbon('Straps', 'strap', C, A(nn), .0165, .0016)
+
+    # lower strap: cup → under the jaw → buckle
+    a = cup_point(A(math.radians(52)), A(math.radians(-34)), -.0010)
+    path = [a, a + A([.0150, .0060, -.0040]), (.0740, -.0600, -.1290), (.0900, -.0440, -.1270), (.1000, -.0290, -.1200)] + lift([(.1035, -.0170, -.1090), (.1050, -.0070, -.1010)], .0022)
+    C = spline(A([np.asarray(p, float) for p in path]), .0025)
+    L = poly_len(C); nn = []
+    for i, p in enumerate(C):
+        w = float(S5(L[-1] - .050, L[-1] - .012, L[i]))
+        nn.append(unit(out_n(p) * w + unit(A([.35, -.25, -.90])) * (1 - w)))
+    ribbon('Straps', 'strap', C, A(nn), .0165, .0016)
+    # little keepers where the webbing meets the cup
+    # ratchet strip with its teeth, anchor pod and buckle
+    way = [tuple(A((.1050, -.0070, -.1010)) * (1 - t) + A((.1085, .0580, -.0635)) * t) for t in np.linspace(0, 1, 7)]
+    flat = lambda p, h: base(dirs(p))[0] + dirs(p)[0] * h
+    C = spline(A([flat(p, .0016) for p in way]), .0008)
+    L = poly_len(C)
+    ribbon('Straps', 'ratchet', C, nor(C, out_n), .0125, .0021)
+    for s_ in np.arange(.016, L[-1] - .008, .0033):
+        p = A([np.interp(s_, L, C[:, k]) for k in range(3)]); q_ = A([np.interp(s_ + .001, L, C[:, k]) for k in range(3)])
+        n_ = out_n(p); t_ = unit(q_ - p)
+        box('Straps', 'ratchet', p + n_ * .0024, t_, np.cross(n_, t_), n_, (.0017, .0092, .0014))
+    fr = local((.1090, .0540, -.0655), A(way[-1]) - A(way[-2]))
+    pod = on_tangent(fr, [(-.0130, -.0082), (-.0130, .0082), (.0060, .0095), (.0165, .0040), (.0165, -.0040), (.0060, -.0095)], [.002, .002, .008, .005, .005, .008])
+    patch(pod, crown(.0070, .0055, .5), 'hardware', 'Hardware', step=.0013, spacing=.0024, both_sides=True)
+    p, m_ = surf_at(fr[0] + fr[1] * .006)
+    screw(p + m_ * .0068, m_, .0036, .0010)
+    fr = local((.1060, -.0030, -.0980), A(way[1]) - A(way[0]))
+    bk = on_tangent(fr, [(-.0125, -.0100), (-.0125, .0100), (.0125, .0100), (.0125, -.0100)], [.004, .004, .003, .003])
+    patch(bk, crown(.0074, .0040, .8), 'hardware', 'Hardware', step=.0013, spacing=.0024, both_sides=True)
+    p, m_ = surf_at(fr[0] - fr[1] * .002)
+    lever = [(p + fr[1] * u + m_ * (.0072 + .0022 * math.sin((u + .010) / .020 * math.pi) + .10 * max(u, 0) * .4)) for u in np.linspace(-.0105, .0135, 9)]
+    ribbon('Hardware', 'hardware', A(lever), nor(lever, out_n), .0150, .0024, r=.0011)
+
 
 # ─── export ────────────────────────────────────────────────────────────
-# centre-line radius by u (for painting stripes at true widths)
-radii = []
-for k in range(65):
-    a = 2 * math.pi * k / 64
-    o = Vector((0, math.sin(a), -math.cos(a)))
-    radii.append(round(surf(o).length, 4))
-meta = {
-    'origin': 'head centre at eye level',
-    'brow_z': BROW_Z,
-    'nfl_decal': [list(v) for v in on_shell(P(0, 1.0, -0.4), 0.0)],
-    'centerline_r': radii,
-}
-bpy.ops.export_scene.gltf(filepath=os.path.join(args.out, 'helmet.glb'), export_format='GLB',
-                          export_texcoords=True, export_normals=True, export_yup=True, export_materials='EXPORT')
-json.dump(meta, open(os.path.join(args.out, 'helmet.json'), 'w'), indent=1)
-bpy.ops.wm.save_as_mainfile(filepath=os.path.join(args.out, '_helmet.blend'))
-print('exported helmet', os.path.getsize(os.path.join(args.out, 'helmet.glb')) // 1024, 'KB')
+def write_glb(path, extras):
+    """plain GLB writer: one node per mesh name + material, y up"""
+    buf, views, accs, meshes, nodes, mats = bytearray(), [], [], [], [], []
+
+    def acc(a, ctype, kind, target, mm=False):
+        while len(buf) % 4:
+            buf.append(0)
+        b = a.tobytes()
+        views.append(dict(buffer=0, byteOffset=len(buf), byteLength=len(b), target=target))
+        buf.extend(b)
+        d = dict(bufferView=len(views) - 1, componentType=ctype, count=len(a), type=kind)
+        if mm:
+            d.update(min=a.min(0).tolist(), max=a.max(0).tolist())
+        accs.append(d)
+        return len(accs) - 1
+
+    for (name, mat), parts in sorted(MESH.items()):
+        V, N, U, F, o = [], [], [], [], 0
+        for v, n, u, f in parts:
+            V.append(v); N.append(unit(n)); U.append(u); F.append(f + o); o += len(v)
+        V, N, U, F = map(np.vstack, (V, N, U, F))
+        # weld identical vertices
+        key = np.round(np.hstack([V * 1e6, N * 1e3, U * 1e5])).astype(np.int64)
+        _, i, inv = np.unique(key, axis=0, return_index=True, return_inverse=True)
+        V, N, U, F = V[i], N[i], U[i], inv.ravel()[F]
+        F = F[(F[:, 0] != F[:, 1]) & (F[:, 1] != F[:, 2]) & (F[:, 0] != F[:, 2])]
+        if mat not in mats:
+            mats.append(mat)
+        yup = lambda a: np.stack([a[:, 0], a[:, 2], -a[:, 1]], 1).astype('<f4')
+        prim = dict(attributes=dict(POSITION=acc(yup(V), 5126, 'VEC3', 34962, True), NORMAL=acc(yup(N), 5126, 'VEC3', 34962)),
+                    indices=acc(F.ravel().astype('<u4'), 5125, 'SCALAR', 34963), material=mats.index(mat))
+        if np.ptp(U) > 0:
+            prim['attributes']['TEXCOORD_0'] = acc(U.astype('<f4'), 5126, 'VEC2', 34962)
+        full = f'{name}__{mat}'
+        meshes.append(dict(name=full, primitives=[prim])); nodes.append(dict(name=full, mesh=len(meshes) - 1))
+        print(f'   {full:28s} {len(V):7d} v {len(F):7d} f')
+    while len(buf) % 4:
+        buf.append(0)
+    doc = dict(asset=dict(version='2.0', generator='build_helmet.py'), scene=0,
+               scenes=[dict(nodes=list(range(len(nodes))), extras=extras)], nodes=nodes, meshes=meshes,
+               materials=[dict(name=m, pbrMetallicRoughness=dict(metallicFactor=0, roughnessFactor=.4)) for m in mats],
+               accessors=accs, bufferViews=views, buffers=[dict(byteLength=len(buf))])
+    j = json.dumps(doc).encode(); j += b' ' * (-len(j) % 4)
+    with open(path, 'wb') as fh:
+        fh.write(struct.pack('<4sII', b'glTF', 2, 28 + len(j) + len(buf)))
+        fh.write(struct.pack('<II', len(j), 0x4E4F534A) + j)
+        fh.write(struct.pack('<II', len(buf), 0x004E4942) + bytes(buf))
+
+
+# ─── run ───────────────────────────────────────────────────────────────
+bars = build_mask(); tick('facemask')
+build_hardware(bars); tick('hardware')
+build_bumpers(); tick('bumpers')
+build_chin(); tick('chin strap')
+loops = build_shell()
+build_inside(loops); tick('inside')
+
+# radius of the shell along its centre line, by angle from the chart centre
+# (0 = crown axis, + toward the brow): lets the painter work in real centimetres
+CL = [[round(a, 1), round(float(np.linalg.norm(base((C0 * math.cos(math.radians(a)) + CF * math.sin(math.radians(a)))[None])[0] - CEN)), 5)]
+      for a in np.arange(-130, 121, 5.0)]
+META = dict(origin='head centre at eye level, z up, metres', brow_z=.0335, center=CEN.tolist(), tilt=math.degrees(TILT), thmax=math.degrees(THMAX),
+            nfl_decal=[-.040, .149, -.030], centerline_r=CL)
+json.dump(META, open(os.path.join(args.out, 'helmet.json'), 'w'), indent=1)
+write_glb(os.path.join(args.out, 'helmet.glb'), dict(helmet=META))
+tick('done')
