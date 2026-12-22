@@ -1495,42 +1495,54 @@ export const TEAMS = [
   })(),
 
   (() => {
-    const SC = '#AA0000', GOLD = '#B3995D', BK = '#0B0B0B';
+    // GOLD: trim; CLOTH: the pants' warmer matte gold as it photographs
+    const SC = '#AA0000', GOLD = '#B3995D', CLOTH = '#C49E62', BK = '#0B0B0B';
     const logo = { img: 'SF', size: 0.14, at: [0.46, 0.2] };
-    const four = (c) => ({ stripes: rep(c, 0.9, 0.6, 4), from: 2.5 });
+    // three equal sleeve stripes on every jersey (Nov 15 to Dec 17 2026 game photos)
+    const three = (c) => ({ stripes: rep(c, 1.4, 1, 3), from: 1.8 });
+    // helmet: white centre stripe between two red ones
+    const crown = sym([SC, 1.3], [W, 2]);
+    const bumper = (fg, rear = '49ERS') => ({ bg: W, fg, text: '49ERS', rear: { bg: W, fg: SC, text: rear } });
+    // names: flat bold slab-serif capitals, straight, one colour, on a sewn bar
+    const name = { plateFont: 'ninersPlate', plateArch: 0, plateBar: true };
     // the chest 49ERS is a small flat slab-serif wordmark; the logo PNG (outlined italic) fills in when tinted flat, so it is typeset
     const word = (c) => ({ s: '49ERS', c, font: 'slab', h: 0.021, tracking: 0.1 });
+    // 1994 numbers: thin black edge and a black drop shadow down and to the right
+    const shadow = (c) => ({ num: [c, BK], numO: [0.02, 0], numShadow: { color: BK, dx: 0.045, dy: 0.03 }, numStyle: 'twill', font: 'chamfer' });
     return {
       id: 'SF', city: 'San Francisco', name: '49ers', conf: 'NFC', div: 'West',
       colors: [SC, GOLD, BK], font: 'niners',
       helmets: [
-        { id: 'gold', nameplate: { rear: { bg: W, fg: '#AA0000', text: ' ' } }, name: 'Metallic Gold', tag: 'Primary', shell: GOLD, finish: 'metallic', mask: '#BFC2C5', stripe: sym([W, 0.6], [SC, 2.8]), logo },
-        { id: 'black', name: 'Faithful Black', tag: 'Rivalries', shell: BK, finish: 'gloss', mask: GOLD, stripe: [[SC, 3.0]], logo },
-        { id: 'tb94', name: '1994 Gold', tag: 'Throwback', shell: '#BFA468', finish: 'gloss', mask: '#BFC2C5', stripe: sym([W, 0.6], [SC, 2.8]), logo },
+        { id: 'gold', nameplate: bumper(SC), name: 'Metallic Gold', tag: 'Primary', shell: '#B8935A', finish: 'metallic', mask: '#A9AEB3', stripe: crown, logo },
+        // satin black shell, two red stripes with black between, gold mask
+        { id: 'black', nameplate: bumper(GOLD, 'FAITHFUL'), name: 'Faithful Black', tag: 'Rivalries', shell: BK, finish: 'matte', mask: GOLD, stripe: sym([SC, 1.3], [null, 1.9]), logo },
+        { id: 'tb94', nameplate: bumper(SC), name: '1994 Gold', tag: 'Throwback', shell: '#B8935A', finish: 'metallic', mask: '#A9AEB3', stripe: crown, logo: { ...logo, size: 0.15 } },
       ],
       jerseys: [
-        { id: 'scarlet', name: 'Scarlet', tag: 'Home', base: SC, num: [W, GOLD], numO: [0.02, 0], plateFont: 'roman', plateArch: 0.12, numStyle: 'twill', tv: 'shoulder', word: word('#FFFFFF'), swoosh: W, sleeve: four(W) },
-        { id: 'white', name: 'White', tag: 'Road', base: W, num: [SC, GOLD], numO: [0.02, 0], plateFont: 'roman', plateArch: 0.12, numStyle: 'twill', tv: 'shoulder', word: word(SC), swoosh: SC, sleeve: four(SC) },
-        { id: 'faithful', name: 'Faithful (All Black)', tag: 'Rivalries', base: BK, num: [SC, GOLD], numO: [0.045, 0], font: 'western', numStyle: 'twill', tv: 'shoulder', word: { s: 'Faithful', c: GOLD, script: true },
-          neckTag: { s: 'FAITHFUL TO THE BAY', c: GOLD, at: 'inside' }, swoosh: GOLD, sleeve: four(SC) },
-        { id: 'tb94', name: '1994 Scarlet', tag: 'Throwback', base: SC, num: [W, BK], numO: [0.02, 0], numShadow: { color: BK, dx: 0.035, dy: 0.035 }, numStyle: 'twill', font: 'chamfer', swoosh: W, sleeve: four(W) },
-        { id: 'tb94w', name: '1994 White', tag: 'Throwback · New', debut: '2026-12-17', base: W, num: [SC, BK], numO: [0.02, 0], numShadow: { color: BK, dx: 0.035, dy: 0.035 }, numStyle: 'twill', font: 'chamfer', swoosh: SC, sleeve: four(SC) },
+        { id: 'scarlet', name: 'Scarlet', tag: 'Home', base: SC, num: [W], ...name, numStyle: 'twill', tv: 'shoulder', word: word('#FFFFFF'), swoosh: W, sleeve: three(W) },
+        { id: 'white', name: 'White', tag: 'Road', base: W, num: [SC], ...name, numStyle: 'twill', tv: 'shoulder', word: word(SC), swoosh: SC, sleeve: three(SC) },
+        // Rivalries: red western numerals edged in gold with a gold drop shadow, plain gold names
+        { id: 'faithful', name: 'Faithful (All Black)', tag: 'Rivalries', base: BK, num: [SC, GOLD], numO: [0.025, 0], numShadow: { color: GOLD, dx: 0.045, dy: 0.03 }, font: 'western', ...name, plateColor: GOLD, plateOutline: [], numStyle: 'twill', tv: 'shoulder', word: { s: 'Faithful', c: GOLD, script: true },
+          neckTag: { s: 'FAITHFUL TO THE BAY', c: GOLD, at: 'inside' }, swoosh: GOLD, sleeve: three(SC) },
+        { id: 'tb94', name: '1994 Scarlet', tag: 'Throwback', base: SC, ...shadow(W), ...name, plateOutline: [], swoosh: W, sleeve: three(W) },
+        { id: 'tb94w', name: '1994 White', tag: 'Throwback · New', debut: '2026-12-17', base: W, ...shadow(SC), ...name, plateOutline: [], swoosh: SC, sleeve: three(SC) },
       ],
       pants: [
-        { id: 'gold', name: 'Gold', base: GOLD, stripe: [[W, 0.7], [SC, 0.5]], swoosh: W },
-        { id: 'black', name: 'Black', tag: 'Rivalries', base: BK, stripe: sym([SC, 0.8], [null, 0.4]), swoosh: GOLD },
-        { id: 'tbwhite', name: '1994 White', tag: 'Throwback', base: W, stripe: [[BK, 0.6], [SC, 1]], swoosh: SC },
+        { id: 'gold', name: 'Gold', base: CLOTH, finish: 'cloth', stripe: sym([SC, 1.15], [W, 2]), swoosh: W },
+        { id: 'black', name: 'Black', tag: 'Rivalries', base: BK, stripe: sym([SC, 1.25], [null, 1.75]), swoosh: GOLD },
+        { id: 'tbwhite', name: '1994 White', tag: 'Throwback', base: W, stripe: sym([SC, 1.25], [BK, 1.75]), swoosh: SC },
       ],
       socks: [
         { id: 'red', name: 'Scarlet', base: SC },
         { id: 'white', name: 'White', base: W },
+        { id: 'black', name: 'Black', base: BK },
       ],
       looks: [
-        { name: 'Home', h: 'gold', j: 'scarlet', p: 'gold', s: 'red', status: 'worn' },
-        { name: 'Road', h: 'gold', j: 'white', p: 'gold', s: 'red', status: 'worn', note: 'Five road games in 2026; the Rams in Melbourne opens the season' },
-        { name: 'Faithful', h: 'black', j: 'faithful', p: 'black', s: 'red', status: 'worn', note: 'Rivalries set; Dec 13 vs LAR' },
-        { name: '1994 Home', h: 'tb94', j: 'tb94', p: 'tbwhite', s: 'red', status: 'worn', note: 'Nov 15 at DAL, Jan 3 vs PHI' },
-        { name: '1994 Road', h: 'tb94', j: 'tb94w', p: 'tbwhite', s: 'white', debut: '2026-12-17', note: 'First road version, at LAC' },
+        { name: 'Home', h: 'gold', j: 'scarlet', p: 'gold', s: 'red', status: 'worn', note: 'Six home games, plus Nov 22 vs MIN in Mexico City' },
+        { name: 'Road', h: 'gold', j: 'white', p: 'gold', s: 'white', status: 'worn', note: 'Sep 10 vs LAR in Melbourne, Oct 11 at SEA, Oct 25 at ATL, Dec 6 at NYG' },
+        { name: 'Faithful', h: 'black', j: 'faithful', p: 'black', s: 'black', status: 'worn', note: 'Rivalries set; Dec 13 vs LAR' },
+        { name: '1994 Home', h: 'tb94', j: 'tb94', p: 'tbwhite', s: 'red', status: 'worn', note: 'Nov 15 at DAL; next Jan 3 vs PHI' },
+        { name: '1994 Road', h: 'tb94', j: 'tb94w', p: 'tbwhite', s: 'white', status: 'worn', note: 'Dec 17 at LAC, the first white 1994 set' },
       ],
     };
   })(),
