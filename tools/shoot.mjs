@@ -103,13 +103,19 @@ if (!url) {
 const { chromium } = loadPlaywright();
 const browser = await chromium.launch({ args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] });
 try {
-  const page = await browser.newPage({ viewport: { width: W + 380, height: H } });
+  const page = await browser.newPage({ viewport: { width: W, height: H } });
   const errors = [];
   page.on('pageerror', (e) => errors.push(String(e)));
   page.on('console', (m) => { if (m.type() === 'error') errors.push(m.text()); });
   await page.goto(url + '?debug', { waitUntil: 'networkidle', timeout: 180000 });
-  // hide the UI chrome over the canvas
-  await page.addStyleTag({ content: '.stage-label,.stage-tools{display:none!important}' });
+  // show only the stage, whatever the page layout is: the canvas container moves to <body> and fills the window
+  await page.waitForSelector('#stage-0', { state: 'attached' });
+  await page.evaluate(() => {
+    const el = document.querySelector('#stage-0');
+    document.body.appendChild(el);
+    for (const c of document.body.children) if (c !== el) c.style.setProperty('display', 'none', 'important');
+    el.style.cssText = 'display:block!important;position:fixed!important;inset:0!important;width:100vw!important;height:100vh!important;z-index:2147483647;background:#0b0e0d';
+  });
   await page.waitForFunction(() => window.__stage0?.player?.loaded && window.__stage0.player.helmet.loaded, null, { timeout: 120000 });
 
   // --patch 'js': run against window.__teams before dressing, to try out data
@@ -128,6 +134,8 @@ try {
         const st = window.__stage0;
         st.setAutoRotate(false);
         st.running = false;   // render on demand: software GL is slow
+        st.setInsets?.({ top: 0, right: 0, bottom: 0, left: 0 });
+        st.resize();
         let s;
         if (sel) { const [h, j, p, so] = sel.split(','); s = { h, j, p, s: so }; } else {
           const l = team.looks.find((x) => x.name === lookName) || team.looks[0];
