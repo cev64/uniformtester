@@ -681,7 +681,7 @@ export const TEAMS = [
     // the two UCLA stripes over each shoulder: bars running front to back (edged in `edge` when given)
     const ucla = (c, edge, more) => {
       const one = edge ? [[edge, 0.03], [c, 0.075], [edge, 0.03]] : [[c, 0.125]];
-      return { t: 'bars', stripes: [...one, [null, 0.095], ...one, [null, 0.04]], size: 0.22, skew: -0.06, len: 0.98, at: 'top', ...more };
+      return { t: 'bars', stripes: [...one, [null, 0.095], ...one, [null, 0.04]], size: 0.22, skew: -0.06, len: 0.98, at: 'top', minDot: -0.1, ...more };
     };
     return {
       id: 'IND', city: 'Indianapolis', name: 'Colts', conf: 'AFC', div: 'South',
