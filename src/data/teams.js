@@ -1608,7 +1608,7 @@ export const TEAMS = [
 
   // ───────────────────────────── NFC WEST ─────────────────────────────
   (() => {
-    const R = '#971F38', BK = '#101010', SAND = '#F1E2CE', OR = '#E8702A', GR = '#A5ACAF', SV = '#CBCDD0';
+    const R = '#981B30', BK = '#101010', SAND = '#F1E2CE', OR = '#E8702A', GR = '#A5ACAF', SV = '#CBCDD0';
     // Rivalries inks: a brighter red with a copper drop shadow
     const RR = '#A81430';
     const logo = { img: 'ARI', faces: 'right', size: 0.155, at: [0.42, 0.22] };
@@ -1704,7 +1704,7 @@ export const TEAMS = [
         { id: 'classic', name: 'Classic Sol White', tag: '75th Anniversary', base: W, stripe: sym([ROY, 1.1], [SOL, 2.5]), swoosh: ROY },
       ],
       socks: [
-        { id: 'royal', name: 'Royal', base: ROY, lower: [W, 35] },
+        { id: 'royal', name: 'Royal', base: ROY },
         { id: 'white', name: 'White', base: W },
         { id: 'black', name: 'Black', base: BK },
       ],
@@ -1779,7 +1779,7 @@ export const TEAMS = [
     // small SEAHAWKS wordmark on the wing panel over the player's left chest, one colour (about 8 cm wide in game photos);
     // the shoulder numbers sit on the plain cloth between the collar and the panel
     const panelWord = (c) => ({ chestPatches: [{ img: `SEA_word_name@${c}`, at: [0.135, 0.095], size: 0.082 }], tvAt: [-0.035, 0] });
-    const tag12 = { s: '12', c: W, bg: NAVY, border: G, at: 'inside' };
+    const tag12 = { s: '12', c: W, font: 'plate', bg: NAVY, border: G, at: 'inside' };
     // names: plain condensed block capitals with no outline
     const name = (c) => ({ plateFont: 'seahawksPlate', plateColor: c, plateOutline: [] });
     // pants side band: feather notches in the pants colour cut out of a 2.2 cm band (edges, spine and V ribs in the band colour)
@@ -1808,7 +1808,7 @@ export const TEAMS = [
         // Rivalries: iridescent green numbers edged navy, green soundwave flecks over the shoulders, navy line
         // inside a grey collar, navy cuffs, "12" tag on the back of the collar, no TV numbers
         { id: 'wolf', name: 'Wolf Grey Rivalries', tag: 'Rivalries', base: PALE, num: [DEEP, NAVY], numO: [0.035, 0], numPattern: { t: 'text', s: '12', c: '#1C4540', sheen: '#7FA886' }, ...name(NAVY),
-          word: { img: 'SEA_word_name@#002244', h: 0.026 }, swoosh: NAVY, neckTag: { s: '12', c: W, bg: DEEP, on: 'collar' }, collar: [[PALE, 0.5], [NAVY, 0.8], [PALE, 1.3]], flecks: { c: ['#1C4436', DEEP, '#17362F'], len: [5, 1.4], back: 30 }, sleeve: { stripes: [[NAVY, 2]], from: 0 } },
+          word: { img: 'SEA_word_name@#002244', h: 0.026 }, swoosh: NAVY, neckTag: { s: '12', c: W, bg: '#1F5B41', font: 'plate', on: 'collar' }, collar: [[PALE, 0.5], [NAVY, 0.8], [PALE, 1.3]], flecks: { c: ['#1C4436', DEEP, '#17362F'], len: [5, 1.4], back: 30 }, sleeve: { stripes: [[NAVY, 2]], from: 0 } },
         // collar trim from the neck edge: white, green, white. The real sleeve is a 1983 head running into green and white bands;
         // no sourced art for it, so today's head stands in, in the throwback colours
         { id: 'royal', name: '90s Royal', tag: 'Throwback', base: ROY, num: [W], font: 'chamfer', numStyle: 'twill', tv: 'shoulder', swoosh: W, collar: [[W, 0.35], [TG, 0.8], [W, 0.35]], sleeveLogo: 'SEA@#002244>#1E4DB7,#A5ACAF>#FFFFFF,#69BE28>#0E8329', sleeveLogoFaces: 'right', sleeveLogoSize: 0.1, sleeveLogoAt: 6 },

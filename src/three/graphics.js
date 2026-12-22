@@ -124,9 +124,40 @@ export function wingBand(ctx, W, H, pos, f, [band, accent]) {
     if (cov > 0) return [B[0], B[1], B[2], cov];
     if (!A) return null;
     const low = yc + Math.max(w, fr ? 0 : w1 * 0.8) / 2 * k + 0.013 * k, tip = fr ? f.arm[0] - 0.012 : f.xo - 0.1;
-    const t = clamp01((x - tip) / (f.xo - tip)), top = low + 0.105 * Math.pow(t, 0.62);
+    const t = clamp01((x - tip) / (f.xo - tip));
+    // the top edge runs over the shoulder from front to back without a step where the two halves meet
+    const crest = (front) => {
+      const l = line(x, front), e = front ? f.arm[0] - 0.012 : f.xo - 0.1, s = clamp01((x - e) / (f.xo - e));
+      return l.y + (Math.max(l.w, front ? 0 : w1 * 0.8) / 2 + 0.013) * l.k + 0.096 * Math.pow(s, 0.62);
+    };
+    const m = clamp01((z - f.zo) / 0.1 + 0.5), top = m <= 0 || m >= 1 ? crest(m >= 1) : crest(false) + (crest(true) - crest(false)) * ease(m);
     cov = clamp01((y - low) / soft / 2 + 0.5) * clamp01((top - y) / soft / 2 + 0.5) * clamp01(t * 40);
     return cov > 0 ? [A[0], A[1], A[2], cov] : null;
+  });
+}
+
+// The flat front panel sewn under the knit collar band, coming to a point below the V where the NFL shield
+// sits on it (Panthers, Saints).
+//   spec: { c, w: [cm at the V, cm at the shoulders] (2.4, 1.2) }
+//   field: Surface.neckField of the same region (cm from the collar, angle round the neck)
+export function collarPanel(ctx, W, H, pos, field, spec) {
+  const C = hex(spec.c), [w0, w1] = spec.w || [2.4, 1.2], soft = 0.05;
+  // the collar's edge on the cloth: its lowest point and how fast it opens above that
+  let y0 = Infinity, sx = 0, n = 0;
+  const edge = (i) => field[i * 3] < 0.4 && pos[i * 3 + 2] > 0;
+  for (let i = 0; i < W * H; i++) if (edge(i) && pos[i * 3 + 1] < y0) y0 = pos[i * 3 + 1];
+  for (let i = 0; i < W * H; i++) if (edge(i) && Math.abs(pos[i * 3 + 1] - y0 - 0.045) < 0.003) { sx += Math.abs(pos[i * 3]); n++; }
+  if (!n) return;
+  const k = sx / n / 0.045, q = Math.hypot(1, k);
+  paintTexels(ctx, W, H, (i) => {
+    const a = Math.abs(field[i * 3 + 1]);
+    if (!(field[i * 3] < w0 * 2.5) || a > 104 || pos[i * 3 + 2] < -0.04) return null;
+    const up = pos[i * 3 + 1] - y0, t = clamp01((up - 0.02) / 0.03);
+    // near the V the edges run on as straight lines, so they meet in a point instead of an arc
+    const line = ((Math.abs(pos[i * 3]) - k * up) / q) * 100;
+    const s = line + (field[i * 3] - line) * t;
+    const w = (w0 + (w1 - w0) * clamp01(a / 80)) * clamp01((104 - a) / 14);
+    return [C[0], C[1], C[2], clamp01((w - s) / soft / 2 + 0.5)];
   });
 }
 

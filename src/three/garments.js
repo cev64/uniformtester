@@ -11,7 +11,7 @@ import { makeCanvas, rng, stripeTotal, strokeStripes, drawLettering, wedge, spot
 import { paintTorsoConstruction } from './fabric.js';
 import { NUMBER_FONTS, fontCss } from './fonts.js';
 import { signedDistance, grow, cpuCanvas, alphaOf, maskCanvas } from './sdf.js';
-import { seamBands, shoulderClaws, wingBand, neckFlecks, braid, fxStrip, hasFx, weave, legPiece, heather, frost } from './graphics.js';
+import { seamBands, shoulderClaws, wingBand, collarPanel, neckFlecks, braid, fxStrip, hasFx, weave, legPiece, heather, frost } from './graphics.js';
 
 const circAt = (region, v) => {
   const c = region.circumference;
@@ -165,38 +165,14 @@ export function paintTorso(jersey, meta, surf = null) {
   if (jersey.flecks && surf) neckFlecks(ctx, W, H, surf.neckField('jersey', W, H), jersey.flecks);
   if (jersey.sleeve?.pattern?.t === 'tiger' && surf) shoulderClaws(ctx, W, H, surf.sleeveField(W, H, 'jersey'), jersey.sleeve.pattern);
   if (p.wing && surf) wingBand(ctx, W, H, surf.positions('jersey', W, H), surf.frame(), p.wing);
-  if (jersey.collarPanel && meta.collar?.front_uv) collarPanel(ctx, meta, W, H, cmX, cmY, jersey);
+  if (jersey.collarPanel && surf) {
+    collarPanel(ctx, W, H, surf.positions('jersey', W, H), surf.neckField('jersey', W, H),
+      { c: [].concat(jersey.collar || []).at(-1)?.[0] || jersey.base, ...jersey.collarPanel });
+  }
   // seams, cover stitching and the mesh insert under the collar
   paintTorsoConstruction(ctx, meta, W, H, jersey.base, shade, luminance(jersey.base));
   grain(ctx, W, H, 0.03, 3);
   return c;
-}
-
-// The flat front panel sewn under the knit collar band in the collar's colour, from the shoulders down to a
-// point below the V, where the NFL shield sits on it (Panthers, Saints): { c, w: [cm at the V, cm at the shoulders] }
-function collarPanel(ctx, meta, W, H, cmX, cmY, jersey) {
-  const { w: [w0, w1] = [2.4, 1.2], c } = jersey.collarPanel;
-  const bands = [].concat(jersey.collar || []);
-  // cm across and down from the V point, the player's left half; the right one is its mirror
-  const uv = meta.collar.front_uv, mid = (uv.length - 1) / 2, vp = uv[mid];
-  const half = uv.slice(mid).map(([u, v]) => [((u - vp[0]) * W) * cmX, ((vp[1] - v) * H) * cmY]);
-  const n = half.length, out = half.map(([x, y], i) => {
-    const a = half[Math.max(0, i - 1)], b = half[Math.min(n - 1, i + 1)], l = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1;
-    const k = i / (n - 1), w = (w0 + (w1 - w0) * k) * Math.min(1, (1 - k) / 0.12);
-    return [x - ((b[1] - a[1]) / l) * w, y + ((b[0] - a[0]) / l) * w];
-  });
-  // meet the mirrored half on the centre line, in a point
-  while (out.length > 2 && out[0][0] <= 0) out.shift();
-  const [p, q] = out, tip = p[1] - (p[0] * (q[1] - p[1])) / (q[0] - p[0] || 1);
-  ctx.fillStyle = c || bands[bands.length - 1]?.[0] || jersey.base;
-  for (const s of [1, -1]) {
-    const at = ([x, y]) => [vp[0] * W + (s * x) / cmX, (1 - vp[1]) * H + y / cmY];
-    ctx.beginPath();
-    ctx.moveTo(...at([-0.05, -3])); ctx.lineTo(...at([-0.05, tip]));
-    for (const o of out) ctx.lineTo(...at(o));
-    for (const [x, y] of [...half].reverse()) ctx.lineTo(...at([x - 0.8, y - 0.5]));
-    ctx.closePath(); ctx.fill();
-  }
 }
 
 // ─── sleeves ───────────────────────────────────────────────────────────
