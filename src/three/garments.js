@@ -943,13 +943,13 @@ export function paintCollar(jersey, meta) {
   if (jersey.feathers) {
     // Ravens collar: the back half solid, breaking up at the front into slashes that root on the band's outer
     // edge and point down to the V: { c } or a colour
-    const col = jersey.feathers.c || jersey.feathers, n = 5, pitch = 2.3, s0 = 5.4;
+    const col = jersey.feathers.c || jersey.feathers, n = 6, pitch = 2.35, s0 = 3;
     const per = (meta.collar?.perimeter || 0.7081) * 100, vu = meta.collar?.v_point_u ?? 0.5;
     ctx.fillStyle = col;
     for (const side of [-1, 1]) {
       const P = (sCm, d) => [(vu + (side * sCm) / per) * W, yAt(d)], out = wCm + 0.2;
       for (let k = 0; k < n; k++) {
-        const s = s0 + k * pitch, tip = 1.25 - k * 0.14, len = 3 + k * 0.45;
+        const s = s0 + k * pitch, tip = 1.2 - k * 0.12, len = 2.8 + k * 0.4;
         ctx.beginPath();
         ctx.moveTo(...P(s, tip));
         ctx.quadraticCurveTo(...P(s + len * 0.5, tip + (out - tip) * 0.35), ...P(s + len, out));
