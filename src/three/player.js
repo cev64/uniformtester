@@ -2,13 +2,14 @@ import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
 import { paintFabricNormal, paintLogo, shade, luminance } from './paint.js';
-import { paintTorso, paintSleeveTex, paintPantsTex, paintSocksTex, paintCollar, letteringLayers, eyeCanvas, swooshCanvas, jockTagCanvas, wingCanvas } from './garments.js';
+import { paintTorso, paintSleeveTex, paintPantsTex, paintSocksTex, paintCollar, letteringLayers, eyeCanvas, swooshCanvas, jockTagCanvas, tagCanvas } from './garments.js';
 import { fabricMaterial, setFabric, torsoDetail, torsoZones, sleeveDetail, sleeveZones, pantsDetail, collarDetail, partShader } from './fabric.js';
 import { castRay, patchNormal, projectDecal } from './project.js';
 import { partMaterial, skinMaterial, gloveMaterial, terryNormal, eyeblackAlpha } from './body.js';
 import { buildApplique, imageApplique } from './applique.js';
 import { Helmet } from './helmet.js';
-import { loadLogo } from './logos.js';
+import { loadLogo, logoKey } from './logos.js';
+import { Surface } from './surface.js';
 import { numeralLayers, numeralStyle, numeralPattern } from './numerals.js';
 import { letterFont } from './fonts.js';
 import { asset, loadGLB, loadJSON } from '../assets.js';
@@ -298,7 +299,8 @@ export class Player {
     const socks = team.socks.find((x) => x.id === sel.s) || team.socks[0];
 
     // Logos load asynchronously; fetch them before tearing down the current look
-    const logoKeys = [jersey.chestLogo, jersey.sleeveLogo, jersey.centerLogo, jersey.shoulder?.img, jersey.word?.img, jersey.neckTag?.img, pants.hipLogo, 'NFL_shield'].filter(Boolean);
+    const logoKeys = [jersey.chestLogo, jersey.sleeveLogo, jersey.centerLogo, jersey.shoulder?.img, jersey.word?.img, pants.hipLogo, 'NFL_shield',
+      ...[jersey.neckTag, jersey.chestPatches].flat().map((q) => q?.img)].map(logoKey).filter(Boolean);
     const logos = Object.fromEntries(await Promise.all(logoKeys.map(async (k) => [k, await loadLogo(k)])));
     await skinTexture((SKIN[player.skin ?? 0] || SKIN[0]).tex, this.aniso).userData.ready;
     if (token !== this.token) return;
@@ -307,8 +309,10 @@ export class Player {
     const T = (c) => { const t = tex(c, this.aniso); this.textures.push(t); return t; };
     const m = this.mats, meta = this.meta;
 
-    m.jersey.map = T(paintTorso(jersey, meta));
-    m.sleeve.map = T(paintSleeveTex(jersey, meta));
+    // where the cloth sits on the body, for graphics that follow the armhole or the neck
+    this.surface ||= new Surface(this.meshes, meta, this.group);
+    m.jersey.map = T(paintTorso(jersey, meta, this.surface));
+    m.sleeve.map = T(paintSleeveTex(jersey, meta, this.surface));
     m.pants.map = T(paintPantsTex(pants, meta));
     m.socks.map = T(paintSocksTex(socks, meta));
     {
@@ -466,43 +470,6 @@ export class Player {
     this.decal(meshes, hit, widthM / (1 - 2 * px), hM / (1 - 2 * py), map, { ...opts, finish: style, normal });
   }
 
-  // The Seahawks-style wing panel (garments.js wingCanvas), fitted to the
-  // model: the chest band sits at the V-neck, and the sleeve part ends on the
-  // front of the hem (found from the sleeve mesh, whose exported UVs put the
-  // hem at v = 1). Projected straight from the front over torso and sleeves.
-  wingPanel(colors, yV, torso, sleeves) {
-    const sh = this.J['upperarm01.L'];
-    const v = new THREE.Vector3(), hem = [];
-    for (const m of sleeves) {
-      const p = m.geometry.attributes.position, uv = m.geometry.attributes.uv;
-      for (let i = 0; i < p.count; i++) {
-        if (uv.getY(i) < 0.97) continue;
-        v.fromBufferAttribute(p, i).applyMatrix4(m.matrixWorld);
-        if (v.x > 0) hem.push(v.clone());
-      }
-    }
-    if (!hem.length) return;
-    const zc = hem.reduce((a, q) => a + q.z, 0) / hem.length;
-    const fr = hem.filter((q) => q.z >= zc);
-    const xi = Math.min(...fr.map((q) => q.x)), xo = Math.max(...fr.map((q) => q.x));
-    const yh = fr.reduce((a, q) => a + q.y, 0) / fr.length;
-    const yT = yV + 0.012, yB = yT - 0.062;
-    const g = { hx: xo + 0.08, yTop: yT + 0.01, yBot: yh - 0.04, x0: [0.05, 0.024], yT, yB, xbT: sh.x + 0.025, xbB: sh.x - 0.015, xi, xo, yh };
-    const t = new THREE.CanvasTexture(wingCanvas(colors, g));
-    t.colorSpace = THREE.SRGBColorSpace;
-    t.anisotropy = this.aniso;
-    this.textures.push(t);
-    const hit = { point: new THREE.Vector3(0, (g.yTop + g.yBot) / 2, 0.05) };
-    this.decal([...torso, ...sleeves], hit, 2 * g.hx, g.yTop - g.yBot, t,
-      { axis: new THREE.Vector3(0, 0, 1), depth: 0.4, finish: 'print', minDot: 0, order: 1, cut: this.sleeveSplit(sleeves, 1) });
-  }
-
-  // The plane down the outside of the sleeves where a front panel hands over to its back half.
-  sleeveSplit(sleeves, side) {
-    const { z } = this.sleeveReach(sleeves);
-    return [new THREE.Vector3(0, 0, side), side * z];
-  }
-
   // The outermost point of the sleeves: how far the shoulders reach (x) and where along the depth (z)
   sleeveReach(sleeves) {
     if (this._reach) return this._reach;
@@ -594,21 +561,12 @@ export class Player {
   //   cap is about +0.09 at x 0.18 and +0.06 at x 0.29, the sleeve's outer edge is x 0.33 at y 0);
   //   the player's left shoulder, mirrored for the right. round: corner radius in metres.
   //   (written for shoulders that reach 0.33; x is scaled to the model's own reach)
-  // A Seahawks wing (panels.wing: [band, accent]) adds its back view by default: the accent wedge
-  // over the outer cap and the band where it wraps the outside of the sleeve.
   backShoulderPanel(jersey, torso, sleeves) {
     const sh = this.J['upperarm01.L'];
     let spec = jersey.backShoulder;
     const stripes = jersey.sweep?.t === 'stripes' ? jersey.sweep : null;
-    const reach = this.sleeveReach(sleeves).x / 0.33, wing = !spec && !stripes;
+    const reach = this.sleeveReach(sleeves).x / 0.33;
     if (!spec && stripes) spec = { shapes: [], out: stripes.out ?? 0, lift: stripes.lift ?? 0.35 };
-    if (!spec) {
-      const [band, accent] = jersey.panels.wing;
-      spec = { shapes: [
-        [band, [[0.27, -0.005], [0.37, -0.02], [0.37, -0.075], [0.285, -0.06]]],
-        [accent || band, [[0.255, 0.12], [0.37, 0.12], [0.37, 0.0], [0.295, 0.012]], 0.01],
-      ] };
-    }
     const x0 = 0.1, x1 = 0.42, yT = sh.y + 0.16, yB = sh.y - 0.14, ppm = 2600;
     const W = Math.round((x1 - x0) * ppm), H = Math.round((yT - yB) * ppm);
     for (const sx of [1, -1]) {
@@ -636,7 +594,7 @@ export class Player {
       this.textures.push(t);
       const hit = { point: new THREE.Vector3(sx * (x0 + x1) / 2, (yT + yB) / 2, -0.05) };
       this.decal([...torso, ...sleeves], hit, x1 - x0, yT - yB, t,
-        { axis: new THREE.Vector3(sx * (spec.out ?? 0.45), spec.lift ?? 0.35, -1), depth: 0.5, finish: 'print', minDot: wing ? 0 : 0.12, order: 1, cut: wing ? this.sleeveSplit(sleeves, -1) : null });
+        { axis: new THREE.Vector3(sx * (spec.out ?? 0.45), spec.lift ?? 0.35, -1), depth: 0.5, finish: 'print', minDot: 0.12, order: 1 });
     }
   }
 
@@ -663,8 +621,6 @@ export class Player {
     const vV = meta.collar?.front_uv ? Math.min(...meta.collar.front_uv.map(([, v]) => v)) : null;
     const yV = vV != null ? z0 + vV * (z1 - z0) : neckY - 0.08;
 
-    // shoulder wing panel across the chest and down the sleeves, under the other decals
-    if (jersey.panels?.wing) this.wingPanel(jersey.panels.wing, yV, torso, sleeves);
     if (jersey.sweep) this.sweepPanel(jersey.sweep, torso, sleeves);
 
     // Front: wordmark, number, NFL shield at the collar V
@@ -672,7 +628,7 @@ export class Player {
     // shield, wordmark and number stack under the V with even gaps; the number drops when the word needs the room
     const top = (w && w.at !== 'left') || jersey.centerLogo;
     const shieldBot = yV - 0.042, numHalf = 0.1 + 0.1 * ((jersey.numO?.[0] ?? 0.05) + (jersey.numO?.[1] ?? 0.045));
-    const wt = w?.img && logos[w.img]?.image, wordH = !w ? 0 : wt ? w.h || (w.w ? w.w * wt.height / wt.width : 0.045) : (w.h || 0.034);
+    const wt = w?.img && logos[logoKey(w.img)]?.image, wordH = !w ? 0 : wt ? w.h || (w.w ? w.w * wt.height / wt.width : 0.045) : (w.h || 0.034);
     const word = w && w.at !== 'left';
     const numY = Math.min(neckY - (top ? 0.31 : 0.29), word ? shieldBot - 0.009 - wordH - 0.011 - numHalf : Infinity);
     const wordY = (shieldBot + numY + numHalf) / 2;
@@ -680,7 +636,7 @@ export class Player {
       const at = w.at === 'left' ? front(neckY - 0.14, 0.12) : front(wordY);
       if (w.img) {
         // image wordmark from public/logos, sized by its height (or width) in metres
-        const t = logos[w.img];
+        const t = logos[logoKey(w.img)];
         if (t?.image) {
           const a = t.image.width / t.image.height;
           const hM = w.h || (w.w ? w.w / a : 0.045);
@@ -700,7 +656,7 @@ export class Player {
     const frontOut = 0.2 * ((colors[1] ? numOpts.o1 : 0) + (colors[2] ? numOpts.o2 : 0));
     this.lettering(torso, front(numY), num, 0.2, colors, font,
       { ...numOpts, maxW: jersey.numMaxW ?? 1.05 * (0.2 + 2 * frontOut) });
-    if (jersey.centerLogo) this.image(torso, front(neckY - 0.17), 0.06, logos[jersey.centerLogo], { style: patchStyle });
+    if (jersey.centerLogo) this.image(torso, front(neckY - 0.17), 0.06, logos[logoKey(jersey.centerLogo)], { style: patchStyle });
     if (jersey.numMarks) {
       // small arrowhead triangles stacked either side of the front number (Broncos)
       const { c, n = 3 } = jersey.numMarks;
@@ -720,7 +676,7 @@ export class Player {
     // chest patch sits on the player's left chest (viewer's right)
     // chestLogoAt: [across toward the player's left, down from neckY] in metres; chestLogoSize: width
     const [clx, cly] = jersey.chestLogoAt || [0.11, 0.16];
-    if (jersey.chestLogo) this.image(torso, front(neckY - cly, clx), jersey.chestLogoSize || 0.07, logos[jersey.chestLogo]);
+    if (jersey.chestLogo) this.image(torso, front(neckY - cly, clx), jersey.chestLogoSize || 0.07, logos[logoKey(jersey.chestLogo)]);
     if (jersey.chestPatch) {
       // drawn patch on the player's left chest (e.g. the Browns' 1946 football)
       const c = paintLogo(jersey.chestPatch, 'right');
@@ -737,6 +693,12 @@ export class Player {
       const up = new THREE.Vector3().crossVectors(f, n).multiplyScalar(side === 'L' ? 1 : -1);
       this.canvasDecal(glove, hit, 0.040, swooshCanvas(c, 256, { mirror: side === 'R' }), { style: 'print', up, depth: 0.04, minDot: 0.2, key: `gsw${c}${side}` });
     }
+    // chestPatches: any number of further patches, each { img | drawn mark (t: ...), at: [across, down], size }
+    for (const q of jersey.chestPatches || []) {
+      const [ax, ay] = q.at || [-0.11, 0.16], hit = front(neckY - ay, ax);
+      if (q.img) this.image(torso, hit, q.size || 0.07, logos[logoKey(q.img)], q.style ? { style: q.style } : {});
+      else { const c = paintLogo(q, 'right'); if (c) this.canvasDecal(torso, hit, q.size || 0.075, c, { key: JSON.stringify(q) }); }
+    }
     // Jock tag: the woven label on the front hem, just left of centre (the
     // player's left). A game jersey is tucked, so the tag sits under the pants
     // and isn't seen: it's drawn only when a jersey opts in (jockTag: true or
@@ -751,28 +713,41 @@ export class Player {
     // Back layout, measured from straight-on photos (research/backs.md) as fractions of the back
     // number height H (outer edge of its outlines): name top 0.10 H below the back neck seam, name
     // letters 0.21 H (0.055 m caps with a 0.25 m number plus outlines), name bottom to number top
-    // 0.07 H. The seam (top edge of the back collar seen from behind) is at neckY - 0.03 on this
-    // model (probed: collar band -0.044..-0.034, cloth edge -0.027). The offsets below (0.08 H,
+    // 0.07 H. The seam (foot of the back collar band seen from behind) is probed on the model, once.
+    // The offsets below (0.08 H,
     // 0.09 H) are what lands on 0.10 H and 0.07 H in the `back` view: the upper back slopes, so
     // decals there read shorter than they are.
-    const seam = neckY - 0.03;
+    const [seam, collarTop] = this.surface.get('backCollar', () => {
+      const ys = [];
+      for (let y = neckY - 0.06; y < neckY + 0.08; y += 0.002) if (this.raycast(collar, new THREE.Vector3(0, y, -0.6), new THREE.Vector3(0, 0, 1))?.point.z < 0) ys.push(y);
+      return ys.length > 2 ? [ys[0], ys[ys.length - 1]] : [neckY - 0.03, neckY - 0.005];
+    });
     const numH = jersey.numBackH || 0.25, plateH = jersey.plateH || 0.055;
     const backColors = jersey.numBack || colors;
-    const tag = jersey.neckTag, tagOut = tag && !tag.at;
-    // Back collar tag. Default: on the outside just under the seam (real only for BUF, LAR, WAS, HOU);
+    const tags = [jersey.neckTag].flat().filter(Boolean);
+    const tag = tags.find((q) => !q.at && q.on !== 'collar'), tagOut = !!tag;
+    // Back collar tags (one, or a list). Default: on the outside just under the seam (real only for BUF, LAR, WAS, HOU);
     // at: 'inside' prints it on the inner back neck (most phrase tags); at: 'hidden' leaves it off.
-    if (tag?.img && !tag.at) {
-      // a logo tag (e.g. the Bills' buffalo): an image key, w = width in metres (default 0.05)
-      const t = logos[tag.img], tw = tag.w || 0.05;
-      if (t?.image) this.image(torso, back(seam - 0.006 - (tw * t.image.height / t.image.width) / 2), tw, t, { style: tag.style || 'embroidered' });
-    } else if (tag && tag.at !== 'hidden' && tag.s) {
-      const th = tag.h || (tag.s.length > 12 ? 0.012 : 0.016);
-      const lopts = { tracking: 0.08, bg: tag.bg || null, style: tag.style || 'pressed' };
-      if (tagOut) this.lettering(torso, back(seam - 0.006 - th / 2), tag.s, th, [tag.c], tag.font || 'block', lopts);
-      else if (tag.at === 'inside') {
-        // aim from inside the neck at the inner face of the back, reading from the front
-        const hit = this.raycast(torso, new THREE.Vector3(0, seam - 0.008 - th / 2, 0), new THREE.Vector3(0, 0, -1));
-        this.lettering(torso, hit, tag.s, th, [tag.c], tag.font || 'block', { ...lopts, axis: new THREE.Vector3(0, 0, 1), inside: true, depth: 0.06 });
+    for (const q of tags) {
+      if (q.at === 'hidden') continue;
+      if (q.img && !q.at) {
+        // a logo tag (e.g. the Bills' buffalo): an image key, w = width in metres (default 0.05); with bg it sits on a
+        // label of that colour
+        const t = logos[logoKey(q.img)], tw = q.w || 0.05;
+        if (t?.image && q.bg) {
+          const c = tagCanvas(t.image, q);
+          this.canvasDecal(torso, back(seam - 0.006 - (tw * c.height / c.width) / 2), tw, c, { style: q.style || 'embroidered', key: JSON.stringify(q) });
+        } else if (t?.image) this.image(torso, back(seam - 0.006 - (tw * t.image.height / t.image.width) / 2), tw, t, { style: q.style || 'embroidered' });
+      } else if (q.s) {
+        const th = q.h || (q.s.length > 12 ? 0.012 : 0.016);
+        const lopts = { tracking: q.tracking ?? 0.08, bg: q.bg || null, border: q.border || null, bgW: q.w ? q.w / th : 0, bgH: q.stripH ? q.stripH / th : 0, bgR: q.round ?? 0.18, style: q.style || 'pressed' };
+        if (!q.at && q.on === 'collar') this.lettering(collar, this.raycast(collar, new THREE.Vector3(0, (seam + collarTop) / 2, -0.6), new THREE.Vector3(0, 0, 1)), q.s, th, [q.c], q.font || 'block', lopts);
+        else if (!q.at) this.lettering(torso, back(seam - 0.006 - (q.stripH || th) / 2), q.s, th, [q.c], q.font || 'block', lopts);
+        else if (q.at === 'inside') {
+          // aim from inside the neck at the inner face of the back, reading from the front
+          const hit = this.raycast(torso, new THREE.Vector3(0, seam - 0.008 - th / 2, 0), new THREE.Vector3(0, 0, -1));
+          this.lettering(torso, hit, q.s, th, [q.c], q.font || 'block', { ...lopts, axis: new THREE.Vector3(0, 0, 1), inside: true, depth: 0.06 });
+        }
       }
     }
 
@@ -784,7 +759,7 @@ export class Player {
     const Hout = numH + 2 * numOut;
     const [plO1, plO2] = [jersey.plateO?.[0] ?? 0.07, jersey.plateO?.[1] ?? 0.05];
     const plOut = plateH * ((jersey.plateOutline?.[0] ? plO1 : 0) + (jersey.plateOutline?.[1] ? plO2 : 0));
-    const tagH = tag?.img ? (tag.w || 0.05) * 0.6 : (tag?.h || 0.016);
+    const tagH = tag?.img ? (tag.w || 0.05) * 0.6 : (tag?.stripH || tag?.h || 0.016);
     const plateTop = seam - plOut - (jersey.plateAt ?? (tagOut ? Math.max(0.08 * Hout, tagH + 0.022) : 0.08 * Hout));
     const plateBot = plateTop - plateH * (1 + Math.max(0, arch));
     // plateText: fixed nameplate lettering that replaces the player's name (ATL 2026 "FALCONS")
@@ -801,23 +776,34 @@ export class Player {
     // torso panel at the seam, so they are condensed to numBackMaxW (default 1.05 x the outer height).
     const numMaxW = jersey.numBackMaxW ?? 1.05 * Hout;
     this.lettering(torso, back(numTop - numH / 2), num, numH, backColors, font, { ...numOpts, maxW: numMaxW });
-    if (jersey.backShoulder || jersey.panels?.wing || jersey.sweep?.t === 'stripes') this.backShoulderPanel(jersey, torso, sleeves);
+    if (jersey.backShoulder || jersey.sweep?.t === 'stripes') this.backShoulderPanel(jersey, torso, sleeves);
 
     // TV numbers: on top of the shoulders, or on the outside of the sleeves
+    // tvNum: their own [fill, outline, outer]; tvO: outline widths; tvPattern: fill pattern (false = plain);
+    // tvH: height (m); sleeve numbers: tvUp = cm of cloth between the hem and the foot of the figures
+    const tvColors = jersey.tvNum || colors.slice(0, 2);
+    const tvPat = jersey.tvPattern === undefined ? jersey.numPattern : jersey.tvPattern || null;
+    const tvOpts = { ...numOpts, o1: jersey.tvO?.[0] ?? 0.06, o2: jersey.tvO?.[1] ?? (tvColors[2] ? 0.05 : 0), fillPattern: numeralPattern(tvPat), patternKey: tvPat ? JSON.stringify(tvPat) : null };
     for (const s of ['L', 'R']) {
       const sh = this.J[`upperarm01.${s}`];
       const el = this.J[`lowerarm01.${s}`];
       const sx = Math.sign(sh.x);
+      // a point on the outside of this sleeve `cm` above the hem, or `lerp` of the way from shoulder to elbow
+      const sleeveAt = (cm, lerp) => {
+        const p = (cm != null && this.surface.sleevePoint(cm / 100, sx)) || sh.clone().lerp(el, lerp);
+        return this.raycast(sleeves, new THREE.Vector3(p.x + sx * 0.4, p.y, p.z), new THREE.Vector3(-sx, 0, 0));
+      };
       if (jersey.tv === 'shoulder') {
         // on the crown of the pad cap, which slopes down and out from the neck: aim from above and outside
         const d = new THREE.Vector3(sx * 0.45, 1, 0).normalize();
         const crown = sh.clone().add(new THREE.Vector3(sx * 0.005, 0.07, 0));
         const hit = this.raycast([...sleeves, ...torso], crown.clone().add(d.clone().multiplyScalar(0.6)), d.clone().negate());
-        this.lettering([...sleeves, ...torso], hit, num, 0.085, colors.slice(0, 2), font, { ...numOpts, o1: 0.06, o2: 0, up: new THREE.Vector3(0, 0, -1), minDot: 0.2 });
+        this.lettering([...sleeves, ...torso], hit, num, jersey.tvH || 0.085, tvColors, font, { ...tvOpts, up: new THREE.Vector3(0, 0, -1), minDot: 0.2 });
       } else if (jersey.tv === 'sleeve') {
-        const p = sh.clone().lerp(el, 0.28);
-        const hit = this.raycast(sleeves, p.clone().add(new THREE.Vector3(sx * 0.4, 0, 0)), new THREE.Vector3(-sx, 0, 0));
-        this.lettering(sleeves, hit, num, 0.08, colors.slice(0, 2), font, { ...numOpts, o1: 0.06, o2: 0, minDot: 0.2 });
+        // default: a finger's width above the cuff stripes, or 4 cm up a plain sleeve
+        const h = jersey.tvH || 0.08, sl = jersey.sleeve;
+        const cuff = sl?.stripes ? (sl.from || 0) + sl.stripes.reduce((a, [, w]) => a + w, 0) + 1.4 : 0;
+        this.lettering(sleeves, sleeveAt((jersey.tvUp ?? Math.max(4, cuff)) + h * 50, 0.28), num, h, tvColors, font, { ...tvOpts, minDot: 0.2 });
       }
       if (jersey.shoulder) {
         // shoulder graphic (bolts, stars, UCLA bars, peaks); `at` picks where it sits on the rounded pad cap:
@@ -846,7 +832,7 @@ export class Player {
         const hit = this.raycast(meshes, at.clone().add(dir.clone().multiplyScalar(0.6)), dir.clone().negate());
         const size = sp.size || 0.1;
         const opts = { depth: where === 'top' ? 0.2 : 0.14, style: patchStyle, up, minDot: sp.minDot ?? 0.2 };
-        if (sp.img && logos[sp.img]) this.image(meshes, hit, size, logos[sp.img], opts);
+        if (sp.img && logos[logoKey(sp.img)]) this.image(meshes, hit, size, logos[logoKey(sp.img)], opts);
         else {
           const c = paintLogo(sp, facing);
           if (c) this.canvasDecal(meshes, hit, size, c, { ...opts, key: JSON.stringify(sp) + sx });
@@ -855,27 +841,23 @@ export class Player {
       if (jersey.sleeveText) {
         // letters on the outside of each sleeve (e.g. "N" and "E" on the Patriots Nor'easter)
         const st = jersey.sleeveText;
-        const p = sh.clone().lerp(el, 0.2);
-        const hit = this.raycast(sleeves, p.clone().add(new THREE.Vector3(sx * 0.4, 0, 0)), new THREE.Vector3(-sx, 0, 0));
+        const hit = sleeveAt(st.at, 0.2);
         this.lettering(sleeves, hit, sx > 0 ? st.L : st.R, st.h || 0.065, st.c, st.font || 'slab', { o1: 0.08, style: numStyle });
       }
       if (jersey.sleevePatch) {
         // drawn patch on the outside of each sleeve (state flags, shields)
         const c = paintLogo(jersey.sleevePatch, sx > 0 ? 'left' : 'right');
-        const p = sh.clone().lerp(el, 0.18);
-        const hit = this.raycast(sleeves, p.clone().add(new THREE.Vector3(sx * 0.4, 0, 0)), new THREE.Vector3(-sx, 0, 0));
+        const hit = sleeveAt(jersey.sleevePatchAt, 0.18);
         if (c) this.canvasDecal(sleeves, hit, 0.075, c, { key: JSON.stringify(jersey.sleevePatch) + sx });
       }
       if (jersey.sleeveLogo) {
-        const p = sh.clone().lerp(el, 0.18);
-        const hit = this.raycast(sleeves, p.clone().add(new THREE.Vector3(sx * 0.4, 0, 0)), new THREE.Vector3(-sx, 0, 0));
-        this.image(sleeves, hit, jersey.sleeveLogoSize || 0.075, logos[jersey.sleeveLogo]);
+        this.image(sleeves, sleeveAt(jersey.sleeveLogoAt, 0.18), jersey.sleeveLogoSize || 0.075, logos[logoKey(jersey.sleeveLogo)]);
       }
       // Nike swoosh on each sleeve, pointing forward on both sides
       if (jersey.swoosh !== false) {
         const col = jersey.swoosh || (luminance(jersey.base) > 0.55 ? (colors[0] || '#111111') : '#FFFFFF');
         const p = sh.clone().lerp(el, 0.02).add(new THREE.Vector3(0, 0.015, 0.01));
-        const dir = new THREE.Vector3(sx * 0.9, 0.35, 0.3).normalize();
+        const dir = new THREE.Vector3(sx * 0.9, jersey.swooshUp ?? (jersey.tv === 'sleeve' ? 0.95 : 0.35), 0.3).normalize();
         const hit = this.raycast(sleeves, p.clone().add(dir.clone().multiplyScalar(0.4)), dir.clone().negate());
         this.canvasDecal(sleeves, hit, 0.058, swooshCanvas(col, 192, { mirror: sx > 0 }), { style: 'embroidered', key: `sw${col}${sx}`, minDot: 0.2 });
       }
@@ -888,11 +870,11 @@ export class Player {
     const swc = pants.swoosh || shade(pants.base, luminance(pants.base) > 0.5 ? -0.75 : 0.8);
     this.canvasDecal(pantsM, this.raycast(pantsM, new THREE.Vector3(hipL.x + 0.02, hipY, 0.6), new THREE.Vector3(0, 0, -1)), 0.06,
       swooshCanvas(swc, 192), { style: 'embroidered', key: `psw${swc}` });
-    if (pants.hipLogo && logos[pants.hipLogo]) {
+    if (pants.hipLogo && logos[logoKey(pants.hipLogo)]) {
       for (const h of [hipL, hipR]) {
         const sx = Math.sign(h.x);
         const hit = this.raycast(pantsM, new THREE.Vector3(sx * 0.6, hipY + 0.02, h.z), new THREE.Vector3(-sx, 0, 0));
-        this.image(pantsM, hit, 0.07, logos[pants.hipLogo], { style: pants.hipStyle || 'pressed' });
+        this.image(pantsM, hit, 0.07, logos[logoKey(pants.hipLogo)], { style: pants.hipStyle || 'pressed' });
       }
     }
 

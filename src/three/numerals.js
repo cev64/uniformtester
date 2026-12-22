@@ -330,9 +330,38 @@ function tint(mask, color) {
  * Returns { canvas, aspect, inkHeight } like letteringCanvas.
  */
 // Textures printed into the face of the numbers on some sets
+// Chiselled figures: every stroke is cut to a ridge along its middle, and each facet takes the fill (lit) or
+// p.c (turned away from the light, which comes from the upper left; p.light: [x, y] toward it). p.d: the facets
+// only run this far in from the edge (fraction of the height), leaving a flat face; default: to the ridge.
+function bevelFace(ctx, W, H, px, sd, p) {
+  if (!sd) return;
+  const [lx, ly] = p.light || [-0.55, -0.83], d = p.d ? p.d * px : Infinity;
+  // facet direction from the distance field, smoothed so curves shade evenly and corners keep a mitre
+  const r = Math.max(1, Math.round(px * 0.006)), v = new Float32Array(W * H).fill(1);
+  const at = (x, y) => sd[Math.min(H - 1, Math.max(0, y)) * W + Math.min(W - 1, Math.max(0, x))];
+  for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
+    const s = sd[y * W + x];
+    if (s > 1.5 || -s > d + 1) continue;
+    const gx = at(x + r, y) - at(x - r, y), gy = at(x, y + r) - at(x, y - r), l = Math.hypot(gx, gy) || 1;
+    // 1 lit … 0 in shade
+    let k = 0.5 + ((gx * lx + gy * ly) / l) * 2.2;
+    k = k < 0 ? 0 : k > 1 ? 1 : k;
+    if (d !== Infinity) k += (1 - k) * Math.min(1, Math.max(0, -s - d + 0.5));
+    v[y * W + x] = 1 - k;
+  }
+  for (let i = 0; i < W * H; i++) if (sd[i] > 1.5) v[i] = 0; else if (-sd[i] > d + 1) v[i] = 0;
+  const h = p.c.replace('#', '');
+  ctx.save();
+  ctx.globalCompositeOperation = 'source-atop';
+  ctx.drawImage(maskCanvas(v, W, H, [0, 2, 4].map((i) => parseInt(h.slice(i, i + 2), 16))), 0, 0);
+  ctx.restore();
+}
+
 export function numeralPattern(p) {
   if (!p) return null;
-  return (ctx, W, H, px) => {
+  // sd: signed distance (px) to the edge of the figures, negative inside
+  return (ctx, W, H, px, sd = null) => {
+    if (p.t === 'bevel') { bevelFace(ctx, W, H, px, sd, p); return; }
     ctx.save();
     ctx.globalCompositeOperation = 'source-atop';
     ctx.fillStyle = p.c;
@@ -363,6 +392,53 @@ export function numeralPattern(p) {
         const x = rnd() * W, y = rnd() * H, r = px * (0.012 + rnd() * 0.03);
         ctx.globalAlpha = 0.5 + rnd() * 0.5;
         ctx.beginPath(); ctx.ellipse(x, y, r * 1.3, r, rnd() * 3, 0, Math.PI * 2); ctx.fill();
+      }
+    } else if (p.t === 'perf') {
+      // perforated twill: rows of small holes kept clear of the edge, full size at the foot (and the head, with
+      // ends: 'both') and shrinking to nothing in between; shape 'tri' = triangles (Broncos), else round
+      const step = px * (p.step || 0.042), r0 = step * (p.r || 0.24), m = px * (p.margin ?? 0.03), pad = (H - px) / 2;
+      for (let row = 0, y = pad + step; y < H - pad - step / 2; row++, y += step * 0.87) {
+        const t = (y - pad) / px, k = p.ends === 'both' ? Math.abs(t * 2 - 1) : t;
+        const r = r0 * Math.min(1, Math.max(0, (k - (p.fade ?? 0.15)) / 0.45));
+        if (r < 0.35) continue;
+        for (let x = (row % 2) * step / 2; x < W; x += step) {
+          const q = (y | 0) * W + (x | 0);
+          if (sd && sd[q] > -(m + r)) continue;
+          ctx.beginPath();
+          if (p.shape === 'tri') { ctx.moveTo(x, y - r * 1.25); ctx.lineTo(x + r * 1.15, y + r * 0.8); ctx.lineTo(x - r * 1.15, y + r * 0.8); } else ctx.arc(x, y, r, 0, Math.PI * 2);
+          ctx.fill();
+        }
+      }
+    } else if (p.t === 'engrave') {
+      // banknote engraving: fine wavy lines on the slant, set in from the edge (Packers Stock Certificate)
+      const step = px * (p.step || 0.021), lw = step * (p.w || 0.3), m = px * (p.margin ?? 0.03), A = px * 0.012;
+      const lay = cpuCanvas(W, H), g = lay.getContext('2d');
+      g.strokeStyle = p.c; g.lineWidth = lw;
+      for (let y = -W * 0.3; y < H + W * 0.3; y += step) {
+        g.beginPath();
+        for (let x = 0; x <= W; x += 4) { const yy = y + x * (p.slope ?? 0.28) + A * Math.sin((x / px) * 9 + y / px * 3); x ? g.lineTo(x, yy) : g.moveTo(x, yy); }
+        g.stroke();
+      }
+      if (sd) { g.globalCompositeOperation = 'destination-in'; g.drawImage(maskCanvas(grow(sd, -m), W, H), 0, 0); }
+      ctx.drawImage(lay, 0, 0);
+    } else if (p.t === 'text') {
+      // foil with a small repeated figure (Seahawks Rivalries "12"): c lettering, sheen = a lighter foil colour
+      // sweeping across in soft diagonal bands
+      if (p.sheen) {
+        const g = ctx.createLinearGradient(0, 0, W, H * 0.8);
+        for (const [t, a] of [[0, '00'], [0.18, '30'], [0.32, 'cc'], [0.42, '40'], [0.6, '00'], [0.74, '90'], [0.86, '20'], [1, '60']]) g.addColorStop(t, p.sheen + a);
+        ctx.fillStyle = g; ctx.fillRect(0, 0, W, H);
+      }
+      const step = px * (p.step || 0.06);
+      ctx.fillStyle = p.c; ctx.font = `700 ${step * 0.78}px "Saira Condensed", "Arial Narrow", sans-serif`;
+      ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+      for (let row = 0, y = step / 2; y < H; y += step * 0.8, row++) for (let x = (row % 2) * step * 0.45; x < W; x += step * 0.9) ctx.fillText(p.s || '12', x, y);
+    } else if (p.t === 'weave') {
+      // carbon fibre: 2x2 twill, read as fine diagonal ribs
+      const cell = px * (p.step || 0.014);
+      for (let j = 0; j * cell < H; j++) for (let i = 0; i * cell < W; i++) {
+        if ((i + j) % 4 < 2) ctx.fillRect(i * cell, (j + 0.2) * cell, cell * 0.94, cell * 0.5);
+        else { ctx.globalAlpha = 0.35; ctx.fillRect((i + 0.2) * cell, j * cell, cell * 0.5, cell * 0.94); ctx.globalAlpha = 1; }
       }
     } else if (p.t === 'gradient') {
       const g = ctx.createLinearGradient(0, H * 0.2, 0, H * 0.8);
@@ -432,7 +508,7 @@ export function numeralLayers(text, colors, styleKey, { o1 = 0.05, o2 = 0.045, s
     const rgb = [0, 2, 4].map((i) => parseInt(hex.slice(i, i + 2), 16));
     face.getContext('2d').drawImage(maskCanvas(grow(sd, -S.inline.d * px), W, H, rgb), 0, 0);
   }
-  if (fillPattern) fillPattern(face.getContext('2d'), W, H, px);
+  if (fillPattern) fillPattern(face.getContext('2d'), W, H, px, sd);
   layers.push({ alpha: a0, sd, mask, color: fill, face });
   // inkW: width of the digits with their outlines, without the padding (back-number width cap)
   return { layers, W, H, aspect: W / H, inkHeight: px / H, px, inkW: adv * px + slantPad + 2 * (w1 + w2) };
