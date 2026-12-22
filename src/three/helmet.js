@@ -925,7 +925,7 @@ export class Helmet {
     const X = new THREE.Vector3(0, 1, 0).cross(n).normalize(), Y = new THREE.Vector3().crossVectors(n, X);
     if (turn) { X.applyAxisAngle(n, turn * RAD); Y.applyAxisAngle(n, turn * RAD); }
     const mat = new THREE.MeshPhysicalMaterial({
-      map: tex, transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -3, polygonOffsetUnits: -3, ...film,
+      map: tex, transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetUnits: -3, ...film,
     });
     filmShader(mat);
     const I = this.shell.index;
@@ -942,11 +942,13 @@ export class Helmet {
       U[i * 2] = 0.5 + ((flip ? -1 : 1) * (x * k)) / w; U[i * 2 + 1] = 0.5 + (y * k) / h;
       ok[i] = 1;
     }
-    const pos = [], nor = [], uv = [], idx = [];
+    // Lifted off the shell by the thickness of the film. No slope-scaled depth bias: seen edge-on
+    // that would let the decal shine through whatever stands in front of it.
+    const LIFT = 3e-4, pos = [], nor = [], uv = [], idx = [];
     const use = (i) => {
       if (slot[i] < 0) {
         slot[i] = pos.length / 3;
-        pos.push(P.getX(i) + N.getX(i) * 1e-4, P.getY(i) + N.getY(i) * 1e-4, P.getZ(i) + N.getZ(i) * 1e-4);
+        pos.push(P.getX(i) + N.getX(i) * LIFT, P.getY(i) + N.getY(i) * LIFT, P.getZ(i) + N.getZ(i) * LIFT);
         nor.push(N.getX(i), N.getY(i), N.getZ(i)); uv.push(U[i * 2], U[i * 2 + 1]);
       }
       return slot[i];
