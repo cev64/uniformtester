@@ -226,6 +226,16 @@ function flipped(img) {
   return c;
 }
 
+// Decals win the depth test by the same real distance (userData.pull, metres toward the camera) near and far. A fixed offset in
+// depth units is a tenth of a millimetre close up, and the shirt then showed as specks where a fold turns edge-on
+const _c = new THREE.Vector3();
+function pull(renderer, scene, camera, geometry, material) {
+  if (!camera.isPerspectiveCamera) return;
+  if (!geometry.boundingSphere) geometry.computeBoundingSphere();
+  const z = Math.max(camera.near, -_c.copy(geometry.boundingSphere.center).applyMatrix4(this.matrixWorld).applyMatrix4(camera.matrixWorldInverse).z);
+  material.polygonOffsetUnits = -this.userData.pull * ((camera.near * camera.far) / (camera.far - camera.near) / (z * z)) * 2 ** 24;
+}
+
 export class Player {
   constructor(renderer) {
     this.renderer = renderer;
@@ -421,6 +431,8 @@ export class Player {
       used = true;
       d.renderOrder = order;
       d.receiveShadow = true;
+      // numbers lie over the deep folds of the shirt; small marks need little, and the text inside the collar none
+      if (!inside) { d.userData.pull = height > 0.1 ? 0.008 : 0.002; d.onBeforeRender = pull; }
       this.group.add(d);
       this.decals.push(d);
     }
