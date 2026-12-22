@@ -38,7 +38,8 @@ export function paintTexels(ctx, W, H, put) {
 //     taper: [[angle, k], ...] width factor by angle round the armhole (0 = top, 90 = front, 180 = armpit),
 //     back: the same for the back half (default: taper),
 //     spike: { at, k, lean }: from this angle round the front the outer edge steps in to k of its
-//       width, leaving one spike of jersey colour; lean: degrees per cm the step leans (default 6) }
+//       width, leaving one spike of jersey colour; lean: degrees per cm the step leans (default 6); it grows
+//       back by `grow` of the width (default 0.35) over `over` degrees (default 45). A null colour leaves the jersey.
 export function seamBands(ctx, W, H, field, spec) {
   const total = stripeTotal(spec.bands), n = spec.bands.length;
   const cols = spec.bands.map(([c]) => (c ? hex(c) : null));
@@ -61,7 +62,7 @@ export function seamBands(ctx, W, H, field, spec) {
       if (j === n - 1 && sp) {
         // past the spike the last band is narrower; the step leans so the spike points up the shoulder
         const step = clamp01((a - (sp.at - (s - total * 0.5) * (sp.lean ?? 6))) / 1.5 + 0.5);
-        const inner = lo + (hi - lo) * (sp.k + (sp.grow ?? 0.35) * clamp01((a - sp.at) / 45));
+        const inner = lo + (hi - lo) * (sp.k + (sp.grow ?? 0.35) * clamp01((a - sp.at) / (sp.over ?? 45)));
         hi += (Math.min(hi, inner) - hi) * step;
       }
       const cov = clamp01((hi - t) / soft / 2 + 0.5) - (j ? clamp01((lo - t) / soft / 2 + 0.5) : 0);
