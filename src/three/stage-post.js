@@ -9,7 +9,7 @@ import { FullScreenQuad } from 'three/addons/postprocessing/Pass.js';
 // ── tone curve ──
 // Colour-true: straight through the mid tones so team colours land on their
 // hex, then a soft shoulder on the brightest channel that keeps the hue.
-const TONE = { start: 0.62, toe: 0.42, desat: 0.10 };
+const TONE = { start: 0.58, toe: 0.68, desat: 0.08 };
 const TONE_GLSL = /* glsl */`
 vec3 toneMap(vec3 c) {
   c = max(c, 0.0);
@@ -94,7 +94,7 @@ vec3 s(vec2 o) {
   if (uFirst > 0.5) {
     c = min(c * uExposure, vec3(12.0));
     float l = max(c.r, max(c.g, c.b));
-    c *= smoothstep(0.95, 2.2, l);                // cloth never blooms, only lamps and glints
+    c *= smoothstep(1.2, 2.8, l);                // cloth never blooms, only lamps and glints
     c /= 1.0 + 0.15 * l;
   }
   return c;

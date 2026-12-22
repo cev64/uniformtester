@@ -4,7 +4,7 @@ import { Player } from './player.js';
 import { buildEnvironment } from './stage-env.js';
 import { StageSet } from './stage-set.js';
 import { StagePost, untone } from './stage-post.js';
-import { LEVELS, quality, guessLevel, FrameWatch } from './stage-quality.js';
+import { LEVELS, STILL, quality, guessLevel, FrameWatch } from './stage-quality.js';
 
 // ─── cameras ──────────────────────────────────────────────────────────
 //
@@ -33,7 +33,8 @@ export const VIEWS = {
 };
 
 export const PAGE = '#0a0b0d';
-const EXPOSURE = 1.0;
+const EXPOSURE = 1.18;
+const RIM = new THREE.Color(0xf0f5ff), RIM_L = 2.2, RIM_R = 1.8;
 
 const reducedMotion = () => typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches;
 const ease = (t) => (t < 0.5 ? 4 * t * t * t : 1 - (-2 * t + 2) ** 3 / 2);
@@ -154,7 +155,7 @@ export class Stage {
     };
     // The key comes from high front right, low enough to rake across the
     // cloth and bring out folds, seams and the thickness of the twill.
-    const key = this.key = dir(0xfff7ee, 1.9, 3.1, 4.6, 3.3);
+    const key = this.key = dir(0xfffefc, 2.1, 2.5, 4.5, 3.8);
     key.castShadow = true;
     key.shadow.mapSize.set(2048, 2048);
     Object.assign(key.shadow.camera, { left: -1.25, right: 1.25, top: 1.3, bottom: -1.35, near: 2, far: 10 });
@@ -163,10 +164,8 @@ export class Stage {
     key.shadow.radius = 5;
     // Two hard lights from the floodlight banks behind: a clean edge that
     // lifts black uniforms off the black background.
-    this.rimL = dir(0xeaf1ff, 2.5, -3.2, 2.9, -3.1);
-    this.rimR = dir(0xf1f5ff, 2.1, 3.4, 2.7, -3.0);
-    // the coloured haze behind the player spills a little onto his edges
-    this.spill = dir(0xffffff, 0.35, -0.6, 0.5, -4, 1.1);
+    this.rimL = dir(RIM, RIM_L, -3.2, 2.9, -3.1);
+    this.rimR = dir(RIM, RIM_R, 3.4, 2.7, -3.0);
   }
 
   // ─── public controls ────────────────────────────────────────────────
@@ -219,7 +218,6 @@ export class Stage {
   // Tints the haze and ribbon boards behind the player with team colours.
   setBackdrop(colors) {
     this.set.setBackdrop(colors, !this._running || !this.drawnOnce);
-    this.spill.color.copy(this.set.tint.toA).lerp(new THREE.Color(0.5, 0.55, 0.62), 0.35);
     for (const s of LIVE) s.wake();
   }
 
@@ -376,7 +374,7 @@ export class Stage {
     else if (this.camera.view) this.camera.clearViewOffset();
     this.camera.updateProjectionMatrix();
 
-    const was = this.peer && this.side;
+    const was = this.peer ? this.side : 0;
     this.peer = null;
     const box = this.container.getBoundingClientRect();
     for (const o of LIVE) {
@@ -399,8 +397,11 @@ export class Stage {
     // floodlight banks near the edges of the picture, as seen in the full-body views
     const hero = this.distanceFor(VIEWS.front);
     this.bankX = THREE.MathUtils.clamp((reach / (h / 2)) * TAN * (hero + 15) * 0.70, 2.0, 8.0);
-    if (was !== (this.peer && this.side) && this.view && this.drawnOnce) this.setView(this.view);
-    else if (was !== (this.peer && this.side) && this.view) this.setView(this.view, true);
+    // a new pairing starts from matching cameras, whatever the user was looking at before
+    if (was !== (this.peer ? this.side : 0)) {
+      const v = this.view || (this.peer ? VIEWS.three : null);
+      if (v) this.setView(v, !this.drawnOnce);
+    }
   }
 
   // The player's box (with a little margin); a fixed box until the model loads.
@@ -435,7 +436,7 @@ export class Stage {
     this.raf = 0;
     if (!this._running) return;
     if (!this.size.w || document.hidden) return;       // hidden: wakes again on resize / visibility
-    const dt = this.lastTime ? Math.min(0.05, (now - this.lastTime) / 1000) : 1 / 60;
+    const dt = this.lastTime ? Math.min(0.1, (now - this.lastTime) / 1000) : 1 / 60;
     const moving = this.step(dt);
     const busy = moving || this.held || performance.now() < this.awake;
     if (busy) {
@@ -445,7 +446,7 @@ export class Stage {
       this.raf = requestAnimationFrame((t) => this.loop(t));
     } else {
       this.lastTime = 0;
-      if (quality.level > 0 || !this.stillDrawn) this.draw({ still: true });
+      if (!this.stillDrawn) this.draw({ still: true });
     }
   }
 
@@ -515,8 +516,8 @@ export class Stage {
     const { w, h } = this.size;
     if (!w || !h) return;
     const r = this.renderer;
-    const q = LEVELS[still ? 0 : quality.level];
-    const pr = ratio ?? Math.min(window.devicePixelRatio || 1, q.dpr, Math.sqrt((q.pixels * (this.peer ? 0.6 : 1)) / (w * h)));
+    const q = still ? STILL : LEVELS[quality.level];
+    const pr = ratio ?? Math.min(window.devicePixelRatio || 1, q.dpr, Math.sqrt((q.pixels * (this.peer && !still ? 0.55 : 1)) / (w * h)));
     const pw = Math.max(1, Math.round(w * pr)), ph = Math.max(1, Math.round(h * pr));
     if (r.domElement.width !== pw || r.domElement.height !== ph) {
       r.setPixelRatio(1);
@@ -534,8 +535,12 @@ export class Stage {
     // during a change of clothes the reflections sweep across him and the rims flare
     const sweep = this.pulse.t < 1 ? (1 - ease(this.pulse.t)) * -1.15 : 0;
     this.scene.environmentRotation.y = az + sweep;
-    this.rimL.intensity = 2.5 * (1 + 0.9 * p);
-    this.rimR.intensity = 2.1 * (1 + 0.9 * p);
+    this.rimL.intensity = RIM_L * (1 + 0.9 * p);
+    this.rimR.intensity = RIM_R * (1 + 0.9 * p);
+    // the coloured haze behind him spills a little into the edge light
+    const haze = this.set.tint.a, peak = Math.max(haze.r, haze.g, haze.b, 1e-3);
+    this.rimL.color.setRGB(haze.r / peak, haze.g / peak, haze.b / peak).lerp(RIM, 0.86);
+    this.rimR.color.copy(this.rimL.color);
 
     const shadowKey = `${az.toFixed(4)}|${this.outfit}`;
     if (shadowKey !== this.shadowKey) { this.shadowKey = shadowKey; r.shadowMap.needsUpdate = true; }
@@ -559,7 +564,7 @@ export class Stage {
     this.frameEdges();
     this.post.render(this.scene, this.camera, pw, ph, q);
     this.drawnOnce = true;
-    this.stillDrawn = still || quality.level === 0;
+    this.stillDrawn = still;
   }
 
   // Fades to the page colour. In a matchup the shared edge stays open unless
@@ -574,7 +579,7 @@ export class Stage {
       const off = Math.min(1, Math.abs(Math.log(da / db)) * 2.5 + Math.abs(a.y - b.y) * 0.9 + Math.abs(this.controls.getPolarAngle() - this.peer.controls.getPolarAngle()) * 3);
       if (this.side < 0) r = off; else l = off;
     }
-    F.uEdge.value.set(wl, wr, 0.16, 0.10);
-    F.uEdgeAmt.value.set(l, r, 0.75, 0.55);
+    F.uEdge.value.set(wl, wr, 0.13, 0.08);
+    F.uEdgeAmt.value.set(l, r, 0.6, 0.5);
   }
 }

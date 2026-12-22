@@ -35,14 +35,14 @@ function panelTexture(soft, cells = null) {
 // width, height in metres; direction as azimuth (0 = camera, + = right) and elevation in degrees
 const PANELS = [
   // key: a big overhead octabox, front right, and its lower-powered twin
-  { w: 3.4, h: 2.2, az: 38, el: 46, d: 5, i: 7.5, c: 0xfff6ec, soft: 0.3 },
+  { w: 3.4, h: 2.2, az: 38, el: 46, d: 5, i: 7.5, c: 0xffffff, soft: 0.3 },
   { w: 2.8, h: 2.4, az: -52, el: 30, d: 5, i: 2.4, c: 0xeef3ff, soft: 0.4 },
   // long strips either side: the clean vertical highlights down helmet and thighs
-  { w: 0.55, h: 5.4, az: 84, el: 12, d: 4.4, i: 9, c: 0xffffff, soft: 0.22 },
-  { w: 0.55, h: 5.4, az: -84, el: 12, d: 4.4, i: 9, c: 0xf6f9ff, soft: 0.22 },
+  { w: 0.55, h: 5.4, az: 84, el: 12, d: 4.4, i: 5.5, c: 0xffffff, soft: 0.22 },
+  { w: 0.55, h: 5.4, az: -84, el: 12, d: 4.4, i: 5.5, c: 0xf6f9ff, soft: 0.22 },
   // kickers from behind, for the edge of dark cloth
-  { w: 1.2, h: 4.2, az: 146, el: 16, d: 5, i: 12, c: 0xf2f6ff, soft: 0.25 },
-  { w: 1.2, h: 4.2, az: -146, el: 16, d: 5, i: 12, c: 0xf2f6ff, soft: 0.25 },
+  { w: 1.2, h: 4.2, az: 146, el: 16, d: 5, i: 8, c: 0xf2f6ff, soft: 0.25 },
+  { w: 1.2, h: 4.2, az: -146, el: 16, d: 5, i: 8, c: 0xf2f6ff, soft: 0.25 },
   // top light over the crown
   { w: 1.1, h: 3.6, az: 0, el: 88, d: 4.2, i: 5, c: 0xffffff, soft: 0.3 },
   // stadium banks far out front: small lamp grids that glint in the clear coat

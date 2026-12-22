@@ -91,20 +91,20 @@ float gauss(float x, float s) { return exp(-(x * x) / (2.0 * s * s)); }
 
 // one bank of lamps, out of focus. p: position on the backdrop relative to the bank's centre
 vec3 bank(vec2 p, float blur) {
-  p.y -= p.x * 0.05;
-  vec2 cell = vec2(0.52, 0.5);
+  p.y += p.x * 0.06;
+  vec2 cell = vec2(0.36, 0.34);
   vec2 g = p / cell + vec2(3.0, 1.5);
   vec2 id = floor(g);
   vec2 f = (fract(g) - 0.5) * cell;
   float inside = step(0.0, id.x) * step(id.x, 5.0) * step(0.0, id.y) * step(id.y, 2.0);
-  float vary = 0.75 + 0.5 * fract(sin(dot(id, vec2(12.9898, 78.233))) * 43758.5453);
+  float vary = 0.6 + 0.6 * fract(sin(dot(id, vec2(12.9898, 78.233))) * 43758.5453);
   float r = length(f);
-  float disc = smoothstep(0.215, 0.15, r) * (0.72 + 0.5 * smoothstep(0.08, 0.2, r));
-  float sharp = inside * disc * vary * step(blur, 0.01);
-  vec2 q = max(abs(p) - vec2(1.4, 0.62), 0.0);
+  float disc = (smoothstep(0.165, 0.06, r) * 1.7 + exp(-r * r * 220.0) * 6.0);
+  float sharp = inside * disc * vary * vary * step(blur, 0.01);
+  vec2 q = max(abs(p) - vec2(0.95, 0.40), 0.0);
   float d = length(q);
-  float halo = exp(-d * 1.5) * 0.30 + exp(-d * 0.42) * 0.12 * (1.0 - blur) + blur * gauss(p.x, 1.2) * gauss(p.y, 3.0) * 0.9;
-  return vec3(0.93, 0.97, 1.0) * (sharp * 1.5 + halo * 0.42);
+  float halo = exp(-d * 2.2) * 0.26 + exp(-d * 0.75) * 0.075 * (1.0 - blur) + blur * gauss(p.x, 0.42) * gauss(p.y, 2.6) * 0.5;
+  return vec3(0.93, 0.97, 1.0) * (sharp * 1.25 + halo * 0.42 + (1.0 - blur) * exp(-abs(p.y) * 5.0) * exp(-abs(p.x) * 0.55) * 0.05);
 }
 
 // shafts of light falling from a bank through the haze
@@ -129,8 +129,8 @@ vec3 backdrop(vec2 P, float blur) {
   vec2 qa = vec2(P.x - uSpots.x * 2.1, P.y - 2.2), qb = vec2(P.x - uSpots.y * 2.1, P.y - 2.2);
   float ga = exp(-dot(qa * vec2(0.23, 0.30), qa * vec2(0.23, 0.30)));
   float gb = exp(-dot(qb * vec2(0.23, 0.30), qb * vec2(0.23, 0.30))) * uHasB;
-  c += vec3(0.80, 0.90, 1.0) * low * 0.018 * haze;
-  c += (uTintA * ga + uTintB * gb) * (0.115 + 0.13 * uPulse) * haze;
+  c += vec3(0.80, 0.90, 1.0) * low * 0.0075 * haze;
+  c += (uTintA * ga + uTintB * gb) * (0.070 + 0.11 * uPulse) * haze;
 
   // the bowl: two ribbon boards curving up toward the ends, faint stands between them
   float bow = P.x * P.x * 0.0065;
@@ -138,20 +138,26 @@ vec3 backdrop(vec2 P, float blur) {
   float seg = 0.62 + 0.38 * smoothstep(0.35, 0.6, texture2D(uNoise, vec2(P.x * 0.035, 0.12)).r);
   float mixAB = uHasB * smoothstep(-2.2, 2.2, (P.x - 0.5 * (uSpots.x + uSpots.y)) * sign(uSpots.y - uSpots.x + 1e-4));
   vec3 rib1 = mix(uTintA, uTintB, mixAB), rib2 = mix(uTintA2, uTintB2, mixAB);
-  float r1 = gauss(P.y - 1.72 - bow, 0.045 * soft) / soft, h1 = gauss(P.y - 1.72 - bow, 0.32);
-  float r2 = gauss(P.y - 3.35 - bow * 1.7, 0.038 * soft) / soft, h2 = gauss(P.y - 3.35 - bow * 1.7, 0.30);
+  float r1 = gauss(P.y - 1.42 - bow, 0.045 * soft) / soft, h1 = gauss(P.y - 1.42 - bow, 0.32);
+  float r2 = gauss(P.y - 2.62 - bow * 1.6, 0.038 * soft) / soft, h2 = gauss(P.y - 2.62 - bow * 1.6, 0.30);
   float ends = 0.35 + 0.65 * smoothstep(0.6, 5.0, abs(P.x - uSpots.x) * mix(1.0, 0.0, uHasB) + 5.0 * uHasB);
   c += rib1 * (r1 * 0.55 * seg + h1 * 0.040) * ends;
   c += rib2 * (r2 * 0.38 * seg + h2 * 0.028) * ends;
-  float stands = smoothstep(1.7, 2.1, P.y - bow) * smoothstep(9.0, 3.0, P.y);
-  float crowd = texture2D(uNoise, P * vec2(0.55, 0.9)).b * texture2D(uNoise, P * vec2(0.16, 0.22) + 0.4).g;
-  c += vec3(0.75, 0.86, 1.0) * stands * smoothstep(0.30, 0.52, crowd) * 0.020 * (1.0 - blur);
+  float stands = smoothstep(1.45, 1.8, P.y - bow) * smoothstep(9.0, 3.0, P.y);
+  // people in the stands: a dim grain in rows, and a few phones held up
+  float row = 0.6 + 0.4 * sin((P.y - bow) * 24.0);
+  float crowd = texture2D(uNoise, P * vec2(1.1, 1.7)).b * row;
+  c += vec3(0.75, 0.86, 1.0) * stands * crowd * 0.0065 * (1.0 - blur);
+  vec2 pc = vec2(P.x, P.y - bow) * vec2(3.1, 3.6), pid = floor(pc);
+  vec2 rnd = fract(sin(vec2(dot(pid, vec2(127.1, 311.7)), dot(pid, vec2(269.5, 183.3)))) * 43758.5453);
+  float phone = smoothstep(0.13, 0.05, length(fract(pc) - 0.25 - 0.5 * rnd)) * step(0.90, fract(rnd.x * 7.3 + rnd.y * 3.1));
+  c += vec3(0.8, 0.9, 1.0) * stands * phone * (0.02 + 0.05 * rnd.y) * (1.0 - blur);
 
   // floodlights
   float bx = uBankX;
-  vec2 L = P - vec2(-bx, 5.15), R = P - vec2(bx, 5.15);
+  vec2 L = P - vec2(-bx, 3.72), R = P - vec2(bx, 3.72);
   c += (bank(L, blur) + bank(vec2(-R.x, R.y), blur)) * (1.0 + 0.6 * uPulse);
-  c += vec3(0.86, 0.93, 1.0) * (shafts(L, -1.0) + shafts(R, 1.0)) * 0.034 * haze * (1.0 + 1.5 * uPulse) * (1.0 - blur);
+  c += vec3(0.86, 0.93, 1.0) * (shafts(L, -1.0) + shafts(R, 1.0)) * 0.020 * haze * (1.0 + 1.5 * uPulse) * (1.0 - blur);
   return c;
 }
 
@@ -207,7 +213,7 @@ vec3 floorColor(vec3 p, vec3 s, vec3 rd, vec3 rds, float t) {
   vec2 pw = (uRigRot * p).xz;
   vec2 occ = texture2D(uOcc, pw / ${AREA.toFixed(1)} + 0.5).rg;
   float ao = mix(1.0, occ.r, edge);
-  float sh = mix(1.0, keyShadow(p), smoothstep(1.9, 0.9, length(p.xz)));
+  float sh = mix(1.0, keyShadow(p), smoothstep(1.25, 0.35, length(p.xz)));
   vec3 lit = vec3(1.0, 0.985, 0.96) * pool * (1.55 * sh + 0.55 * ao) * ao + vec3(0.05, 0.055, 0.06) * ao;
   lit += (uTintA * exp(-dot(da, da) * 0.5) + uTintB * uHasB * exp(-dot(db, db) * 0.5)) * 0.35 * ao;
   vec3 c = alb * lit;
@@ -250,16 +256,14 @@ void main() {
   vec3 rd = uCamRot * vRay;
   vec3 rds = rd; rds.x += uShear;
   vec3 col;
-  vec3 far = backdropAlong(uCam, vec3(rds.x, max(rds.y, 0.0), min(rds.z, -0.15)), 0.0);
+  vec3 far = backdropAlong(uCam, vec3(rds.xy, min(rds.z, -0.15)), 0.0);
   if (rd.y < -1e-4) {
     float t = uCam.y / -rd.y;
     vec3 p = uCam + rd * t, s = uCam + rds * t;
     vec3 f = floorColor(p, s, rd, rds, t);
     float fog = 1.0 - exp(-pow(max(0.0, -p.z - 0.6) / 7.5, 1.6));
-    vec3 hz = backdrop(vec2(s.x + rds.x * 6.0, 0.0), 1.0);
-    col = mix(f, hz, fog);
-    // meet the backdrop smoothly at the horizon
-    col = mix(col, far, smoothstep(-0.018, 0.0, rd.y));
+    fog = max(fog, smoothstep(-11.0, -15.0, p.z));
+    col = mix(f, far, fog);        // the haze in front of the far side is the far side's own light
   } else col = far;
   gl_FragColor = vec4(col, 1.0);
 }`;
