@@ -694,15 +694,19 @@ export class Player {
     // Back layout, measured from straight-on photos (research/backs.md) as fractions of the back
     // number height H (outer edge of its outlines): name top 0.10 H below the back neck seam, name
     // letters 0.21 H (0.055 m caps with a 0.25 m number plus outlines), name bottom to number top
-    // 0.07 H. The seam (top edge of the back collar seen from behind) is at neckY - 0.03 on this
-    // model (probed: collar band -0.044..-0.034, cloth edge -0.027). The offsets below (0.08 H,
+    // 0.07 H. The seam (foot of the back collar band seen from behind) is probed on the model, once.
+    // The offsets below (0.08 H,
     // 0.09 H) are what lands on 0.10 H and 0.07 H in the `back` view: the upper back slopes, so
     // decals there read shorter than they are.
-    const seam = neckY - 0.03;
+    const [seam, collarTop] = this.surface.get('backCollar', () => {
+      const ys = [];
+      for (let y = neckY - 0.06; y < neckY + 0.08; y += 0.002) if (this.raycast(collar, new THREE.Vector3(0, y, -0.6), new THREE.Vector3(0, 0, 1))?.point.z < 0) ys.push(y);
+      return ys.length > 2 ? [ys[0], ys[ys.length - 1]] : [neckY - 0.03, neckY - 0.005];
+    });
     const numH = jersey.numBackH || 0.25, plateH = jersey.plateH || 0.055;
     const backColors = jersey.numBack || colors;
     const tags = [jersey.neckTag].flat().filter(Boolean);
-    const tag = tags.find((q) => !q.at), tagOut = !!tag;
+    const tag = tags.find((q) => !q.at && q.on !== 'collar'), tagOut = !!tag;
     // Back collar tags (one, or a list). Default: on the outside just under the seam (real only for BUF, LAR, WAS, HOU);
     // at: 'inside' prints it on the inner back neck (most phrase tags); at: 'hidden' leaves it off.
     for (const q of tags) {
@@ -718,7 +722,8 @@ export class Player {
       } else if (q.s) {
         const th = q.h || (q.s.length > 12 ? 0.012 : 0.016);
         const lopts = { tracking: q.tracking ?? 0.08, bg: q.bg || null, border: q.border || null, bgW: q.w ? q.w / th : 0, bgH: q.stripH ? q.stripH / th : 0, bgR: q.round ?? 0.18, style: q.style || 'pressed' };
-        if (!q.at) this.lettering(torso, back(seam - 0.006 - (q.stripH || th) / 2), q.s, th, [q.c], q.font || 'block', lopts);
+        if (!q.at && q.on === 'collar') this.lettering(collar, this.raycast(collar, new THREE.Vector3(0, (seam + collarTop) / 2, -0.6), new THREE.Vector3(0, 0, 1)), q.s, th, [q.c], q.font || 'block', lopts);
+        else if (!q.at) this.lettering(torso, back(seam - 0.006 - (q.stripH || th) / 2), q.s, th, [q.c], q.font || 'block', lopts);
         else if (q.at === 'inside') {
           // aim from inside the neck at the inner face of the back, reading from the front
           const hit = this.raycast(torso, new THREE.Vector3(0, seam - 0.008 - th / 2, 0), new THREE.Vector3(0, 0, -1));
