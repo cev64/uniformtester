@@ -672,11 +672,13 @@ export class Player {
     const w = jersey.word;
     // shield, wordmark and number stack under the V with even gaps; the number drops when the word needs the room
     const top = (w && w.at !== 'left') || jersey.centerLogo;
-    const shieldBot = yV - 0.042, numHalf = 0.1 + 0.1 * ((jersey.numO?.[0] ?? 0.05) + (jersey.numO?.[1] ?? 0.045));
+    const frontH = jersey.numH || 0.23, shieldBot = yV - 0.042, shieldFoot = yV - 0.026, numHalf = frontH / 2 + (frontH / 2) * ((jersey.numO?.[0] ?? 0.05) + (jersey.numO?.[1] ?? 0.045));
     const wt = w?.img && logos[logoKey(w.img)]?.image, wordH = !w ? 0 : wt ? w.h || (w.w ? w.w * wt.height / wt.width : 0.045) : (w.h || 0.034);
     const word = w && w.at !== 'left';
-    const numY = Math.min(neckY - (top ? 0.31 : 0.29), word ? shieldBot - 0.009 - wordH - 0.011 - numHalf : Infinity);
-    const wordY = (shieldBot + numY + numHalf) / 2;
+    // numGap: shield to the top of the number (m); wordPos: where the wordmark sits in that gap (0 top, 1 bottom)
+    const numY = jersey.numGap != null ? shieldFoot - jersey.numGap - numHalf
+      : Math.min(neckY - (top ? 0.21 : 0.19) - frontH / 2, word ? shieldBot - 0.009 - wordH - 0.011 - numHalf : Infinity);
+    const wordY = THREE.MathUtils.lerp(jersey.numGap != null ? shieldFoot : shieldBot, numY + numHalf, jersey.wordPos ?? 0.5);
     // the Super Bowl patch: beside the shield, clear of the number below it. The jersey's own marks on that side
     // make room for it: spot(key, x, y) is where a mark goes, or null when it is left off
     let patch = null;
@@ -712,10 +714,10 @@ export class Player {
     };
     // Front width cap, like the back's (numBackMaxW): wide sets (88 in a wide font) are condensed to
     // numMaxW, default 1.05 x the number's outer height, so they never crowd the chest.
-    const frontOut = 0.2 * ((colors[1] ? numOpts.o1 : 0) + (colors[2] ? numOpts.o2 : 0));
+    const frontOut = frontH * ((colors[1] ? numOpts.o1 : 0) + (colors[2] ? numOpts.o2 : 0));
     const wide = numeralStyle(font)?.frontW || 1;
-    this.lettering(torso, front(numY), num, 0.2, colors, font,
-      { ...numOpts, wide, maxW: jersey.numMaxW ?? (wide > 1 ? 1.3 : 1.05) * (0.2 + 2 * frontOut) });
+    this.lettering(torso, front(numY), num, frontH, colors, font,
+      { ...numOpts, wide, maxW: jersey.numMaxW ?? (wide > 1 ? 1.3 : 1.05) * (frontH + 2 * frontOut) });
     if (jersey.centerLogo) this.image(torso, front(neckY - 0.17), 0.06, logos[logoKey(jersey.centerLogo)], { style: markStyle });
     if (jersey.numMarks) {
       // small arrowhead triangles stacked either side of the front number (Broncos)
@@ -730,7 +732,7 @@ export class Player {
     }
     // NFL shield: embroidered at the bottom of the V-neck, its top tucked into the collar point
     if (logos.NFL_shield) {
-      const sw = 0.034, a = logos.NFL_shield.image.width / logos.NFL_shield.image.height;
+      const sw = 0.03, a = logos.NFL_shield.image.width / logos.NFL_shield.image.height;
       this.image([...torso, ...collar], front(yV - (sw / a) * 0.38), sw, logos.NFL_shield, { style: 'embroidered', depth: 0.06 });
     }
     // chest patch sits on the player's left chest (viewer's right)
@@ -924,13 +926,13 @@ export class Player {
         const mirror = jersey.sleeveLogoFaces === (sx > 0 ? 'right' : 'left');
         this.image(sleeves, sleeveAt(jersey.sleeveLogoAt, 0.18), jersey.sleeveLogoSize || 0.075, logos[logoKey(jersey.sleeveLogo)], { mirror });
       }
-      // Nike swoosh on each sleeve, pointing forward on both sides
+      // Nike swoosh on each sleeve: the hook leads at the front and the tail sweeps back, on both arms
       if (jersey.swoosh !== false) {
         const col = jersey.swoosh || (luminance(jersey.base) > 0.55 ? (colors[0] || '#111111') : '#FFFFFF');
         const p = sh.clone().lerp(el, 0.02).add(new THREE.Vector3(0, 0.015, 0.01));
         const dir = new THREE.Vector3(sx * 0.9, jersey.swooshUp ?? (jersey.tv === 'sleeve' ? 0.95 : 0.35), 0.3).normalize();
         const hit = this.raycast(sleeves, p.clone().add(dir.clone().multiplyScalar(0.4)), dir.clone().negate());
-        this.canvasDecal(sleeves, hit, 0.058, swooshCanvas(col, 192, { mirror: sx > 0 }), { style: 'embroidered', key: `sw${col}${sx}`, minDot: 0.2 });
+        this.canvasDecal(sleeves, hit, 0.058, swooshCanvas(col, 192, { mirror: sx < 0 }), { style: 'embroidered', key: `sw${col}${sx}`, minDot: 0.2 });
       }
     }
 

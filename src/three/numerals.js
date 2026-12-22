@@ -756,6 +756,7 @@ export const NUMERAL_STYLES = {
   },
 
   // Vikings Rivalries (launch photos): round top left and bottom right, slanted hooks, a diagonal bar through the 8
+  // Vikings Rivalries (launch photos): round top left and bottom right, slanted hooks, a diagonal bar through the 8
   vikingsRiv: {
     gap: .06, glyphs: {
       0: 'M0 0H.386C.464 0 .527 .063 .527 .141V1H.141C.063 1 0 .937 0 .859ZM.176 .183H.351V.817H.176Z',
@@ -765,7 +766,7 @@ export const NUMERAL_STYLES = {
       4: 'M.28 0H.465V.215H.53V.39H.465V1H.24L0 .385L.035 .215H.28ZM.3 .39H.165L.275 .63Z',
       5: 'M0 .141C0 .063 .063 0 .141 0H.386C.464 0 .527 .063 .527 .141V.559C.527 .637 .464 .7 .386 .7H.176V.817H.501V1H0V.537H.351V.183H.176V.339L0 .414Z',
       6: 'M0 0H.386C.464 0 .527 .063 .527 .141V.55L.176 .683V.817H.351V.745L.527 .655V.859C.527 .937 .464 1 .386 1H0ZM.176 .183H.351V.405L.176 .515Z',
-      7: 'M.115 0H.285L.476 .667C.495 .731 .509 .836 .509 .902V1H0V.655L.176 .745V.817H.331Z',
+      7: 'M.02 0H.19L.464 .671C.489 .733 .509 .836 .509 .902V1H0V.655L.176 .745V.817H.335Z',
       8: 'M0 0H.386C.464 0 .527 .063 .527 .141V.51L.452 .578L.527 .647V1H.141C.063 1 0 .937 0 .859V.647L.075 .578L0 .51ZM.176 .183H.351V.404L.176 .516ZM.176 .712L.351 .629V.817H.176Z',
       9: 'M0 .141C0 .063 .063 0 .141 0H.527V1H.141C.063 1 0 .937 0 .859V.45L.351 .317V.183H.176V.255L0 .345ZM.176 .595L.351 .485V.817H.176Z',
     },
