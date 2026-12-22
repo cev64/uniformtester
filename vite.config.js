@@ -17,6 +17,8 @@ export default defineConfig(({ mode }) => {
   return {
     base: './',
     publicDir: false,
+    // agent worktrees live under .claude/: don't reload the page when they change
+    server: { watch: { ignored: ['**/.claude/**'] } },
     plugins: mode === 'single' ? [viteSingleFile()] : [copyPublic(outDir)],
     build: { outDir, chunkSizeWarningLimit: 1600 },
   };
