@@ -11,7 +11,7 @@ import { makeCanvas, rng, stripeTotal, strokeStripes, drawLettering, wedge, spot
 import { paintTorsoConstruction } from './fabric.js';
 import { NUMBER_FONTS, fontCss } from './fonts.js';
 import { signedDistance, grow, cpuCanvas, alphaOf, maskCanvas } from './sdf.js';
-import { seamBands, neckFlecks, braid, fxStrip, hasFx, weave, legPiece, heather, frost } from './graphics.js';
+import { seamBands, shoulderClaws, wingBand, neckFlecks, braid, fxStrip, hasFx, weave, legPiece, heather, frost } from './graphics.js';
 
 const circAt = (region, v) => {
   const c = region.circumference;
@@ -163,6 +163,8 @@ export function paintTorso(jersey, meta, surf = null) {
     frost(ctx, W, H, jersey.frost, cmX, cmY, (x, y) => 1.15 - (y * cmY) / cm);
   }
   if (jersey.flecks && surf) neckFlecks(ctx, W, H, surf.neckField('jersey', W, H), jersey.flecks);
+  if (jersey.sleeve?.pattern?.t === 'tiger' && surf) shoulderClaws(ctx, W, H, surf.sleeveField(W, H, 'jersey'), jersey.sleeve.pattern);
+  if (p.wing && surf) wingBand(ctx, W, H, surf.positions('jersey', W, H), surf.frame(), p.wing);
   // seams, cover stitching and the mesh insert under the collar
   paintTorsoConstruction(ctx, meta, W, H, jersey.base, shade, luminance(jersey.base));
   grain(ctx, W, H, 0.03, 3);
@@ -234,16 +236,6 @@ export function paintSleeveTex(jersey, meta, surf = null) {
       }
     }
   }
-  if (sl.pattern?.t === 'tiger') {
-    // Bengals: claw-like stripes sweeping down from the top of the shoulder
-    ctx.fillStyle = sl.pattern.c;
-    const r = rng(3);
-    for (let i = 0; i < 7; i++) {
-      const x = (0.2 + i * 0.1 + r() * 0.02) * W;
-      wedge(ctx, x, -6, H * (0.5 + r() * 0.25), 46 + r() * 20, Math.PI / 2 + 0.28, 26);
-    }
-  }
-
   if (sl.fin) {
     // a fin-shaped panel on the outside of the sleeve rising from the hem toward the back
     // (Dolphins Dark Water), with an accent stripe inside it
@@ -435,6 +427,9 @@ export function paintSleeveTex(jersey, meta, surf = null) {
     ctx.restore();
   }
 
+  const claws = sl.pattern?.t === 'tiger' && surf;
+  if (claws) shoulderClaws(ctx, W, H, surf.sleeveField(W, H), sl.pattern);
+  if (jersey.panels?.wing && surf) wingBand(ctx, W, H, surf.positions('sleeve', W, H), surf.frame(), jersey.panels.wing);
   if (jersey.seam && surf) seamBands(ctx, W, H, surf.sleeveField(W, H), jersey.seam);
   if (jersey.flecks && surf) neckFlecks(ctx, W, H, surf.neckField('sleeve', W, H), jersey.flecks);
 
@@ -482,32 +477,39 @@ export function paintPantsTex(pants, meta) {
   const pat = pants.pattern?.t;
   if (pat === 'spots') spots(ctx, W, H, pants.pattern.c, 17);
   if (pat === 'tiger') {
-    ctx.fillStyle = pants.pattern.c;
-    const r = rng(21);
-    for (let i = 0; i < 8; i++) {
-      const y = (0.08 + i * 0.105) * H;
-      const pxPerCmX = W / (circAt(R, 1 - y / H) * 100);
-      const len = (7 + r() * 4) * pxPerCmX;
-      // o: outline colour (0.25 cm), drawn under the stripes
-      for (const o of pants.pattern.o ? [true, false] : [false]) {
-        const tiger = (...a) => {
-          wedge(ctx, ...a);
-          if (o) { ctx.strokeStyle = pants.pattern.o; ctx.lineWidth = 0.5 * pxPerCmX; ctx.lineJoin = 'round'; ctx.stroke(); }
-        };
-        ctx.fillStyle = o ? pants.pattern.o : pants.pattern.c;
-        tiger(cx - 3 * pxPerCmX, y, len, 2.6 * pxPerCmY, Math.PI + 0.35, 10);
-        tiger(cx + 3 * pxPerCmX, y + 3 * pxPerCmY, len * 0.9, 2.6 * pxPerCmY, -0.35, -10);
+    // Bengals: a straight-sided panel down the outside of the leg filled with interlocking claws, one set
+    // growing from the back edge and one from the front, each falling toward the front to a point. o: outline
+    const { c: col, o: line, w: pw = 11, pitch = 9.4 } = pants.pattern, h = pw / 2;
+    const P = (x, y) => { const v = 1 - y / Lcm; return [leg.X(x, v), y * pxPerCmY]; };
+    const blade = (x0, a0, a1, x1, y1) => {
+      const at = (p, k, q, t) => (1 - t) * (1 - t) * p + 2 * t * (1 - t) * k + t * t * q, path = [];
+      const dy = y1 - (a0 + a1) / 2, s = Math.sign(dy);
+      for (let i = 0; i <= 20; i++) { const t = i / 20; path.push(P(x0 + (x1 - x0) * t, at(a0, a0 + (s > 0 ? 0.35 : 0.75) * (y1 - a0), y1, t))); }
+      for (let i = 20; i >= 0; i--) { const t = i / 20; path.push(P(x0 + (x1 - x0) * t, at(a1, a1 + (s > 0 ? 0.75 : 0.35) * (y1 - a1), y1, t))); }
+      ctx.beginPath(); path.forEach(([x, y]) => ctx.lineTo(x, y)); ctx.closePath();
+    };
+    ctx.save();
+    ctx.beginPath();
+    for (let y = 0; y <= Lcm; y += 2) ctx.lineTo(...P(-h - 0.2, y));
+    for (let y = Lcm; y >= 0; y -= 2) ctx.lineTo(...P(h + 0.2, y));
+    ctx.clip();
+    for (const pass of line ? [true, false] : [false]) for (let y = -pitch; y < Lcm + pitch; y += pitch) {
+      for (const args of [[-h, y, y + 4.2, h - 0.6, y + 6.6], [h, y + 7.7, y + 12, -h + 0.8, y + 5.3]]) {
+        blade(...args);
+        if (pass) { ctx.strokeStyle = line; ctx.lineWidth = 0.5 * pxPerCmY; ctx.lineJoin = 'round'; ctx.stroke(); }
+        else { ctx.fillStyle = col; ctx.fill(); }
       }
     }
+    ctx.restore();
   } else if (pat === 'bolt') {
     // Chargers: a long, thin lightning bolt down the outside of the leg, from just under the waist
     // to above the knee: a slanted blunt top, zigzags, a long point. Outlines grow round it: i (inline, next to
     // the fill) then o (outer).
-    const { c: fill, i: inline, o: outline, pts = BOLT } = pants.pattern;
+    const { c: fill, i: inline, o: outline, pts = BOLT, bw = 1.45 } = pants.pattern;
     const wCm = 12, ppc = 22, sw = wCm * ppc, shh = Math.round(Lcm * ppc);
     const shape = cpuCanvas(sw, shh), g = shape.getContext('2d');
     g.beginPath();
-    for (const [x, v] of pts) g.lineTo((x + wCm / 2) * ppc, (1 - v) * shh);
+    for (const [x, v] of pts) g.lineTo((x * bw + wCm / 2) * ppc, (1 - v) * shh);
     g.closePath(); g.fill();
     // the points are the outer edge; each colour inside it is the shape shrunk, so the points stay long and sharp
     const sd = signedDistance(alphaOf(shape), sw, shh), strip = cpuCanvas(sw, shh), q = strip.getContext('2d');
@@ -661,12 +663,12 @@ export function paintSocksTex(socks, meta) {
 //         cap height (letters stay upright, the baseline bends; < 0 sags)
 //   scaleX: horizontal scale of the letters (condense / extend a font)
 //   skew: shear for italics (x per y)
-//   bg: a rounded patch behind the lettering (neck-tag labels); bgW: its least width (x cap height),
+//   bg: a rounded patch behind the lettering (neck-tag labels); bgW / bgH: its least width / height (x cap height),
 //       bgR: corner radius (fraction of its height), border: a line round it
 //   shadow: { color, dx, dy } drop shadow, offsets as fractions of the cap height
 //   fillPattern: painter for the letter faces (numeralPattern)
 export function letteringLayers(text, colors, font, { o1 = 0.055, o2 = 0.045, tracking = 0.02, px = 256, skew = null, bg = null, bar = null, arch = 0, scaleX = 1,
-  shadow = null, fillPattern = null, bgW = 0, bgR = 0.18, border = null } = {}) {
+  shadow = null, fillPattern = null, bgW = 0, bgH = 0, bgR = 0.18, border = null } = {}) {
   const f = NUMBER_FONTS[font] || NUMBER_FONTS.block;
   const [fill, c1, c2] = colors;
   const w1 = c1 ? o1 * px : 0, w2 = c2 ? o2 * px : 0;
@@ -687,7 +689,7 @@ export function letteringLayers(text, colors, font, { o1 = 0.055, o2 = 0.045, tr
   const rise = Math.abs(arch) * px;
   // a nameplate bar needs room round the letters
   const sh = shadow ? { dx: shadow.dx * px, dy: shadow.dy * px } : { dx: 0, dy: 0 };
-  const pad = Math.ceil(Math.max(w1 + w2 + Math.max(Math.abs(sh.dx), Math.abs(sh.dy)) + px * 0.12 + Math.abs(k) * px * 0.5, bar ? px * 0.35 : 0));
+  const pad = Math.ceil(Math.max(w1 + w2 + Math.max(Math.abs(sh.dx), Math.abs(sh.dy)) + px * 0.12 + Math.abs(k) * px * 0.5, bar ? px * 0.35 : 0, bgH ? (bgH * 1.25 - 1) * px / 2 : 0));
   const side = Math.max(0, Math.ceil((bgW * px - totalW - Math.abs(k) * px - pad * 1.2) / 2));
   const W = Math.ceil(totalW + Math.abs(k) * px + (pad + side) * 2), H = Math.ceil(px + rise + pad * 2);
   const asc = (m.actualBoundingBoxAscent / capH) * px;
@@ -987,59 +989,5 @@ export function paintCollar(jersey, meta) {
   ctx.fillStyle = '#000';
   for (let x = 0; x < W; x += 4) ctx.fillRect(x, 0, 1.5, H);
   ctx.globalAlpha = 1;
-  return c;
-}
-
-// ─── shoulder wing panel ───────────────────────────────────────────────
-// The Seahawks' "thunderbird wing": a band across the upper chest from the
-// collar to the raglan seam that sweeps down the front of each sleeve to the
-// hem, with an accent wedge on the outer side of the sleeve end, set off from
-// the band by a stripe of jersey colour. It crosses the torso/sleeve seam, so
-// it is drawn in front-view world coordinates (metres, +x = player's left) and
-// projected onto both garments from the front (player.js wingPanel).
-// g: { hx, yTop, yBot: canvas extent; x0: [inner end x at the top, at the bottom]; yT / yB: band top / bottom on the chest;
-//      xbT / xbB: where the top / bottom edges turn down the sleeve; xi / xo / yh: front of the sleeve hem }
-export function wingCanvas([band, accent], g, pxPerM = 2600) {
-  const W = Math.round(2 * g.hx * pxPerM), H = Math.round((g.yTop - g.yBot) * pxPerM);
-  const c = makeCanvas(W, H);
-  const ctx = c.getContext('2d');
-  // filled polygon (metres) with rounded corners: r[i] is the radius at vertex i, so the band
-  // sweeps round the shoulder in a curve instead of turning at a hard elbow
-  const poly = (pts, col, r = []) => {
-    ctx.fillStyle = col;
-    const n = pts.length;
-    for (const side of [-1, 1]) {
-      const P = pts.map(([x, y]) => [(side * x + g.hx) * pxPerM, (g.yTop - y) * pxPerM]);
-      const toward = (a, b, d) => {
-        const L = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1, k = Math.min(d, L / 2) / L;
-        return [a[0] + (b[0] - a[0]) * k, a[1] + (b[1] - a[1]) * k];
-      };
-      ctx.beginPath();
-      for (let i = 0; i < n; i++) {
-        const cur = P[i], rad = (r[i] || 0) * pxPerM;
-        if (!rad) { ctx[i ? 'lineTo' : 'moveTo'](...cur); continue; }
-        const a = toward(cur, P[(i + n - 1) % n], rad), b = toward(cur, P[(i + 1) % n], rad);
-        ctx[i ? 'lineTo' : 'moveTo'](...a);
-        ctx.quadraticCurveTo(...cur, ...b);
-      }
-      ctx.closePath();
-      ctx.fill();
-    }
-  };
-  // carry a sleeve line from (x1, y1) at the top through (x2, y2) on the hem a little past it
-  const past = ([x1, y1], [x2, y2], f = 1.3) => [x1 + (x2 - x1) * f, y1 + (y2 - y1) * f];
-  const w = g.xo - g.xi;
-  const gi = g.xi + 0.12 * w, go = g.xi + 0.62 * w;
-  const top = [g.xbT, g.yT], bot = [g.xbB, g.yB];
-  // inner end cut parallel to the sides of the V-neck
-  poly([[g.x0[0], g.yT], top, past(top, [go, g.yh]), past(bot, [gi, g.yh]), bot, [g.x0[1], g.yB]], band, [0.004, 0.09, 0, 0, 0.06, 0.004]);
-  if (accent) {
-    // a wedge on the outer side of the sleeve end, parallel to the band and set off from it by
-    // a stripe of jersey colour, its point ~7 cm up the sleeve
-    const ga = go + 0.08 * w;
-    const dx = (go - g.xbT) / (g.yT - g.yh);          // run of the band's outer edge per metre of height
-    const tip = [ga - dx * 0.07, g.yh + 0.07];
-    poly([tip, [ga + dx * 0.03, g.yh - 0.03], [g.xo + 0.08, g.yh - 0.03], [g.xo + 0.08, g.yh + 0.01]], accent, [0.012, 0, 0, 0.02]);
-  }
   return c;
 }

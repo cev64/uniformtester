@@ -73,6 +73,61 @@ export function seamBands(ctx, W, H, field, spec) {
   });
 }
 
+// Claw stripes over each shoulder, running from the front across the armhole seam to the back (Bengals).
+//   spec: { c, o, claws: [[s, front, back, w], ...] }: s = cm from the seam at the top of the shoulder (+ down the
+//     arm, - toward the neck), front / back = angle round the armhole where its points lie, w = widest, cm;
+//     lean: cm it drifts toward the neck over 90 degrees at the front, and away from it at the back
+const CLAWS = [[-2.6, 74, -58, 2.9], [2.2, 66, -66, 3.1], [6.8, 58, -62, 2.8], [10.8, 44, -50, 2]];
+export function shoulderClaws(ctx, W, H, field, { c, claws = CLAWS, lean = 3.4 }) {
+  const [r, g, b] = hex(c), soft = 0.06;
+  paintTexels(ctx, W, H, (i) => {
+    const s = field[i * 2], a = field[i * 2 + 1];
+    if (!(Math.abs(s) < 20)) return null;
+    let cov = 0;
+    for (const [s0, f, k, w] of claws) {
+      const m = (f + k) / 2, u = (a - m) / ((f - k) / 2);
+      if (Math.abs(u) >= 1) continue;
+      // fullest a little behind the front point, running out long and thin
+      const t = (u + 1) / 2, hw = (w / 2) * Math.pow(Math.sin(Math.PI * Math.pow(t, 0.92)), 0.8);
+      const d = Math.abs(s - (s0 - (lean * a) / 90 + 1.1 * u * u));
+      cov = Math.max(cov, clamp01((hw - d) / soft / 2 + 0.5) * clamp01(hw / 0.05));
+    }
+    return cov > 0 ? [r, g, b, cov] : null;
+  });
+}
+
+// Seahawks wing: a band from the V across the chest and the front of the shoulder, round the outside of the
+// sleeve above the hem to a point behind it, and a half dome of the accent colour above it on the outer shoulder,
+// parallel to the band. Laid out in the player's space (pos: Surface.positions, f: Surface.frame), so torso and
+// sleeve, front and back always meet.
+export function wingBand(ctx, W, H, pos, f, [band, accent]) {
+  const B = hex(band), A = accent ? hex(accent) : null, cm = 0.01, soft = 0.05 * cm;
+  const yT = f.yV + 0.012, w0 = 0.062, w1 = 0.05, y0 = yT - w0 / 2, y1 = f.yh + 0.052;   // centre heights on the chest and at the outer sleeve
+  const xa = f.arm[0] - 0.05, span = f.xo - xa, ease = (t) => t * t * (3 - 2 * t);
+  const line = (x, front) => {
+    const t = clamp01((x - xa) / span);
+    if (front) return { y: y0 + (y1 - y0) * ease(t), w: w0 + (w1 - w0) * t, k: Math.hypot(1, ((y1 - y0) * 6 * t * (1 - t)) / span) };
+    const q = clamp01((f.xo - x) / 0.085);                      // behind: rises a little and closes to a point
+    return { y: y1 + 0.03 * q * q, w: w1 * (1 - Math.pow(q, 1.6)), k: 1 };
+  };
+  paintTexels(ctx, W, H, (i) => {
+    const x = Math.abs(pos[i * 3]), y = pos[i * 3 + 1], z = pos[i * 3 + 2];
+    if (Number.isNaN(x)) return null;
+    const fr = z >= f.zo || x < f.arm[0] - 0.02 && z > 0;
+    if (!fr && x < f.xo - 0.12) return null;
+    const { y: yc, w, k } = line(x, fr), hw = (w / 2) * k;
+    // the inner end is cut parallel to the sides of the V
+    const vee = clamp01((x - (0.024 + Math.max(0, y - (yT - w0)) * 0.42)) / soft / 2 + 0.5);
+    let cov = clamp01((hw - Math.abs(y - yc)) / soft / 2 + 0.5) * vee * clamp01(w / 0.002);
+    if (cov > 0) return [B[0], B[1], B[2], cov];
+    if (!A) return null;
+    const low = yc + Math.max(w, fr ? 0 : w1 * 0.8) / 2 * k + 0.013 * k, tip = fr ? f.arm[0] - 0.012 : f.xo - 0.1;
+    const t = clamp01((x - tip) / (f.xo - tip)), top = low + 0.105 * Math.pow(t, 0.62);
+    cov = clamp01((y - low) / soft / 2 + 0.5) * clamp01((top - y) / soft / 2 + 0.5) * clamp01(t * 40);
+    return cov > 0 ? [A[0], A[1], A[2], cov] : null;
+  });
+}
+
 // Slim lens-shaped flecks in staggered rings round the neck, long near the collar and shrinking to
 // dots down the sleeve (Seahawks Rivalries soundwave).
 //   spec: { c: [colours], ring: cm between rings (1.25), from: cm of plain cloth at the collar (1.2),

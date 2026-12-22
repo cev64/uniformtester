@@ -714,7 +714,8 @@ export function paintLogo(logo, facing, size = 512) {
             g.closePath();
           }
         };
-        fillStroke(ctx, shape, bg.fill, bg.stroke, S * 0.035);
+        // bg.rim: a dark edge outside the outline ring
+        fillStroke(ctx, shape, bg.fill, bg.stroke, S * 0.035, bg.rim, S * 0.025);
         ctx.restore();
       }
       if (logo.streak) {

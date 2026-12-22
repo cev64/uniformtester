@@ -12,7 +12,10 @@ import { Matrix4, Vector3 } from 'three';
 function bake(meshes, W, H, keep = () => true) {
   const pos = new Float32Array(W * H * 3).fill(NaN);
   const a = new Vector3(), b = new Vector3(), c = new Vector3(), m = new Vector3();
-  for (const mesh of meshes) {
+  // linings and turned-under edges share the UVs of the cloth over them but are wound the other way: they go in
+  // first and the outside of the cloth over them
+  let wind = 0, under = null;
+  for (const pass of [0, 1, 2]) for (const mesh of meshes) {
     const g = mesh.geometry, P = g.attributes.position, T = g.attributes.uv, I = g.index;
     if (!T) continue;
     const n = I ? I.count : P.count;
@@ -26,6 +29,8 @@ function bake(meshes, W, H, keep = () => true) {
       const x0 = T.getX(i) * W, y0 = T.getY(i) * H, x1 = T.getX(j) * W, y1 = T.getY(j) * H, x2 = T.getX(k) * W, y2 = T.getY(k) * H;
       const det = (x1 - x0) * (y2 - y0) - (x2 - x0) * (y1 - y0);
       if (Math.abs(det) < 1e-9) continue;
+      if (!pass) { wind += Math.sign(det); continue; }
+      if ((det * wind > 0) !== (pass === 2)) continue;
       const xa = Math.max(0, Math.floor(Math.min(x0, x1, x2) - 1)), xb = Math.min(W - 1, Math.ceil(Math.max(x0, x1, x2) + 1));
       const ya = Math.max(0, Math.floor(Math.min(y0, y1, y2) - 1)), yb = Math.min(H - 1, Math.ceil(Math.max(y0, y1, y2) + 1));
       // a texel just outside the triangle is still filled (once), so the edges bleed
@@ -35,7 +40,8 @@ function bake(meshes, W, H, keep = () => true) {
         const v = (px * (y2 - y0) - (x2 - x0) * py) / det, w = ((x1 - x0) * py - px * (y1 - y0)) / det, u = 1 - v - w;
         const low = Math.min(u, v, w);
         const q = (y * W + x) * 3;
-        if (low < 0 && (low < -slack || !Number.isNaN(pos[q]))) continue;
+        if (low < 0 && (low < -slack || (!Number.isNaN(pos[q]) && !(pass === 2 && under?.[y * W + x])))) continue;
+        (under ||= new Uint8Array(W * H))[y * W + x] = pass === 1 ? 1 : 0;
         pos[q] = a.x * u + b.x * v + c.x * w; pos[q + 1] = a.y * u + b.y * v + c.y * w; pos[q + 2] = a.z * u + b.z * v + c.z * w;
       }
     }
@@ -92,6 +98,29 @@ function rim(meshes, keep, step = 0.006) {
   return pts;
 }
 
+// Bilinear enlargement of a field with n channels, channel 1 an angle in degrees. Texels next to a jump take the
+// nearest value.
+function enlarge(f, w, h, n, W, H) {
+  const out = new Float32Array(W * H * n);
+  for (let y = 0; y < H; y++) {
+    const fy = Math.min(h - 1, Math.max(0, ((y + 0.5) * h) / H - 0.5)), y0 = Math.min(h - 2, fy | 0), ty = fy - y0;
+    for (let x = 0; x < W; x++) {
+      const fx = Math.min(w - 1, Math.max(0, ((x + 0.5) * w) / W - 0.5)), x0 = Math.min(w - 2, fx | 0), tx = fx - x0;
+      const a = (y0 * w + x0) * n, b = a + n, c = a + w * n, d = c + n, o = (y * W + x) * n;
+      const near = ty < 0.5 ? (tx < 0.5 ? a : b) : tx < 0.5 ? c : d;
+      const lo = Math.min(f[a], f[b], f[c], f[d]), hi = Math.max(f[a], f[b], f[c], f[d]);
+      if (!(hi - lo < 4)) { for (let k = 0; k < n; k++) out[o + k] = f[near + k]; continue; }
+      for (let k = 0; k < n; k++) {
+        const base = f[near + k], v = (i) => { let q = f[i + k]; if (k === 1) q += q - base > 180 ? -360 : q - base < -180 ? 360 : 0; return q; };
+        let r = (v(a) * (1 - tx) + v(b) * tx) * (1 - ty) + (v(c) * (1 - tx) + v(d) * tx) * ty;
+        if (k === 1) r = r > 180 ? r - 360 : r < -180 ? r + 360 : r;
+        out[o + k] = r;
+      }
+    }
+  }
+  return out;
+}
+
 export class Surface {
   // root: the player's group; positions are in its space, whatever its own transform is
   constructor(meshes, meta, root) {
@@ -119,6 +148,20 @@ export class Surface {
     return Number.isNaN(pos[q]) ? null : new Vector3(side * pos[q], pos[q + 1], pos[q + 2]);
   }
 
+  // Landmarks for graphics laid out in the player's own space (metres): the V of the neck, the armhole's centre,
+  // the outermost point of the left sleeve and the height of its hem there.
+  frame() {
+    return this.get('frame', () => {
+      const m = this.meta || {}, gs = m.ground_shift || 0, W = 64, H = 128, pos = this.positions('sleeve', W, H);
+      const vV = m.collar?.front_uv ? Math.min(...m.collar.front_uv.map(([, v]) => v)) : 0.82;
+      const z0 = (m.jersey?.z0 ?? 0.95) + gs, z1 = (m.jersey?.z1 ?? 1.6) + gs;
+      let xo = 0, zo = 0, yo = 0;
+      for (let i = 0; i < W * H; i++) if (pos[i * 3] > xo) { xo = pos[i * 3]; yo = pos[i * 3 + 1]; zo = pos[i * 3 + 2]; }
+      const q = ((H - 2) * W + W / 2) * 3;
+      return { yV: z0 + vV * (z1 - z0), arm: this.armhole().c, xo, yo, zo, yh: pos[q + 1] };
+    });
+  }
+
   // The armhole seam of the left sleeve: its open edge away from the hem.
   armhole() {
     return this.get('armhole', () => {
@@ -130,18 +173,21 @@ export class Surface {
 
   // For each sleeve texel: [cm from the armhole seam, angle of the nearest seam point round the
   // armhole in degrees: 0 the top of the shoulder, 90 the front, -90 the back, 180 the armpit].
-  sleeveField(W, H) {
-    return this.get(`sf${W}x${H}`, () => {
-      const pos = this.positions('sleeve', W, H), { pts, c } = this.armhole();
+  // region 'jersey' gives the same on the torso, distances negative and blank beyond 15 cm (both sides alike).
+  sleeveField(W, H, region = 'sleeve') {
+    if (W * H > 140000) return this.get(`sf${region}${W}x${H}`, () => { const w = W >> 2, h = H >> 2; return enlarge(this.sleeveField(w, h, region), w, h, 2, W, H); });
+    return this.get(`sf${region}${W}x${H}`, () => {
+      const pos = this.positions(region, W, H), { pts, c } = this.armhole(), torso = region === 'jersey', far = torso ? 0.0225 : Infinity;
       const out = new Float32Array(W * H * 2).fill(NaN);
       if (!pts.length) return out;
       const ang = pts.map((p) => (Math.atan2(p[2] - c[2], p[1] - c[1]) * 180) / Math.PI);
       for (let i = 0; i < W * H; i++) {
-        const x = pos[i * 3], y = pos[i * 3 + 1], z = pos[i * 3 + 2];
+        const x = torso ? Math.abs(pos[i * 3]) : pos[i * 3], y = pos[i * 3 + 1], z = pos[i * 3 + 2];
         if (Number.isNaN(x)) continue;
         // a soft nearest point: the angle is averaged over the closest stretch of seam so it runs smoothly
         let d0 = Infinity;
         for (const p of pts) { const d = (p[0] - x) ** 2 + (p[1] - y) ** 2 + (p[2] - z) ** 2; if (d < d0) d0 = d; }
+        if (d0 > far) continue;
         const r = Math.sqrt(d0), soft = 0.004 + r * 0.12;
         let sx = 0, sy = 0;
         for (let k = 0; k < pts.length; k++) {
@@ -150,7 +196,7 @@ export class Surface {
           const w = Math.exp(-d / soft);
           sx += Math.cos((ang[k] * Math.PI) / 180) * w; sy += Math.sin((ang[k] * Math.PI) / 180) * w;
         }
-        out[i * 2] = r * 100; out[i * 2 + 1] = (Math.atan2(sy, sx) * 180) / Math.PI;
+        out[i * 2] = torso ? -r * 100 : r * 100; out[i * 2 + 1] = (Math.atan2(sy, sx) * 180) / Math.PI;
       }
       return out;
     });
@@ -159,6 +205,7 @@ export class Surface {
   // For each texel of a region: [cm from the collar, angle round the neck in degrees: 0 the front, 90 the
   // player's left, 180 the back, cm from the neck's axis].
   neckField(region, W, H) {
+    if (W * H > 140000) return this.get(`nf${region}${W}x${H}`, () => { const w = W >> 2, h = H >> 2; return enlarge(this.neckField(region, w, h), w, h, 3, W, H); });
     return this.get(`nf${region}${W}x${H}`, () => {
       const pos = this.positions(region, W, H);
       const v = new Vector3(), pts = [];
