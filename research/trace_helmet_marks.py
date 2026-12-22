@@ -1,4 +1,4 @@
-"""Trace the helmet-only marks (Eagles wing, Vikings horn, Rams horn) from the Commons uniform sheets.
+"""Trace the helmet-only marks (Eagles wing, Vikings horn, Rams horn, Bills streak) from the Commons uniform sheets.
 
     python3 research/trace_helmet_marks.py [KEY ...]      writes public/logos/<KEY>.png
 
@@ -6,7 +6,8 @@ These marks exist only on the helmets of the sheets in research/uniforms (1500 p
 130 px long. Per mark: crop, split the anti-aliased pixels into the sheet's flat colours, take the
 outline of every colour region at sub-pixel accuracy, smooth it between its corners, and fill the
 outlines at high resolution. Nothing is added except where the sheet hides the mark behind the
-facemask or a rivet, or ends it at the edge of the side view; those joins are listed in JOIN.
+facemask or a rivet, or ends it at the edge of the side view; those parts are the lists TIP to KELLY_IN
+below (positions on the sheet). LAR_horn is drawn from curves placed on the real helmet instead.
 """
 import json, os, sys, warnings
 import numpy as np
@@ -84,7 +85,9 @@ def smooth(q, turn, step=.12, reach=1.3, sig=1.5):
 # research/helmet_marks.json holds, per mark, the point of the shell its decal is centred on
 # (`at`, as in SPOTS in src/three/helmet.js) and how the sheet's flat side view unrolls onto
 # the shell: a cubic map from sheet pixels to metres on the decal, fitted to the positions of
-# the same corners on real helmets. LAR carries its smooth curves directly, in metres.
+# the same corners on real helmets. LAR and BUF carry their outlines directly, in metres: LAR's are
+# curves placed on the real helmet, BUF's (the 2026 "Charge" helmet) come off the sheet by laying its
+# side view onto the side of the shell and running the streak on to the centre line at the back.
 FIT = json.load(open(os.path.join(HERE, 'helmet_marks.json')))
 PX = 1536         # canvas width
 
@@ -114,6 +117,7 @@ MARKS = {
     'MIN_horn_classic': ('MIN', 919, ['#341264', '#FFFFFF', '#F2B411'], [('#F5B616', (2,)), ('#FFFFFF', (1,))]),
     'MIN_horn_riv': ('MIN', 1226, ['#3C2A55', '#FFFFFF', '#A68A4A'], [('#A6854A', (2,)), ('#F6F2E6', (1,))]),
     'LAR_horn': ('LAR', 0, None, None),
+    'BUF_charge': ('BUF', 0, None, None),
 }
 
 
@@ -138,6 +142,8 @@ def shapes(key):
     fit = FIT[team]
     if team == 'LAR':
         return [('#FFD100', [], [np.vstack([curve(c) for c in fit[k]]) for k in ('band', 'horn')])]
+    if team == 'BUF':
+        return [('#FFFFFF', [], [A(fit['white'])]), ('#C60C30', [], [A(fit['red'])])]
     x0, y0, x1, y1 = {'PHI': (108, 8, 250, 95), 'MIN': (92, 12, 200, 80)}[team]
     sh = unmix(sheet(team)[y0:y1, x0 + dx:x1 + dx], [hexrgb(c) for c in cols])
     S = 8
