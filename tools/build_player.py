@@ -207,7 +207,8 @@ log('jersey', len(JX))
 # ─── collar ───────────────────────────────────────────────────────────
 C = pg.collar_frame(R, hull)
 m, perim, outer = pp.collar_mesh(C)
-m['color'] = np.stack([np.clip(occlusion(m['P'], m['N'], 0.12) * 1.05, 0, 1)] + [0 * m['P'][:, 0]] * 2, 1)
+a = np.ones(len(m['P'])); a[m['uv'][:, 1] < 0.06] = 0.55                # inside the band
+m['color'] = np.stack([a, 0 * a, 0 * a], 1)
 meshes.append(m)
 def torso_uv(P):
     from scipy.spatial import cKDTree

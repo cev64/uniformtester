@@ -105,14 +105,17 @@ def shoulder_pads(R, noarm, body):
         return 1 - ss(0.955, 1.045, q)
     front = foot(0.178, f_lo) * (Y < -0.02)
     back = foot(0.172, b_lo) * (Y >= -0.02)
-    t = 0.021 * front + 0.022 * back
+    t = 0.015 * front + 0.015 * back
     # over the shoulders the plates join in the deck
-    t = np.maximum(t, (0.016 + 0.017 * ss(0.13, 0.2, ax)) * ss(SHZ + 0.02, SHZ + 0.05, Z) * (1 - ss(0.225, 0.275, ax)))
+    t = np.maximum(t, (0.011 + 0.010 * ss(0.13, 0.2, ax)) * ss(SHZ + 0.02, SHZ + 0.05, Z) * (1 - ss(0.225, 0.275, ax)))
     # the plates thin out toward the neck opening, so the collar lies on a smooth slope
     r = np.sqrt(X ** 2 + (Y + 0.004) ** 2)
     n = (1 - ss(0.085, 0.165, r)) * ss(SHZ + 0.0, SHZ + 0.05, Z)
     vee = (1 - ss(0.0, 0.055, ax - np.clip((Z - (SHZ + 0.0)) * 0.6, 0, None))) * (Y < -0.03) * ss(SHZ - 0.03, SHZ + 0.03, Z)
     t = t * (1 - 0.62 * np.maximum(n, vee))
+    # over the shoulder the pad is a thin shell on the deltoid, ending level with the top of the biceps
+    shell = 0.0085 * ss(0.17, 0.21, ax) * ss(SHZ - 0.075, SHZ - 0.045, Z)
+    t = np.maximum(t, shell)
     plate = base.d - t - 0.001
     # epaulet caps: a flattened shell over the deltoid, tilted down and out
     cap = None
@@ -123,9 +126,9 @@ def shoulder_pads(R, noarm, body):
         lx = dx * math.cos(tilt) - dz * math.sin(tilt)       # along the deck
         lz = dx * math.sin(tilt) + dz * math.cos(tilt)       # up from it
         out = lx * s
-        rx = np.where(out > 0, 0.088, 0.10)
-        ry = np.where(dy < 0, 0.100, 0.096)
-        rz = np.where(lz > 0, 0.069, 0.066)
+        rx = np.where(out > 0, 0.077, 0.10)
+        ry = np.where(dy < 0, 0.086, 0.082)
+        rz = np.where(lz > 0, 0.062, 0.060)
         q = (np.abs(lx / rx) ** 3.0 + np.abs(dy / ry) ** 2.8 + np.abs(lz / rz) ** 3.0) ** (1 / 3.0)
         d = pc.implicit_to_distance(q - 1, h)
         cap = d if cap is None else np.minimum(cap, d)
@@ -249,7 +252,7 @@ def neckline(R, field):
     """Half of the neckline (left side, x >= 0), from the point of the V to the centre back: the collar's
     inner edge, its outer edge (offset COLLAR_W over the cloth surface, mitred at the V) and directions."""
     Z = R.SHZ - 1.6118
-    ctl = np.array([[0.0, -0.200, 1.632], [0.0325, -0.168, 1.671], [0.0625, -0.124, 1.708], [0.0835, -0.070, 1.738],
+    ctl = np.array([[0.0, -0.185, 1.654], [0.0330, -0.155, 1.688], [0.0625, -0.116, 1.718], [0.0835, -0.068, 1.742],
                     [0.0915, -0.022, 1.752], [0.0815, 0.024, 1.758], [0.050, 0.050, 1.757], [0.0, 0.058, 1.755]]) + [0, 0, Z]
     # mirror past both ends so the curve meets the centre line square at the back
     full = np.concatenate([ctl, (ctl * [-1, 1, 1])[-2:-3:-1]])
@@ -445,7 +448,7 @@ def jersey_drape(R, P, hull, col, body, waist, pants_field, log=print):
     for s, sg in SG.items():
         g = P.sleeve[s]; ax_ = R.ARM[s]; c0 = W[g[-1]].mean(0)
         for r in range(P.MS // 2, P.MS + 1):
-            k = ss(P.MS / 2, P.MS, r) * 0.013
+            k = ss(P.MS / 2, P.MS, r) * 0.004
             q = W[g[r]] - (c0 + ax_ * ((W[g[r]] - c0) @ ax_).mean()); q -= np.outer(q @ ax_, ax_); q /= np.linalg.norm(q, axis=1, keepdims=True)
             W[g[r]] += q * (k * ss(-0.6, 0.3, q[:, 0] * sg))[:, None]
     # pants ledge the jersey blouses over
@@ -466,10 +469,20 @@ def jersey_drape(R, P, hull, col, body, waist, pants_field, log=print):
     for s, sg in SG.items():
         slv[P.sleeve[s][1:].ravel()] = sg
     rest = rest * _ease(W, idx, slv, R, z_pl)
+    # the blouse: the tucked end lies against the pants, the cloth above it hangs outside that layer
+    rows = np.where(rowof >= 0, rowof, 40)
+    loff = 0.002 + 0.0045 * ss(4.0, 7.5, rows)
+    # the turned hem of the sleeves is double: it keeps its shape
+    hemk = np.zeros(P.n)
+    for s in 'LR':
+        for r in range(P.MS - 4, P.MS + 1):
+            hemk[P.sleeve[s][r]] = 1
+    stiff = (hemk[idx[:, 0]] + hemk[idx[:, 1]]) == 2
+    rest = np.where(stiff, rest / _ease(W, idx, slv, R, z_pl) * 1.004, rest); k = np.where(stiff & (kind == 2), 0.4, k)
     log('  jersey coarse drape')
     X1 = pc.drape(W, idx, rest, k, kind, col, CLOTH, pins=pins0, pin_target=np.concatenate([W[P.neck], hem]),
                   steps=220, iters=24, dt=1 / 120, gravity=2.5, damp=0.05, friction=0.25,
-                  second=(ledge, 0.002, _mask(P.n, P.low[0], P.low[1])), squash=0.8)
+                  second=(ledge, loff, _mask(P.n, P.low[0], P.low[1])), squash=0.8)
     # refine: the fine mesh gets the same pattern with a little more ease, which goes into small folds
     NQ, par = pc.subdivide(P.Q, P.n)
     X2 = pc.smooth(X1[par].mean(1), NQ, 2, 0.5)
@@ -481,9 +494,11 @@ def jersey_drape(R, P, hull, col, body, waist, pants_field, log=print):
     idx2, rest2, k2, kind2 = pc.cloth_constraints(NQ, W2, bend=0.03)
     rest2 = rest2 * _ease(W2, idx2, slv[par].sum(1), R, z_pl, 0.014)
     X2[pf] = pt
+    h2 = hemk[par].min(1); stiff = (h2[idx2[:, 0]] + h2[idx2[:, 1]]) == 2
+    rest2 = np.where(stiff, np.linalg.norm(W2[idx2[:, 0]] - W2[idx2[:, 1]], axis=1) * 1.004, rest2); k2 = np.where(stiff & (kind2 == 2), 0.4, k2)
     log('  jersey fine drape')
     X3 = pc.drape(X2, idx2, rest2, k2, kind2, col, CLOTH, pins=pf, steps=170, iters=26, dt=1 / 120, gravity=2.5, damp=0.05,
-                  friction=0.25, second=(ledge, 0.002, _mask(len(X2), pf)), squash=0.85)
+                  friction=0.25, second=(ledge, loff[par].mean(1), _mask(len(X2), pf)), squash=0.85)
     return dict(W=W, X1=X1, NQ=NQ, par=par, X3=X3, W2=W2, outer=outer, ledge=ledge, hem=hem, slv=slv, z_pl=z_pl)
 
 
@@ -494,7 +509,7 @@ def _ease(W, idx, sl, R, z_pl, extra=0.0):
     axis = np.where((s > 0)[:, None], R.ARM['L'], np.where((s < 0)[:, None], R.ARM['R'], [0, 0, 1.0]))
     f = np.einsum('ij,ij->i', dv, axis) ** 2
     t = 1 - ss(z_pl - 0.10, z_pl + 0.02, m[:, 2])
-    ev = 0.004 + (0.045 + extra) * t; eh = 0.004 + (0.035 + extra) * t
+    ev = 0.006 + (0.05 + extra) * t; eh = 0.008 + (0.055 + extra) * t
     ev = np.where(s != 0, 0.02 + extra * 0.7, ev); eh = np.where(s != 0, 0.035 + extra * 0.7, eh)
     return 1 + ev * f + eh * (1 - f)
 

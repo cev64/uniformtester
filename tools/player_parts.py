@@ -236,9 +236,9 @@ def wristbands(R, field, B):
     """terry sweatbands, 5.5 cm, rounded at the edges"""
     out = []
     for s in 'LR':
-        fld = arm_field(R, B, s); h = 0.0052
+        fld = arm_field(R, B, s); h = 0.0044
         t0, t1 = -0.112, -0.058
-        e = [(0.0015, 0.0002), (-0.0004, 0.0022), (0.0002, 0.0040), (0.0020, 0.0050), (0.0050, h)]
+        e = [(0.0015, 0.0002), (-0.0004, 0.0022), (0.0002, 0.0034), (0.0020, 0.0042), (0.0050, h)]
         ts = [t0 + a for a, _ in e] + list(np.linspace(t0 + 0.012, t1 - 0.012, 7)) + [t1 - a for a, _ in e[::-1]]
         hs = [b for _, b in e] + [h] * 7 + [b for _, b in e[::-1]]
         G, ctr, d, th = tube(R, fld, s, ts, hs, M=80, blur=3.5)

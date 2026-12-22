@@ -34,7 +34,7 @@ const WRAP = THREE.ShaderChunk.lights_physical_pars_fragment.replace(
 export function skinMaterial(normalMap) {
   return partMaterial({
     roughness: 0.56, specularIntensity: 0.55, sheen: 0.2, sheenRoughness: 0.45, sheenColor: new THREE.Color(0.32, 0.16, 0.1),
-    clearcoat: 0.14, clearcoatRoughness: 0.42, normalMap, normalScale: new THREE.Vector2(0.3, 0.3),
+    clearcoat: 0.09, clearcoatRoughness: 0.45, normalMap, normalScale: new THREE.Vector2(0.3, 0.3),
   }, {
     uniforms: { uWrap: { value: new THREE.Vector3(0.38, 0.16, 0.09) } },
     key: 'skin',

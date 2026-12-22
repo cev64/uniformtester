@@ -233,7 +233,7 @@ export class Player {
       collar: fabric({ micro: ['collarRib'], cm: [meta.collar.perimeter * 100, meta.collar.width * 100], macro: collarDetail(meta, A),
         microStrength: 0.8, cavity: 0.5, roughness: 0.85, sheen: 0.35, aniso: A }),
       sleeve: fabric({ micro: ['stretch'], pattern: pat.sleeve, macro: sleeveDetail(meta, A), zone: sleeveZones(meta, A),
-        microStrength: 0.8, smooth: 0.3, roughness: 0.7, sheen: 0.5, aniso: A }),
+        microStrength: 0.7, smooth: 0.3, smoothGloss: 0, roughness: 0.78, sheen: 0.45, aniso: A }),
       // game pants: satin stretch twill (finish set per pants in setUniform)
       pants: fabric({ micro: ['pantsTwill'], pattern: pat.pants, macro: pantsDetail(meta, A, []), ...PANTS_FINISH.cloth, aniso: A }),
       socks: fabric({ micro: ['rib'], pattern: pat.socks, microStrength: 0.8, cavity: 0.5, roughness: 0.9, sheen: 0.35, aniso: A }),
@@ -341,6 +341,7 @@ export class Player {
     // light cleats get a silver plate (as Nike's white Vapors), dark ones a near-black plate
     m.sole.color.set(luminance(cleat) > 0.5 ? '#B9BCC1' : '#1E1F21');
     m.stud.color.set(luminance(cleat) > 0.5 ? '#A9ACB2' : '#18191B');
+    m.cleat.sheenColor.set(cleat); m.cleat.clearcoat = luminance(cleat) < 0.5 ? 0.1 : 0.18;
     // laces and the knit sock collar are dyed to match the upper: their sheen
     // follows the cleat colour (a fixed grey sheen washed black knit out to grey)
     const dark = luminance(cleat) < 0.5;
@@ -635,7 +636,7 @@ export class Player {
     // Front: wordmark, number, NFL shield at the collar V
     const w = jersey.word;
     if (w) {
-      const at = w.at === 'left' ? front(neckY - 0.14, 0.12) : front(neckY - 0.165);
+      const at = w.at === 'left' ? front(neckY - 0.14, 0.12) : front(Math.min(neckY - 0.165, yV - 0.048 - (w.h || 0.034) / 2));   // clear of the shield
       if (w.img) {
         // image wordmark from public/logos, sized by its height (or width) in metres
         const t = logos[w.img];
@@ -831,7 +832,7 @@ export class Player {
 
     // Pants: NFL shield on the player's right hip, swoosh on the left, team logos on the hip sides
     const hipL = this.J['upperleg01.L'], hipR = this.J['upperleg01.R'];
-    const hipY = this.meta.constants.waist - 0.05;
+    const hipY = this.meta.constants.waist - 0.078;   // just below the bloused jersey
     this.image(pantsM, this.raycast(pantsM, new THREE.Vector3(hipR.x - 0.02, hipY, 0.6), new THREE.Vector3(0, 0, -1)), 0.03, logos.NFL_shield, { style: 'embroidered' });
     const swc = pants.swoosh || shade(pants.base, luminance(pants.base) > 0.5 ? -0.75 : 0.8);
     this.canvasDecal(pantsM, this.raycast(pantsM, new THREE.Vector3(hipL.x + 0.02, hipY, 0.6), new THREE.Vector3(0, 0, -1)), 0.06,
