@@ -110,6 +110,13 @@ JX = JX + _dirn * (player_folds.jersey_folds(JX, pg.YC, R.SHZ - 0.112, R.SHZ - 0
 JX = pg.fair_underarm(JP, JX, jersey['NQ'], jersey['par'], R, col, pants_f, waist)
 PX = pc.smooth(pants['X'], pants['NQ'], 3, 0.45, mu=-0.47)
 JN, PN = pc.normals(JX, jersey['NQ']), pc.normals(PX, pants['NQ'])
+# Seen almost edge on, the pants' waist can win over the jersey a few millimetres outside it (white dots in the
+# small of the back), so the part tucked in, which never shows, is drawn in by up to 7 mm.
+turn = lambda X: np.degrees(np.arctan2(X[:, 0], -X[:, 1])) % 360
+low = JX[JX[:, 2] < waist.z0 + .1]; hem_at = np.array([low[np.abs((turn(low) - a + 180) % 360 - 180) < 3, 2].min() for a in range(360)])
+tuck = np.clip((PX[:, 2] - hem_at[turn(PX).astype(int) % 360] - .012) / .018, 0, 1); tuck = tuck * tuck * (3 - 2 * tuck)
+PX = PX - PN * [1, 1, 0] * (.007 * tuck)[:, None]
+log('pants tucked in', int((tuck > 0).sum()), 'points')
 BV, BQ, BA = pg.catmull(B['verts'], B['faces'], 1, {k: B[k] for k in ('arm', 'leg', 'head', 'hand')})
 BN = pc.normals(BV, BQ)
 AO_LO, AO_HI = np.array([-0.5, -0.45, 0.0]), np.array([0.5, 0.3, 2.05])
