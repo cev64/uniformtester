@@ -78,7 +78,6 @@ function skinNormal() {
   ctx.putImageData(img, 0, 0);
   skinNormalTex = new THREE.CanvasTexture(c);
   skinNormalTex.wrapS = skinNormalTex.wrapT = THREE.RepeatWrapping;
-  skinNormalTex.repeat.set(40, 40);
   skinNormalTex.flipY = false;
   return skinNormalTex;
 }

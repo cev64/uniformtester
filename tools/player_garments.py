@@ -479,6 +479,7 @@ def jersey_drape(R, P, hull, col, body, waist, pants_field, log=print):
     # tucked in by hand: uneven slack round the waist, and more cloth than the band has room for, so it gathers
     th_ = np.arctan2(W[:, 0], -(W[:, 1] - YC))
     uneven = 0.40 * np.sin(3 * th_ + 0.6) + 0.34 * np.sin(5 * th_ + 2.1) + 0.30 * np.sin(8 * th_ + 4.0) + 0.24 * np.sin(13 * th_ + 1.0) + 0.28 * (np.abs(np.sin(th_)) - 0.45)
+    uneven = uneven + 3.6 * np.exp(-((np.pi - np.abs(th_)) / 0.55) ** 2)            # the seat pulls the band down, the shirt stays
     def tuck(W_, idx_, rw, un):
         r = (rw[idx_[:, 0]] + rw[idx_[:, 1]]) / 2; u = (un[idx_[:, 0]] + un[idx_[:, 1]]) / 2
         dv = W_[idx_[:, 0]] - W_[idx_[:, 1]]; f = (dv[:, 2] / np.maximum(np.linalg.norm(dv, axis=1), 1e-9)) ** 2
@@ -524,6 +525,9 @@ def fair_underarm(P, X, NQ, par, R, col):
         d = np.linalg.norm(X - X[P.loop[s][0]], axis=1); w = np.maximum(w, 1 - ss(0.035, 0.080, d))
         r = np.zeros(P.n); r[P.sleeve[s].ravel()] = np.repeat(np.arange(P.MS + 1), P.sleeve[s].shape[1])
         w = np.maximum(w, 0.5 * ss(P.MS - 3.5, P.MS - 1, r[par].mean(1)))
+    # and the strip below, where the arm rubs along the ribs
+    ang = np.abs(np.abs(np.arctan2(X[:, 0], -(X[:, 1] - YC))) - np.pi / 2); z = X[:, 2] - (R.SHZ - 0.112)
+    w = np.maximum(w, 0.45 * (1 - ss(0.22, 0.5, ang)) * ss(-0.19, -0.12, z) * (1 - ss(-0.02, 0.0, z)) * (np.abs(X[:, 0]) < 0.25))
     ptr, adj = pc.neighbours(NQ, len(X)); row = np.repeat(np.arange(len(X)), np.diff(ptr))
     # an edge of the cloth is evened out along itself only
     edge = np.bincount(NQ.ravel(), minlength=len(X)) < 3

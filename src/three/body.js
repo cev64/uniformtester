@@ -1,6 +1,6 @@
 // Materials of the player outside the uniform cloth: skin, gloves, sweatbands, cleats, eye black.
 import * as THREE from 'three';
-import { partShader } from './fabric.js';
+import { partShader, GLSL_BLACK } from './fabric.js';
 import { makeCanvas } from './paint.js';
 
 // A physical material that takes the baked occlusion of the player's meshes
@@ -37,16 +37,26 @@ export function skinMaterial(normalMap) {
     normalMap, normalScale: new THREE.Vector2(0.55, 0.55),
   }, {
     uniforms: { uWrap: { value: new THREE.Vector3(0.38, 0.16, 0.09) } },
-    key: 'skin2',
+    key: 'skin3',
     hook: (shader) => {
+      shader.vertexShader = shader.vertexShader
+        .replace('#include <common>', '#include <common>\nvarying vec3 vSkP; varying vec3 vSkN;')
+        .replace('#include <begin_vertex>', '#include <begin_vertex>\nvSkP = position; vSkN = normal;');
       shader.fragmentShader = shader.fragmentShader
-        // skin is never evenly oily or evenly coloured: patches of a few centimetres, then a finer mottle
-        .replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>
-	vec2 sk = vNormalMapUv;
-	float skA = texture2D( normalMap, sk * 0.031 ).r + texture2D( normalMap, sk.yx * 0.057 + 0.37 ).g - 1.0;
-	float skB = texture2D( normalMap, sk * 0.19 + 0.11 ).r + texture2D( normalMap, sk.yx * 0.33 ).g - 1.0;
-	roughnessFactor = clamp( roughnessFactor + skA * 0.55 + skB * 0.35, 0.42, 0.95 );
-	diffuseColor.rgb *= vec3( 1.0 ) + skA * vec3( 0.20, 0.26, 0.28 ) + skB * vec3( 0.12, 0.15, 0.16 );`)
+        // Pores and mottling are laid out on the body itself (three planar projections), because the
+        // UV islands of the arms meet along the forearm and any pattern in UV space breaks there. Skin is
+        // never evenly oily or evenly coloured: patches of a few centimetres, then a finer mottle.
+        .replace('#include <common>', '#include <common>\nvarying vec3 vSkP; varying vec3 vSkN; uniform mat3 normalMatrix;')
+        .replace('#include <normal_fragment_maps>', `
+	vec3 skW = pow( abs( normalize( vSkN ) ), vec3( 4.0 ) ); skW /= skW.x + skW.y + skW.z;
+	#define SKIN( s ) ( texture2D( normalMap, vSkP.zy * s ).xyz * skW.x + texture2D( normalMap, vSkP.xz * s ).xyz * skW.y + texture2D( normalMap, vSkP.xy * s ).xyz * skW.z )
+	vec3 skA = SKIN( 1.3 ), skB = SKIN( 5.7 ), skC = SKIN( 24.0 );
+	float mA = ( skA.x + skA.y - 1.0 ) * 1.6, mB = ( skB.x + skB.y - 1.0 ) * 1.2;
+	vec2 px = ( texture2D( normalMap, vSkP.zy * 24.0 ).xy - 0.5 ) * skW.x, py = ( texture2D( normalMap, vSkP.xz * 24.0 ).xy - 0.5 ) * skW.y, pz = ( texture2D( normalMap, vSkP.xy * 24.0 ).xy - 0.5 ) * skW.z;
+	vec3 bumpO = vec3( py.x + pz.x, px.y + pz.y, px.x + py.y );
+	normal = normalize( normal + normalMatrix * bumpO * normalScale.x * faceDirection );
+	roughnessFactor = clamp( roughnessFactor + mA * 0.16 + mB * 0.12, 0.45, 0.92 );
+	diffuseColor.rgb *= vec3( 1.0 ) + mA * vec3( 0.05, 0.07, 0.08 ) + mB * vec3( 0.03, 0.045, 0.05 );`)
         .replace('#include <lights_physical_pars_fragment>', `uniform vec3 uWrap;\n${WRAP}`)
         // skin in the shade of the helmet and collar keeps some red
         .replace('reflectedLight.indirectDiffuse *= vPart.r;', 'reflectedLight.indirectDiffuse *= mix( vec3( 1.0 ), vec3( vPart.r ), vec3( 0.8, 1.0, 1.05 ) );');
@@ -60,7 +70,7 @@ export function skinMaterial(normalMap) {
 export function gloveMaterial(knitNormal) {
   const u = { uPalm: { value: new THREE.Color('#111') }, uTrim: { value: new THREE.Color('#222') }, uTab: { value: new THREE.Color('#fff') } };
   return partMaterial({ roughness: 0.74, sheen: 0.3, sheenRoughness: 0.5, normalMap: knitNormal, normalScale: new THREE.Vector2(0.4, 0.4) }, {
-    uniforms: u, key: 'glove2',
+    uniforms: u, key: 'glove3',
     maps: /* glsl */`
 	float pw = max( fwidth( vPart.g ) * 0.75, 1e-4 );
 	float shell = 1.0 - step( 0.1, vPart.b );
@@ -77,9 +87,9 @@ export function gloveMaterial(knitNormal) {
 	float gr = abs( fract( ( mm.y + abs( fract( mm.x / 9.0 ) - 0.5 ) * 9.0 ) / 3.2 ) - 0.5 ) * 2.0;
 	float grip = smoothstep( 0.45, 0.62, gr ) * palm * ( 1.0 - smoothstep( 0.5, 1.6, px ) );
 	normal = normalize( tbn * mapN );
-	diffuseColor.rgb = mix( diffuseColor.rgb, uPalm * mix( 1.0, 0.80, grip ), palm );
+${GLSL_BLACK}	diffuseColor.rgb = mix( diffuseColor.rgb, uPalm * mix( 1.0, 0.80, grip ), palm );
 	diffuseColor.rgb = mix( diffuseColor.rgb, mix( uTrim, uTab, tab ), strap );
-	// overlocked seam: a groove at the join and one row of stitches on the back
+${GLSL_BLACK}	// overlocked seam: a groove at the join and one row of stitches on the back
 	float vis = ( 1.0 - smoothstep( 0.4, 1.4, px ) ) * shell;
 	diffuseColor.rgb *= 1.0 - 0.55 * ( 1.0 - smoothstep( 0.25, 0.7 + px, abs( seamD ) ) ) * shell;
 	float st = ( 1.0 - smoothstep( 0.22, 0.42, abs( seamD + 1.7 ) ) ) * step( 0.35, fract( ( mm.x + mm.y ) / 2.4 ) ) * vis;

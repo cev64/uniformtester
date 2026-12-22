@@ -227,7 +227,7 @@ for name, sel in (('jersey', fpan < 2), ('sleeve', fpan >= 2)):
 # the turned-up hem inside each sleeve
 for s in 'LR':
     g = JP.sleeve[s]
-    meshes.append(pp.hem_facing('sleeve', JX, JN, FQ, g[-1], g[-2], uv_v=0.0))
+    meshes.append(pp.hem_facing('sleeve', JX, JN, FQ, g[-1], g[-2], uv_v=0.0, depth=0.008))
 log('jersey', len(JX))
 
 # ─── collar ───────────────────────────────────────────────────────────
