@@ -93,11 +93,19 @@ function blur(a, W, H, s) {
   return p;
 }
 
+// largest (or, with sign -1, smallest) value within r px, along rows and then columns
+function spread(a, W, H, r, sign) {
+  const b = new Float32Array(W * H), c = new Float32Array(W * H), m = sign > 0 ? Math.max : Math.min;
+  for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) { let v = a[y * W + x]; for (let k = Math.max(0, x - r); k <= Math.min(W - 1, x + r); k++) v = m(v, a[y * W + k]); b[y * W + x] = v; }
+  for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) { let v = b[y * W + x]; for (let k = Math.max(0, y - r); k <= Math.min(H - 1, y + r); k++) v = m(v, b[k * W + x]); c[y * W + x] = v; }
+  return c;
+}
+
 const THICK = 1.0;          // mm, the raised logo over the clear base
 const BASE = 0.5;           // mm, the clear base over the cloth
 const BEAD = 0.32;          // mm of silver outside the artwork
 const LIP = 3.4;            // mm of clear plastic outside that
-const PPM = 11;             // relief pixels per mm
+const PPM = 10;             // relief pixels per mm
 
 // Everything about one logo that doesn't depend on the player: colour, normal and roughness/metalness
 // canvases, and the distance fields its two outlines are cut from.
@@ -118,21 +126,37 @@ function makeRelief(img, sb, widthM) {
     lum[i] = a[i] < 0.5 ? 0.8 : 0.3 * r + 0.55 * gr + 0.15 * b;
     sat[i] = a[i] < 0.5 ? 0 : mx > 0.12 ? (mx - mn) / mx : 0;
   }
-  // edges between colours: each area enclosed by them becomes a small cushion
-  const edge = new Float32Array(N);
-  for (let y = 1; y < H - 1; y++) for (let x = 1; x < W - 1; x++) {
+  // edges between colours: each area enclosed by them becomes a small cushion. Taken from slightly softened
+  // artwork, so that gradients and the grain of small details don't count
+  const ch = [0, 1, 2].map((k) => { const f = new Float32Array(N); for (let i = 0; i < N; i++) f[i] = d[i * 4 + k]; return blur(f, W, H, 0.05 * PPM); });
+  const edge = new Float32Array(N), t = Math.round(0.11 * PPM);
+  for (let y = t; y < H - t; y++) for (let x = t; x < W - t; x++) {
     const i = y * W + x;
     if (a[i] < 0.5) continue;
-    const q = i * 4;
     let e = 0;
-    for (let k = 0; k < 3; k++) {
-      const dx = d[q + 4 + k] - d[q - 4 + k], dy = d[q + W * 4 + k] - d[q - W * 4 + k];
-      e += dx * dx + dy * dy;
-    }
-    edge[i] = Math.sqrt(e) > 62 ? 1 : 0;
+    for (const f of ch) e += (f[i + t] - f[i - t]) ** 2 + (f[i + t * W] - f[i - t * W]) ** 2;
+    edge[i] = Math.sqrt(e) > 62 + 40 * (1 - sat[i]) ? 1 : 0;
   }
   const dE = signedDistance(edge, W, H);
-  const soft = blur(lum, W, H, 0.5 * PPM), fine = blur(lum, W, H, 0.09 * PPM);
+  // the silver parts are domed over their whole width, whatever is printed on them: lettering and other thin
+  // dark lines are closed over first. Worked out on a quarter-size picture
+  const q4 = 4, w4 = Math.ceil(W / q4), h4 = Math.ceil(H / q4), l4 = new Float32Array(w4 * h4);
+  const at4 = (x, y) => Math.min(H - 1, y * q4) * W + Math.min(W - 1, x * q4);
+  for (let y = 0; y < h4; y++) for (let x = 0; x < w4; x++) l4[y * w4 + x] = lum[at4(x, y)];
+  const r4 = Math.round((0.75 * PPM) / q4), closed = blur(spread(spread(l4, w4, h4, r4, 1), w4, h4, r4, -1), w4, h4, 1);
+  const wide4 = new Float32Array(w4 * h4);
+  for (let y = 1; y < h4 - 1; y++) for (let x = 1; x < w4 - 1; x++) {
+    const i = y * w4 + x;
+    wide4[i] = a[at4(x, y)] < 0.5 || Math.hypot(closed[i + 1] - closed[i - 1], closed[i + w4] - closed[i - w4]) > 0.22 ? 1 : 0;
+  }
+  const dome4 = signedDistance(wide4, w4, h4), soft4 = blur(closed, w4, h4, (0.45 * PPM) / q4);
+  for (let i = 0; i < dome4.length; i++) dome4[i] = 1 - Math.exp(-Math.max(0, dome4[i]) * q4 / PPM / 1.6);
+  const D4 = blur(dome4, w4, h4, 1);
+  const up4 = (f, x, y) => {
+    const u = Math.min(w4 - 1.001, x / q4), v = Math.min(h4 - 1.001, y / q4), i = u | 0, j = v | 0, o = j * w4 + i, s = u - i, t = v - j;
+    return (f[o] * (1 - s) + f[o + 1] * s) * (1 - t) + (f[o + w4] * (1 - s) + f[o + w4 + 1] * s) * t;
+  };
+  const fine = blur(lum, W, H, 0.09 * PPM);
 
   const height = new Float32Array(N), rough = new Uint8ClampedArray(N), metal = new Uint8ClampedArray(N);
   const eng = sb.engrave;
@@ -140,15 +164,16 @@ function makeRelief(img, sb, widthM) {
   const grain = eng === 'sand' ? blur(Float32Array.from({ length: N }, rnd), W, H, 0.07 * PPM) : null;
   for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
     const i = y * W + x, inside = -sd[i] / PPM, D = inside + BEAD, e = Math.max(0, dE[i]) / PPM;
-    // steep moulded edge, the silver bead, then the cushions of the design with the dark lines sunk between them
-    let z = 0.55 * Math.sqrt(sstep(0, 0.42, D));
     const silver = 1 - sstep(0.18, 0.42, sat[i]), dark = 1 - sstep(0.12, 0.32, fine[i]);
+    // the steep moulded edge
+    let z = 0.55 * Math.sqrt(sstep(0, 0.42, D)), r = 0.15 + 0.10 * (1 - silver) + 0.12 * dark;
     if (inside > 0) {
-      const cushion = Math.sqrt(Math.min(1, e / 0.42)) * 0.16 + sstep(0, 1.6, e) * 0.10;
-      z += sstep(0, 0.12, inside) * 0 + cushion * (1 - 0.7 * dark) + 0.16 * (fine[i] - 0.5) + 0.5 * (soft[i] - 0.5) * silver;
+      // coloured bands are ridges; silver parts are wider and flatter, and domed over their whole width
+      const on = sstep(0, 0.3, inside);
+      z += on * (1 - 0.7 * dark) * (silver * 0.06 * Math.sqrt(Math.min(1, e / 0.3)) + (1 - silver) * (0.17 * Math.sqrt(Math.min(1, e / 0.4)) + 0.10 * sstep(0, 1.6, e)));
+      z += on * (0.08 * (fine[i] - 0.5) + silver * (0.34 * up4(D4, x, y) + 0.35 * (up4(soft4, x, y) - 0.5)));
     }
-    let r = 0.17 + 0.11 * (1 - silver) + 0.12 * dark;
-    if (inside > 0.25 && !dark) {
+    if (inside > 0.25 && dark < 0.5) {
       if (eng === 'lines' && (sat[i] > 0.2 || !inTrophy(sb, x - pad, y - pad, w, h))) {
         z += 0.03 * Math.sin((y / PPM) * (2 * Math.PI / 0.5)); r += 0.1;
       } else if (grain && silver > 0.5) { z += (grain[i] - 0.5) * 0.5; r += 0.08; }
@@ -170,22 +195,56 @@ function makeRelief(img, sb, widthM) {
     d[q + 3] = 255;
   }
   g.putImageData(px, 0, 0);
-  const normal = heightToNormal(height, W, H, { strength: 1, flipY: true });
+  const normal = heightToNormal(blur(height, W, H, 1), W, H, { strength: 1, flipY: true });
   const orm = cpuCanvas(W, H), og = orm.getContext('2d'), oi = og.createImageData(W, H);
   for (let i = 0; i < N; i++) { oi.data[i * 4] = 255; oi.data[i * 4 + 1] = rough[i]; oi.data[i * 4 + 2] = metal[i]; oi.data[i * 4 + 3] = 255; }
   og.putImageData(oi, 0, 0);
 
-  // the clear base: the logo grown, with its notches and holes filled and its corners rounded
-  const grown = new Float32Array(N), R = (BEAD + LIP + 1.0) * PPM;
-  for (let i = 0; i < N; i++) grown[i] = sd[i] < R ? 1 : 0;
-  const back = signedDistance(grown, W, H), clear = new Float32Array(N);
-  for (let i = 0; i < N; i++) clear[i] = back[i] + 1.0 * PPM;
-  return { W, H, ppm: PPM * 1000, color: c, normal, orm, sd, clear: blur(clear, W, H, 0.25 * PPM) };
+  // the clear base: the logo grown, with its notches and holes filled and its corners rounded (at half size)
+  const HW = W >> 1, HH = H >> 1, hn = HW * HH, P2 = PPM / 2, grown = new Float32Array(hn);
+  for (let y = 0; y < HH; y++) for (let x = 0; x < HW; x++) grown[y * HW + x] = sd[y * 2 * W + x * 2] < (BEAD + LIP + 1.0) * PPM ? 1 : 0;
+  // whatever the outside can't reach is plastic
+  const out = new Uint8Array(hn), stack = [0];
+  out[0] = 1;
+  while (stack.length) {
+    const i = stack.pop(), x = i % HW;
+    for (const j of [x ? i - 1 : -1, x < HW - 1 ? i + 1 : -1, i - HW, i + HW]) if (j >= 0 && j < hn && !out[j] && !grown[j]) { out[j] = 1; stack.push(j); }
+  }
+  const back = signedDistance(out.map((v) => 1 - v), HW, HH);
+  for (let i = 0; i < hn; i++) back[i] = back[i] * 2 + PPM;      // in full-size pixels, a millimetre further in
+  const clear = blur(back, HW, HH, 0.25 * P2);
+  // its cut edge is rounded over, which draws the bright line round it
+  const low = new Float32Array(hn);
+  for (let i = 0; i < hn; i++) low[i] = 0.42 * Math.sqrt(sstep(0, 0.6, -clear[i] / PPM)) * P2;
+  const lip = heightToNormal(low, HW, HH, { strength: 1, flipY: true });
+  // and the edge itself is a little cloudy, while the sheet is as clear as glass
+  const haze = cpuCanvas(HW, HH), hg = haze.getContext('2d'), hi = hg.createImageData(HW, HH);
+  for (let i = 0; i < hn; i++) {
+    hi.data[i * 4] = hi.data[i * 4 + 1] = hi.data[i * 4 + 2] = 255 * (0.018 + 0.55 * Math.exp(-(((-clear[i] / PPM - 0.12) / 0.16) ** 2)));
+    hi.data[i * 4 + 3] = 255;
+  }
+  hg.putImageData(hi, 0, 0);
+  return { W, H, ppm: PPM * 1000, color: c, normal, orm, lip, haze, sd: { f: sd, w: W, h: H }, clear: { f: clear, w: HW, h: HH } };
+}
+
+// The shade the patch casts on the cloth, which shows through the clear plastic too
+function shade({ W, H, sd, clear }) {
+  const k = 0.25, sw = Math.round(W * k), sh = Math.round(H * k), c = cpuCanvas(sw, sh), g = c.getContext('2d'), si = g.createImageData(sw, sh);
+  const at = ({ f, w, h }, x, y) => f[Math.min(h - 1, Math.max(0, Math.round((y / sh) * h))) * w + Math.min(w - 1, Math.round((x / sw) * w))];
+  const drop = 0.7 * PPM * k;
+  for (let y = 0; y < sh; y++) for (let x = 0; x < sw; x++) {
+    const rim = Math.max(0, at(clear, x, y - drop)) / PPM, body = Math.max(0, at(sd, x, y - drop) / PPM - BEAD);
+    const edge = Math.min(1, Math.min(x, y, sw - 1 - x, sh - 1 - y) / (0.8 * PPM * k));
+    si.data[(y * sw + x) * 4 + 3] = 255 * Math.max(0.34 * Math.exp(-rim / 0.7) * (at(clear, x, y) > 0 ? 1 : 0.35), 0.5 * Math.exp(-body / 0.6)) * edge;
+  }
+  g.putImageData(si, 0, 0);
+  return c;
 }
 
 // the trophy stays smooth on patches whose letters are engraved
 const inTrophy = (sb, x, y, w, h) => sb.smooth?.some(([x0, y0, x1, y1]) => x > x0 * w && x < x1 * w && y > y0 * h && y < y1 * h);
 
+let uids = 0;
 const reliefs = new Map();
 function relief(img, sb, widthM) {
   const r = reliefs.get(sb.id) || makeRelief(img, sb, widthM);
@@ -261,11 +320,11 @@ function drape(meshes, root, centre, X, Y, Z, w, h) {
 
 // A piece of plastic cut along field(px) = iso, `top` mm above the drape, with walls down to `foot` mm.
 function shell(R, field, iso, top, foot, step, frame) {
-  const { W, H, ppm } = R, { centre, X, Y, Z, z } = frame;
+  const { W, H, ppm } = R, { f, w, h } = field, { centre, X, Y, Z, z } = frame;
   const nx = Math.ceil(W / ppm / step), ny = Math.ceil(H / ppm / step), sx = W / nx, sy = H / ny;
   const F = (px, py) => {
-    const x = Math.min(W - 1.001, Math.max(0, px - 0.5)), y = Math.min(H - 1.001, Math.max(0, py - 0.5)), i = x | 0, j = y | 0, u = x - i, v = y - j, o = j * W + i;
-    return (field[o] * (1 - u) + field[o + 1] * u) * (1 - v) + (field[o + W] * (1 - u) + field[o + W + 1] * u) * v - iso;
+    const x = Math.min(w - 1.001, Math.max(0, (px / W) * w - 0.5)), y = Math.min(h - 1.001, Math.max(0, (py / H) * h - 0.5)), i = x | 0, j = y | 0, u = x - i, v = y - j, o = j * w + i;
+    return (f[o] * (1 - u) + f[o + 1] * u) * (1 - v) + (f[o + w] * (1 - u) + f[o + w + 1] * u) * v - iso;
   };
   const pos = [], nor = [], uv = [], idx = [], n = new THREE.Vector3(), E = 0.0008;
   const lx = (px) => (px - W / 2) / ppm, ly = (py) => (H / 2 - py) / ppm;
@@ -339,12 +398,12 @@ function room(renderer) {
       void main() {
         vec3 d = normalize(vP);
         float el = degrees(asin(clamp(d.y, -1.0, 1.0))), az = degrees(atan(d.x, d.z)) + 0.30 * el;   // lamps lean a little
-        float up = mix(0.62, 1.12, smoothstep(-2.0, 38.0, el)) * mix(1.0, 0.45, smoothstep(50.0, 85.0, el));
-        float down = mix(0.10, 0.40, smoothstep(-6.0, -55.0, el));
+        float up = mix(0.50, 0.95, smoothstep(-2.0, 38.0, el)) * mix(1.0, 0.40, smoothstep(50.0, 85.0, el));
+        float down = mix(0.06, 0.34, smoothstep(-6.0, -55.0, el));
         float v = mix(down, up, smoothstep(-7.0, -1.0, el));
         float wall = band(el, 25.0, 38.0, 14.0);
-        v *= 1.0 - 0.80 * wall * (band(az, 9.0, 3.5, 3.0) + band(az, -27.0, 4.0, 3.5) + band(az, 62.0, 7.0, 5.0) + band(az, -66.0, 8.0, 5.0) + band(az, 122.0, 14.0, 9.0) + band(az, -118.0, 14.0, 9.0));
-        v += wall * (2.6 * band(az, 24.0, 4.0, 5.0) + 1.5 * band(az, -11.0, 2.5, 4.0) + 2.4 * band(az, -44.0, 4.5, 5.0) + 4.0 * band(az, 84.0, 5.0, 5.0) + 4.0 * band(az, -88.0, 5.0, 5.0));
+        v *= 1.0 - 0.85 * wall * (band(az, 9.0, 4.5, 3.0) + band(az, -27.0, 5.0, 3.5) + band(az, 62.0, 8.0, 5.0) + band(az, -66.0, 9.0, 5.0) + band(az, 122.0, 14.0, 9.0) + band(az, -118.0, 14.0, 9.0));
+        v += wall * (1.7 * band(az, 25.0, 3.0, 4.0) + 1.0 * band(az, -11.0, 2.0, 3.0) + 1.7 * band(az, -44.0, 3.5, 4.0) + 3.0 * band(az, 84.0, 5.0, 5.0) + 3.0 * band(az, -88.0, 5.0, 5.0));
         gl_FragColor = vec4(mix(vec3(0.95, 0.98, 1.04), vec3(1.03, 1.0, 0.96), smoothstep(-90.0, 90.0, az)) * v, 1.0);
       }`,
   }));
@@ -364,25 +423,25 @@ function room(renderer) {
  * hit: where its centre lies on the cloth ({ point, normal }); meshes: the cloth it lies on.
  */
 export function addPatch(player, meshes, hit, id, img, widthM) {
+  const T0 = performance.now();
   const sb = SUPER_BOWL_BY_ID[id];
   if (!hit || !img || !sb) return;
   const R = relief(img, sb, widthM), W = R.W / R.ppm, H = R.H / R.ppm;
+  const T1 = performance.now();
   const Z = patchNormal(meshes, player.group, hit, Math.max(W, H) * 0.5);
   const X = new THREE.Vector3(0, 1, 0).cross(Z).normalize(), Y = new THREE.Vector3().crossVectors(Z, X);
   const centre = hit.point.clone();
-  const frame = { centre, X, Y, Z, z: drape(meshes, player.group, centre, X, Y, Z, W, H) };
-
-  // the shade it casts on the cloth, seen through the clear plastic too
-  const k = 0.25, sw = Math.round(R.W * k), sh = Math.round(R.H * k), sc = cpuCanvas(sw, sh), sg = sc.getContext('2d'), si = sg.createImageData(sw, sh), mm = PPM;
-  for (let y = 0; y < sh; y++) for (let x = 0; x < sw; x++) {
-    const px = Math.min(R.W - 1, Math.round(x / k)), py = Math.round(y / k), row = Math.min(R.H - 1, Math.max(0, py)) * R.W, upRow = Math.max(0, py - Math.round(0.7 * mm)) * R.W;
-    const rim = Math.max(0, R.clear[upRow + px]) / mm, body = Math.max(0, R.sd[upRow + px] / mm - BEAD);
-    const edge = Math.min(1, Math.min(x, y, sw - 1 - x, sh - 1 - y) / (0.8 * mm * k));
-    si.data[(y * sw + x) * 4 + 3] = 255 * Math.max(0.34 * Math.exp(-rim / 0.7) * (R.clear[row + px] > 0 ? 1 : 0.35), 0.5 * Math.exp(-body / 0.6)) * edge;
+  // changing the number or the gloves dresses the player again: the same patch in the same place is kept
+  const place = `${player.uid ||= ++uids}|${centre.toArray().map((v) => v.toFixed(5))}`;
+  if (R.place !== place) {
+    const frame = { centre, X, Y, Z, z: drape(meshes, player.group, centre, X, Y, Z, W, H) };
+    R.place = place;
+    R.sheet = shell(R, R.clear, 0, BASE, -1.2, 0.0011, frame);
+    R.logo = shell(R, R.sd, BEAD * PPM, BASE + THICK, BASE - 0.1, 0.00055, frame);
   }
-  sg.putImageData(si, 0, 0);
-  const T = (canvas, srgb, own) => { const t = new THREE.CanvasTexture(canvas); t.colorSpace = srgb ? THREE.SRGBColorSpace : THREE.NoColorSpace; t.anisotropy = player.aniso; (own || player.textures).push(t); return t; };
-  player.decal(meshes, hit, W, H, T(sc, true), { axis: Z, depth: 0.12, minDot: 0.1, order: 3 });
+
+  const T = (canvas, srgb) => { const t = new THREE.CanvasTexture(canvas); t.colorSpace = srgb ? THREE.SRGBColorSpace : THREE.NoColorSpace; t.anisotropy = player.aniso; player.textures.push(t); return t; };
+  player.decal(meshes, hit, W, H, T(R.shade ||= shade(R), true), { axis: Z, depth: 0.12, minDot: 0.1, order: 3 });
 
   const env = room(player.renderer).texture;
   const add = (geo, mat, order) => {
@@ -394,16 +453,17 @@ export function addPatch(player, meshes, hit, id, img, widthM) {
   };
   // the clear base only adds what it reflects to the cloth behind it, and a breath of haze
   const clear = new THREE.MeshPhysicalMaterial({
-    color: '#ffffff', roughness: 0.09, metalness: 0, ior: 1.9, envMap: env, envMapIntensity: 1, opacity: 0.045,
+    color: '#ffffff', normalMap: T(R.lip), alphaMap: T(R.haze), roughness: 0.07, metalness: 0, ior: 1.5, envMap: env, envMapIntensity: 0.5,
     transparent: true, depthWrite: false, blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneMinusSrcAlphaFactor,
   });
   clear.onBeforeCompile = (s) => { s.fragmentShader = s.fragmentShader.replace('#include <opaque_fragment>', 'gl_FragColor = vec4(totalSpecular + totalDiffuse * diffuseColor.a, diffuseColor.a);'); };
-  add(shell(R, R.clear, 0, BASE, -1.2, 0.0011, frame), clear, 4);
+  add(R.sheet.clone(), clear, 4);
 
   const chrome = new THREE.MeshPhysicalMaterial({
     map: T(R.color, true), normalMap: T(R.normal), roughness: 1, metalness: 1, envMap: env, envMapIntensity: 1,
     clearcoat: 0.6, clearcoatRoughness: 0.06,
   });
   chrome.roughnessMap = chrome.metalnessMap = T(R.orm);
-  add(shell(R, R.sd, BEAD * PPM, BASE + THICK, BASE - 0.1, 0.00055, frame), chrome, 5);
+  add(R.logo.clone(), chrome, 5);
+  console.error('T relief', T1 - T0, 'rest', performance.now() - T1);
 }

@@ -73,6 +73,8 @@ if A.fetch:
     os.makedirs(os.path.join(C, 'src'), exist_ok=True)
     for n, f in files.items():
         p = os.path.join(C, 'src', f'{n}.{f.rsplit(".", 1)[1]}')
+        # (when upload.wikimedia.org refuses, the server's own PNG of the same SVG will do: save
+        #  https://en.wikipedia.org/w/thumb.php?f=<file>&w=1400 as big/<id>.png)
         if not os.path.exists(p): open(p, 'wb').write(get(info[f]['url'])); time.sleep(1.2)
 
 if A.write:
@@ -99,12 +101,12 @@ if A.write:
         th = big.copy(); th.thumbnail((THUMB, THUMB), Image.LANCZOS)
         th.save(os.path.join(tdir, f'{n}.webp'), quality=86, method=6)
         q = np.array(art)[..., :3][np.array(art)[..., 3] > 250] // 24
-        u, c = np.unique(q, axis=0, return_counts=True)
-        cols = ' '.join('#%02X%02X%02X' % tuple(int(v) * 24 + 12 for v in u[i]) for i in np.argsort(-c)[:3])
+        u, c = np.unique(q.astype(int) @ [256, 16, 1], return_counts=True)
+        cols = ' '.join('#%02X%02X%02X' % tuple(v * 24 + 12 for v in (u[i] >> 8, u[i] >> 4 & 15, u[i] & 15)) for i in np.argsort(-c)[:3])
         f = files[n]; q = info[f]
         lic = {'Fair use': 'Fair use (non-free)', 'Public domain': 'Public domain [trademarked]', 'PD': 'Public domain [trademarked]'}.get(q['lic'], q['lic'])
         num = IDS.index(n) + 1
-        man['SB_' + n] = {'colors': cols, 'file': f'SB_{n}.webp', 'license': lic, 'render': 'svg' if f.endswith('.svg') else 'raster', 'size': list(art.size),
+        man['SB_' + n] = {'colors': cols, 'file': f'SB_{n}.webp', 'license': lic, 'render': 'raster' if not f.endswith('.svg') else 'svg' if os.path.exists(os.path.join(C, 'src', n + '.svg')) else 'thumb.php', 'size': list(art.size),
                           'source_title': f, 'source_url': q['page'], 'team': 'NFL', 'what': f'Super Bowl {n} logo',
                           'worn': 'chest patch (moulded chrome)' if num >= 45 else 'chest patch (embroidered)' if num == 25 or num >= 32 else 'not worn as a patch'}
         print(n, art.size, os.path.getsize(os.path.join(out, f'SB_{n}.webp')) // 1024, 'KB')
