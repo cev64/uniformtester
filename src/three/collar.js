@@ -29,10 +29,11 @@
 // point of the V, t across the band from the neck edge.
 
 import { makeCanvas, shade, luminance } from './paint.js';
-import { speckle } from './graphics.js';
+import { speckle, frost } from './graphics.js';
 import { heightCanvas, heightFinish, zoneTex } from './fabric.js';
 
 const PX = 50;                                                  // px per cm of the canvases
+const TAPE = 0.85;                                              // cm of tape over the seam at the foot of the lining
 
 export function collarSpec(jersey) {
   const raw = jersey.collar, o = raw && typeof raw === 'object' && !Array.isArray(raw) ? { ...raw } : Array.isArray(raw) ? { bands: raw } : { c: raw };
@@ -98,20 +99,23 @@ export function paintCollar(jersey, metaAll) {
   const c = makeCanvas(W, H), g = c.getContext('2d');
   const face = Y(M.width + M.pad), fuse = spec.type === 'fuse', E = -M.ext - 1, end = M.len - M.ext + 1;
   // the jersey's own cloth keeps its print
-  const printed = (seed) => { if (jersey.pattern?.t === 'speckle') speckle(g, W, H, jersey.pattern, 1 / PX, 1 / PX, seed); };
+  const printed = (seed) => {
+    if (jersey.pattern?.t === 'speckle') speckle(g, W, H, jersey.pattern, 1 / PX, 1 / PX, seed);
+    if (jersey.frost) frost(g, W, H, jersey.frost, 1 / PX, 1 / PX, () => 1, seed);
+  };
   g.fillStyle = spec.c; g.fillRect(0, 0, W, H);
   if (spec.c === jersey.base) printed(23);
   // stripes; the first runs on over the fold at the neck edge, one that reaches the outer edge over that
-  let acc = 0, last = 0;
+  let acc = 0, first = null, last = 0;
   spec.bands.forEach(([col, w, block], i) => {
-    const y0 = i ? Y(acc) : 0; acc += w; if (col && col !== spec.c) last = acc;
+    const y0 = i ? Y(acc) : 0; acc += w; if (col && col !== spec.c) { first ??= acc - w; last = acc; }
     const y1 = acc > M.width - 0.06 ? face : Y(acc);
     g.fillStyle = col || spec.c; g.fillRect(0, y0, W, y1 - y0);
     if (block) { g.fillStyle = block.gap || spec.c; for (let s = 0; s < end; s += block.cell) g.fillRect(X(s), y0, 0.12 * PX, y1 - y0); }
   });
   if (spec.taper) {
-    const { to = 'neck', from, full, c: fill = spec.c, pow = 1.5 } = spec.taper, wide = last > M.width - 0.06 ? M.width + M.pad : last, n = 40;
-    const at = (k) => { const w = wide * (1 - (1 - k) ** pow); return to === 'neck' ? w : wide - w; };
+    const { to = 'neck', from, full, c: fill = spec.c, pow = 1.5 } = spec.taper, wide = Math.min(M.width, last), n = 40;
+    const at = (k) => { const q = 1 - (1 - k) ** pow; return to === 'neck' ? wide * q : wide + ((first || -M.pad) - wide) * q; };
     g.fillStyle = fill; g.beginPath(); g.moveTo(X(E), 0); g.lineTo(X(to === 'neck' ? from : full), 0);
     for (let i = 0; i <= n; i++) { const k = to === 'neck' ? i / n : 1 - i / n; g.lineTo(X(from + (full - from) * k), Y(at(k))); }
     g.lineTo(X(to === 'neck' ? full : from), face); g.lineTo(X(E), face); g.fill();
@@ -143,7 +147,7 @@ export function paintCollar(jersey, metaAll) {
   if (fuse && (spec.insert !== spec.c || spec.bands.length || jersey.feathers)) { g.fillStyle = spec.insert; insertPath(g, S, M, spec.front); g.fill(); if (spec.insert === jersey.base) { g.save(); g.clip(); printed(29); g.restore(); } }
   // the lining, with the taped seam to the body cloth at its foot
   g.fillStyle = spec.lining; g.fillRect(0, S.L(-0.45), W, H);
-  g.fillStyle = luminance(jersey.base) > 0.6 ? '#9c9da0' : '#2b2b2d'; g.fillRect(0, S.L(M.lining - 0.55), W, H);
+  g.fillStyle = luminance(jersey.base) > 0.6 ? '#9c9da0' : '#2b2b2d'; g.fillRect(0, S.L(M.lining - TAPE), W, H);
   // thread, a shade off the cloth it runs in
   const thread = (col) => { g.strokeStyle = shade(col, luminance(col) > 0.5 ? -0.16 : 0.14); g.globalAlpha = 0.55; };
   if (fuse) {
@@ -154,21 +158,20 @@ export function paintCollar(jersey, metaAll) {
   return c;
 }
 
-// Ravens: the back half of the collar solid, breaking up at the front into slashes that root on the band's outer
-// edge and point down to the V
+// Ravens: solid behind the neck, breaking up toward the front into long slashes that root on the band's outer edge and
+// point forward and inward to the V; the gaps between them close up toward the back
 function slashes(g, S, M, col) {
-  const { X, Y } = S, n = 6, pitch = 2.35, s0 = 3, out = M.width + 0.2, far = M.len - M.ext + 0.2;
+  const { X, Y } = S, out = M.width + M.pad, far = M.len - M.ext + 1, tips = [1.75, 1.6, 1.35, 1, 0.55, 0, -0.3];
   const P = (s, t) => [X(s), Y(t)];
   g.fillStyle = col;
-  for (let k = 0; k < n; k++) {
-    const s = s0 + k * pitch, tip = 1.2 - k * 0.12, l = 2.8 + k * 0.4;
-    g.beginPath(); g.moveTo(...P(s, tip));
-    g.quadraticCurveTo(...P(s + l * 0.5, tip + (out - tip) * 0.35), ...P(s + l, out)); g.lineTo(...P(s + l + 1.95, out));
-    g.quadraticCurveTo(...P(s + l * 0.8, tip + (out - tip) * 0.25), ...P(s, tip)); g.fill();
-  }
-  const s = s0 + n * pitch;
-  g.beginPath(); g.moveTo(...P(s, 0.55)); g.quadraticCurveTo(...P(s + 2.6, 1.1), ...P(s + 5.2, out));
-  g.lineTo(...P(far, out)); g.lineTo(...P(far, -0.3)); g.lineTo(...P(s + 3, -0.3)); g.quadraticCurveTo(...P(s + 1.5, 0.35), ...P(s, 0.55)); g.fill();
+  tips.forEach((t, k) => {
+    const s = 7.4 + k * 2.15, root = s + 3.1 + k * 0.25, w = 1.45 + k * 0.15;
+    g.beginPath(); g.moveTo(...P(s, t));
+    g.quadraticCurveTo(...P(s + (root - s) * 0.55, t + (out - t) * 0.46), ...P(root, out)); g.lineTo(...P(root + w, out));
+    g.quadraticCurveTo(...P(s + (root + w - s) * 0.6, t + (out - t) * 0.46), ...P(s, t)); g.fill();
+  });
+  const s = 7.4 + tips.length * 2.15;
+  g.beginPath(); g.moveTo(...P(s, -M.pad)); g.lineTo(...P(s + 4.7, out)); g.lineTo(...P(far, out)); g.lineTo(...P(far, -M.pad)); g.fill();
 }
 
 // Seahawks: small feathers in pairs, chevrons pointing down to the V
@@ -225,7 +228,7 @@ export function collarDetail(metaAll, { type = 'fuse', front, back } = {}, aniso
     stroke(-0.75, 0.07); line(g, S, sm); g.stroke();
   }
   // lining: tape over the seam
-  g.fillStyle = grey(0.2); g.fillRect(0, S.L(M.lining - 0.55), W, H);
+  g.fillStyle = grey(0.2); g.fillRect(0, S.L(M.lining - TAPE), W, H);
   return heightFinish(hc, W, H, 5, aniso, 1);
 }
 

@@ -144,7 +144,7 @@ function cached(key, make) {
   }
   const v = make();
   appliqueCache.set(key, v);
-  if (appliqueCache.size > 48) appliqueCache.delete(appliqueCache.keys().next().value);
+  if (appliqueCache.size > 56) appliqueCache.delete(appliqueCache.keys().next().value);
   return v;
 }
 
@@ -771,7 +771,7 @@ export class Player {
     if (logos.NFL_shield) {
       const sw = 0.03, a = logos.NFL_shield.image.width / logos.NFL_shield.image.height;
       const type = collarSpec(jersey).type, { inner, tip } = meta.collar[type], onC = type === 'fuse';
-      const y = onC ? (inner + tip) / 2 + 0.0018 : inner - 0.012 - sw / a / 2;
+      const y = onC ? (inner + tip) / 2 + 0.0018 : inner - 0.0072 - sw / a / 2;
       this.image(onC ? collar : [...torso, ...collar], this.raycast([...torso, ...collar], new THREE.Vector3(0, y, 0.6), new THREE.Vector3(0, 0, -1)), sw, logos.NFL_shield, { style: 'embroidered', depth: 0.06, minDot: 0 });
     }
     // chest patch sits on the player's left chest (viewer's right)
@@ -831,8 +831,9 @@ export class Player {
     const tag = tags.find((q) => !q.at && q.on !== 'collar'), tagOut = !!tag;
     // Back collar tags (one, or a list). Default: on the outside just under the seam (real only for BUF, LAR, WAS, HOU);
     // at: 'inside' prints it on the inner back neck (most phrase tags); at: 'hidden' leaves it off.
-    // on: 'collar' sews a tag (text or logo) on the band itself
-    const onCollar = () => this.raycast(collar, new THREE.Vector3(0, (collarFoot + collarTop) / 2, -0.6), new THREE.Vector3(0, 0, 1));
+    // on: 'collar' sews a tag (text or logo) on the band itself; up = metres above its usual place there or inside.
+    // A tag with only bg, w and h is a plain label.
+    const onCollar = (up = 0) => this.raycast(collar, new THREE.Vector3(0, (collarFoot + collarTop) / 2 + up, -0.6), new THREE.Vector3(0, 0, 1));
     for (const q of tags) {
       if (q.at === 'hidden') continue;
       if (q.img && !q.at) {
@@ -844,15 +845,19 @@ export class Player {
           const c = tagCanvas(t.image, q);
           this.canvasDecal(meshes, place(tw * c.height / c.width), tw, c, { style: q.style || 'embroidered', key: JSON.stringify(q) });
         } else if (t?.image) this.image(meshes, place(tw * t.image.height / t.image.width), tw, t, { style: q.style || 'embroidered' });
+      } else if (q.bg && !q.s) {
+        const c = document.createElement('canvas'); c.width = 64; c.height = Math.round(64 * q.h / q.w);
+        const g = c.getContext('2d'); g.fillStyle = q.bg; g.fillRect(0, 0, c.width, c.height);
+        this.canvasDecal(collar, onCollar(q.up), q.w, c, { style: 'pressed', key: JSON.stringify(q) });
       } else if (q.s) {
         const th = q.h || (q.s.length > 12 ? 0.012 : 0.016);
         const lopts = { tracking: q.tracking ?? 0.08, bg: q.bg || null, border: q.border || null, bgW: q.w ? q.w / th : 0, bgH: q.stripH ? q.stripH / th : 0, bgR: q.round ?? 0.18, style: q.style || 'pressed' };
-        if (!q.at && q.on === 'collar') this.lettering(collar, onCollar(), q.s, th, [q.c], q.font || 'block', lopts);
+        if (!q.at && q.on === 'collar') this.lettering(collar, onCollar(q.up), q.s, th, [q.c], q.font || 'block', lopts);
         else if (!q.at) this.lettering(torso, back(seam - 0.006 - (q.stripH || th) / 2), q.s, th, [q.c], q.font || 'block', lopts);
         else if (q.at === 'inside') {
           // on the lining at the back of the neck, aimed at from inside it and reading from the front
-          const hit = this.raycast(collar, new THREE.Vector3(0, collarTop - 0.004 - (q.stripH || th) / 2, 0), new THREE.Vector3(0, 0, -1));
-          this.lettering(collar, hit, q.s, th, [q.c], q.font || 'block', { ...lopts, axis: new THREE.Vector3(0, 0, 1), depth: 0.03 });
+          const hit = this.raycast(collar, new THREE.Vector3(0, collarTop - 0.004 - (q.stripH || th) / 2 + (q.up || 0), 0), new THREE.Vector3(0, 0, -1));
+          this.lettering(collar, hit, q.s, th, [q.c], q.font || 'block', { ...lopts, axis: new THREE.Vector3(0, 0, 1), depth: 0.05, maxW: 0.092 });
         }
       }
     }

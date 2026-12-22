@@ -269,8 +269,8 @@ function build({ width, raise, columns, rows, lining }) {
 }
 
 const TYPES = {
-  collar: { width: 3.7, raise: [[0, 0.0040], [0.3, 0.0025], [0.6, 0.0045], [0.8, 0.0070], [1, 0.0080]], columns: 74, rows: 5, lining: 2.7 },
-  collarknit: { width: 3.0, raise: [[0, 0.0005], [0.3, 0.0005], [0.6, 0.0008], [1, 0.0015]], columns: 70, rows: 4, lining: 2.4 },
+  collar: { width: 3.7, raise: [[0, 0.0040], [0.3, 0.0025], [0.6, 0.0045], [0.8, 0.0070], [1, 0.0080]], columns: 74, rows: 5, lining: 3.5 },
+  collarknit: { width: 3.0, raise: [[0, 0.0005], [0.3, 0.0005], [0.6, 0.0008], [1, 0.0015]], columns: 70, rows: 4, lining: 2.85 },
 };
 
 // ─── write ────────────────────────────────────────────────────────────
