@@ -79,6 +79,7 @@
 //             BUF, LAR, WAS, HOU logo tags: research/backs.md); an outside tag pushes the nameplate
 //             down. With bg an image tag sits on a label of that colour. border: line round the label;
 //             w / stripH: least label width / height in metres (a lettered strip, Ravens); round: corner radius (fraction of its height, default 0.18).
+//             on: 'collar' puts an outside label on the collar band itself instead of under it.
 //             neckTag may be a list, e.g. a logo outside and a phrase inside. 'inside' = printed on the inner back neck (most phrase tags; seen from the front
 //             through the neck opening, if at all). 'hidden' = not drawn.
 //
@@ -410,7 +411,7 @@ export const TEAMS = [
   (() => {
     const P = '#321C70', MID = '#1A0E3D', GOLD = '#B8923A', MP = '#4B2AA0';
     // metallic lettered strip sewn across the outside of the back collar
-    const strip = (bg, c) => ({ s: 'BALTIMORE', c, bg, font: 'roman', h: 0.0085, w: 0.105, stripH: 0.024, round: 0.04, tracking: 0.12 });
+    const strip = (bg, c) => ({ s: 'BALTIMORE', c, bg, on: 'collar', font: 'roman', h: 0.0085, w: 0.105, stripH: 0.024, round: 0.04, tracking: 0.12 });
     // the pants stripe: a short block at the hip, then a second piece set further forward that runs to a point above the knee
     const slash = (c) => ({ pieces: [{ stripe: [[c, 3.4]], at: 0, start: 1, stop: 0.86, cut: [0, 1.2] }, { stripe: [[c, 3.6]], at: 0.6, edge: 'back', start: 0.845, stop: 0.12, taper: [1, 0], cut: [1.2, 0] }] });
     const logo = { img: 'BAL', faces: 'right', size: 0.15, at: [0.46, 0.3] };
@@ -425,16 +426,16 @@ export const TEAMS = [
       jerseys: [
         { id: 'purple', name: 'Purple', tag: 'Home · New 2026', numStyle: 'twill', base: P, num: [W, MID, K], numPattern: { t: 'bevel', c: '#C6C2D2', d: 0.022 }, numO: [0.018, 0.022], tv: 'shoulder', word: { img: 'BAL_word_name@white', h: 0.02 },
           plateFont: 'condensed', plateBar: true, plateColor: W, neckTag: [strip('#B9BCC4', MID), { s: 'PLAY LIKE A RAVEN', c: W, font: 'roman', at: 'inside' }],
-          collar: [[P, 1.2]], feathers: K, sleevePatch: { t: 'mdshield', band: '#2A1762', edge: GOLD, text: GOLD, a: '#2A1762', b: GOLD, c: '#2A1762', d: GOLD }, sleeve: { stripes: [[K, 2]], from: 0 } },
+          collar: [[P, 1.2]], feathers: K, sleevePatch: { t: 'mdshield' }, sleeve: { stripes: [[K, 2]], from: 0 } },
         { id: 'white', name: 'White', tag: 'Road · New 2026', numStyle: 'twill', base: W, num: [P, MID, K], numPattern: { t: 'bevel', c: '#22125A', d: 0.022 }, numO: [0.015, 0.015], tv: 'shoulder', word: { img: 'BAL_word_city@#101014', h: 0.0105 },
           plateFont: 'condensed', plateBar: true, plateColor: K, neckTag: { s: 'PLAY LIKE A RAVEN', c: P, font: 'roman', at: 'inside' },
-          collar: [[W, 1.2]], feathers: P, sleevePatch: { t: 'mdshield', band: '#17171A', edge: '#8E9096', text: '#B4B6BC', a: '#17171A', b: '#8E9096', c: '#3A3B40', d: '#8E9096' }, sleeve: { stripes: [[P, 2]], from: 0 } },
+          collar: [[W, 1.2]], feathers: P, sleevePatch: { t: 'mdshield' }, sleeve: { stripes: [[P, 2]], from: 0 } },
         { id: 'rising', name: 'Purple Rising', tag: 'Alternate · Updated', debut: '2026-11-05', numStyle: 'twill', base: P, num: [GOLD, MID, W], numPattern: { t: 'bevel', c: '#8E6C24', d: 0.022 }, numO: [0.01, 0.022], tv: 'shoulder', word: { img: 'BAL_word_name@#B8923A', h: 0.02 },
           plateFont: 'condensed', plateBar: true, plateColor: W, neckTag: { s: 'PURPLE RISING', c: GOLD, font: 'blackletter', at: 'inside' }, swoosh: W,
-          collar: [[P, 2.6]], sleevePatch: { t: 'mdshield' } },
+          collar: [[P, 2.6]], sleevePatch: { t: 'mdshield', band: '#2A1762', edge: GOLD, text: GOLD, a: '#2A1762', b: GOLD, c: '#2A1762', d: GOLD } },
         { id: 'darkness', name: 'Darkness', tag: 'New 2026', debut: '2026-11-16', numStyle: 'twill', base: '#0A0A0B', num: [W, MP], numPattern: { t: 'bevel', c: '#C6C2D2', d: 0.022 }, numO: [0.025, 0], tv: 'shoulder', word: { img: 'BAL_word_name@white', h: 0.02 },
           plateFont: 'condensed', plateBar: true, plateColor: W, neckTag: [strip('#7A4BC4', '#24104F'), { s: 'DARKNESS THERE AND NOTHING MORE', c: MP, font: 'condensed', h: 0.009, at: 'inside' }], swoosh: W,
-          collar: [['#0A0A0B', 1.2]], feathers: '#4B2AA0', sleevePatch: { t: 'mdshield' }, sleeve: { stripes: [[MP, 2]], from: 0 } },
+          collar: [['#0A0A0B', 1.2]], feathers: '#4B2AA0', sleevePatch: { t: 'mdshield', band: '#17171A', edge: '#8E9096', text: '#B4B6BC', a: '#17171A', b: '#8E9096', c: '#3A3B40', d: '#8E9096' }, sleeve: { stripes: [[MP, 2]], from: 0 } },
       ],
       pants: [
         { id: 'white', name: 'White', tag: 'New 2026', base: W, ...slash(P), swoosh: P },
@@ -1003,9 +1004,9 @@ export const TEAMS = [
         { id: 'navy', name: 'Navy', tag: 'Road', base: NAVY, num: [W, NAVY, W], numO: [0.03, 0.025], numStyle: 'twill', tv: 'shoulder', plateFont: 'collegeSlab',
           word: { img: 'DAL_word@#FFFFFF', h: 0.027 },
           collar: [[W, 0.6], [GR, 1.3], [W, 0.6]], sleeve: { stripes: [[W, 0.9], [GR, 1.7], [W, 0.9]], from: 2.2 }, shoulder: { img: 'DAL', at: 'outer', size: 0.085 } },
-        { id: 'arctic', name: 'Arctic Cowboy', tag: 'Color Rush', base: W, num: [NAVY, W, NAVY], numO: [0.03, 0.025], tvNum: [W, NAVY, W], numStyle: 'pressed', tv: 'sleeve', plateFont: 'collegeSlab', sleeve: { cap: NAVY, top: [NAVY, 0] }, swoosh: W, shoulder: { img: 'DAL', at: 'top', size: 0.11 } },
+        { id: 'arctic', name: 'Arctic Cowboy', tag: 'Color Rush', base: W, swooshUp: 0.6, num: [NAVY, W, NAVY], numO: [0.03, 0.025], tvNum: [W, NAVY, W], numStyle: 'pressed', tv: 'sleeve', plateFont: 'collegeSlab', sleeve: { cap: NAVY, top: [NAVY, 0] }, swoosh: W, shoulder: { img: 'DAL', at: 'top', size: 0.11 } },
         // white shoulders: straight across the back, open to the navy collar in front
-        { id: '60s', name: '1960s', tag: 'Throwback', base: NAVY, num: [W], tvNum: [NAVY], numStyle: 'twill', tv: 'sleeve', plateFont: 'collegeSlab', plateColor: NAVY, panels: { yoke: [W, 18, -18, 'curve'] }, sleeve: { cap: W }, swoosh: NAVY, shoulder: { t: 'star', fill: NAVY, size: 0.09, at: 'top' } },
+        { id: '60s', name: '1960s', tag: 'Throwback', base: NAVY, swooshUp: 0.6, num: [W], tvNum: [NAVY], numStyle: 'twill', tv: 'sleeve', plateFont: 'collegeSlab', plateColor: NAVY, panels: { yoke: [W, 18, -18, 'curve'] }, sleeve: { cap: W }, swoosh: NAVY, shoulder: { t: 'star', fill: NAVY, size: 0.09, at: 'top' } },
       ],
       pants: [
         { id: 'silver', name: 'Silver-Green', base: '#A9C7CF', stripe: fwd(sym([ROY, 2.3], [W, 2.5])), swoosh: ROY },
