@@ -429,6 +429,23 @@ const FINISH = {
 
 // Flake sparkle and orange peel, computed on the shell itself (metres), so they
 // need no UVs and fade out before they would alias.
+// Along a silhouette the interpolated normal tips past the edge and the clear coat
+// turns into a mirror for a pixel here and there. Hold it just short of that.
+const GRAZE = `
+{
+  vec3 v = normalize(vViewPosition);
+  normal = normalize(normal + v * max(0., .16 - dot(normal, v)));
+  #ifdef USE_CLEARCOAT
+  clearcoatNormal = normalize(clearcoatNormal + v * max(0., .16 - dot(clearcoatNormal, v)));
+  #endif
+}`;
+function calmEdges(mat) {
+  mat.onBeforeCompile = (sh) => {
+    sh.fragmentShader = sh.fragmentShader.replace('#include <clearcoat_normal_fragment_begin>', `#include <clearcoat_normal_fragment_begin>${GRAZE}`);
+  };
+  mat.customProgramCacheKey = () => 'helmet-edges';
+}
+
 function paintShader(mat, uniforms) {
   mat.onBeforeCompile = (sh) => {
     Object.assign(sh.uniforms, uniforms);
@@ -460,7 +477,7 @@ if (uPeel > 0.) {
   float k = 1. - smoothstep(.0006, .0018, hPx);
   if (k > 0.) clearcoatNormal = normalize(clearcoatNormal + hNoise(vShell / .0024) * .0035 * uPeel * k);
 }
-#endif`);
+#endif${GRAZE}`);
   };
   mat.customProgramCacheKey = () => 'helmet-paint';
 }
@@ -577,6 +594,7 @@ export class Helmet {
       strap: std({ color: '#f0f0ee', roughness: 0.82 }),
     };
     paintShader(this.mats.shell, this.paint);
+    for (const k of ['mask', 'hardware', 'bumper', 'backplate', 'cup']) calmEdges(this.mats[k]);
     modelPromise ||= Promise.all([
       loadGLB(loader, URL).then((gltf) => ({ ...assemble(gltf.scene), meta: gltf.scene.userData.helmet })),
       new THREE.TextureLoader().loadAsync(DETAIL_URL).catch(() => null),

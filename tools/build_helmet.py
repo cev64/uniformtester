@@ -430,16 +430,16 @@ def inside(q, loops):
     return r
 
 
-def triangulate(loops, lines=(), hmax=.0045, grow=.28, hmin=.0011, f=surface):
+def triangulate(loops, lines=(), rings=(), hmax=.0045, grow=.28, hmin=.0011, f=surface):
     """triangles between closed chart loops (even-odd), with the open chart lines
-    kept as edges; element size grows away from both"""
+    and closed chart rings kept as edges; element size grows away from them"""
     hmax *= K
-    feats = np.vstack([f(np.vstack(loops))] + ([f(np.vstack(lines))] if len(lines) else []))
+    feats = np.vstack([f(np.vstack(x)) for x in (loops, lines, rings) if len(x)])
     tree = cKDTree(feats)
-    fixed = np.vstack(list(loops) + list(lines))
+    fixed = np.vstack(list(loops) + list(lines) + list(rings))
     # local size at a feature point = spacing of its own polyline
     sp = []
-    for L, cl in [(l, True) for l in loops] + [(l, False) for l in lines]:
+    for L, cl in [(l, True) for l in loops] + [(l, False) for l in lines] + [(l, True) for l in rings]:
         P = f(L)
         e = np.linalg.norm(np.roll(P, -1, 0) - P, axis=1)
         if not cl:
@@ -494,6 +494,8 @@ def triangulate(loops, lines=(), hmax=.0045, grow=.28, hmin=.0011, f=surface):
             n = len(L); E += [(o + i, o + (i + 1) % n) for i in range(n)]; o += n
         for L in lines:
             n = len(L); E += [(o + i, o + i + 1) for i in range(n - 1)]; o += n
+        for L in rings:
+            n = len(L); E += [(o + i, o + (i + 1) % n) for i in range(n)]; o += n
         v, _, faces, orig, _, _ = delaunay_2d_cdt([Vector(x) for x in V], E, [], 0, 1e-9)
         v = A([tuple(x) for x in v]); F = A([tuple(x) for x in faces])
         idx = A([o_[0] if o_ else -1 for o_ in orig])
@@ -745,7 +747,7 @@ def build_shell():
 
 
 # ─── generic parts on the surface ──────────────────────────────────────
-def patch(outline, height, mat, name, r=.0011, spacing=.004, uv=None, h_fd=.0009, skirt=.0006, both_sides=False, step=.0016, seat=None):
+def patch(outline, height, mat, name, r=.0011, spacing=.004, uv=None, h_fd=.0009, skirt=.0006, both_sides=False, step=.0016, seat=None, rings=()):
     """a part sitting on the shell: `outline` is a closed 3D loop, `height(p, d)`
     the thickness above the shell for a point p at distance d from the rim. The
     rim is rounded with radius r and walled down to the shell (skirt = how far
@@ -762,7 +764,7 @@ def patch(outline, height, mat, name, r=.0011, spacing=.004, uv=None, h_fd=.0009
         d, _, _ = line.query(b, q)
         return ground(q) + o * height(b, np.where(inside(q, [qi]), d, 0))[:, None]
 
-    q, F, lid = triangulate([qi], hmax=spacing, hmin=step * .8 * K, grow=.4, f=f)
+    q, F, lid = triangulate([qi], hmax=spacing, hmin=step * .8 * K, grow=.4, f=f, rings=rings)
     P = f(q)
     N = normals(q, f, h=h_fd)
     go = add_both if both_sides else add
@@ -825,8 +827,23 @@ def box(name, mat, c, x, y, z, size, both_sides=True):
     (add_both if both_sides else add)(name, mat, V, N, fix_winding(V, N, F))
 
 
-def tube(name, mat, P, r, sides=10, caps=False, closed=False, both_sides=False):
-    """round bar along P (N x 3); r is a radius or one per point"""
+def sweep(P, turn=12, far=.012, closed=False):
+    """the points of a dense curve worth a ring: one per `turn` degrees or `far` metres"""
+    P = np.asarray(P, float)
+    T = unit(np.roll(P, -1, 0) - np.roll(P, 1, 0)) if closed else unit(np.gradient(P, axis=0))
+    keep, L = [0], poly_len(P)
+    for i in range(1, len(P)):
+        if L[i] - L[keep[-1]] >= far or T[i] @ T[keep[-1]] < math.cos(math.radians(turn)):
+            keep.append(i)
+    if not closed and keep[-1] != len(P) - 1:
+        keep[-1 if len(keep) > 1 and L[-1] - L[keep[-1]] < .001 else len(keep):] = [len(P) - 1]
+    return P[keep]
+
+
+def tube(name, mat, P, r, sides=10, caps=False, closed=False, both_sides=False, stretch=None, foot=None):
+    """round bar along P (N x 3); r is a radius or one per point; stretch (N x 3)
+    lengthens the section along a direction: the weld fillets on another bar.
+    foot (N x 3) then drapes the section over that bar"""
     P = np.asarray(P, float); n = len(P)
     r = np.broadcast_to(np.asarray(r, float), (n,))
     T = unit(np.roll(P, -1, 0) - np.roll(P, 1, 0)) if closed else unit(np.gradient(P, axis=0))
@@ -844,6 +861,13 @@ def tube(name, mat, P, r, sides=10, caps=False, closed=False, both_sides=False):
     dr = np.gradient(r) / np.maximum(np.linalg.norm(np.gradient(P, axis=0), axis=1), 1e-9)
     N = unit(nn - T[:, None] * dr[:, None, None])
     V = P[:, None] + nn * r[:, None, None]
+    if stretch is not None:
+        l = np.linalg.norm(stretch, axis=1); D = stretch / np.maximum(l, 1e-9)[:, None]
+        V = V + D[:, None] * ((nn * D[:, None]).sum(-1) * (l * r)[:, None])[..., None]
+        b = (nn * np.cross(T, D)[:, None]).sum(-1)
+        V = V + foot[:, None] * (r[:, None] * (1 - np.sqrt(np.clip(1 - b ** 2, 0, 1))))[..., None]
+        g = np.cross(np.gradient(V, axis=0), np.roll(V, -1, 1) - np.roll(V, 1, 1))
+        N = unit(g * np.sign((g * nn).sum(-1))[..., None])
     V, N = V.reshape(-1, 3), N.reshape(-1, 3)
     F = grid_faces(n, sides, wrap_n=closed, wrap_m=True)
     go = add_both if both_sides else add
@@ -1047,12 +1071,17 @@ def build_hardware(bars):
     P, x, y, n = fr
     out = on_tangent(fr, [(-.0215, -.0072), (-.0215, .0072), (.0140, .0088), (.0220, .0060), (.0220, -.0060), (.0140, -.0088)], [.005, .005, .010, .006, .006, .010])
 
-    def h(p, d):
-        u, v = (p - P) @ x, (p - P) @ y
-        w = S5(-.0170, -.0145, u) * S5(.0080, .0055, u) * S5(.0044, .0026, np.abs(v))
-        return crown(.0072, .004, .8)(p, d) - .0024 * w
+    # its window: a rounded slot sunk into the block, the slope held by rings of vertices
+    slot = stereo(dirs(resample(on_base(on_tangent(fr, [(-.0170, -.0046), (-.0170, .0046), (.0078, .0046), (.0078, -.0046)], [.0026] * 4)), .0011, closed=True)))
+    lip = Polyline(base(unstereo(slot)), closed=True)
 
-    patch(out, h, 'hardware', 'Hardware', r=.0012, spacing=.0011, both_sides=True, step=.0012, seat=0, skirt=.003)
+    def h(p, d):
+        q = stereo(dirs(p))
+        s_ = np.where(inside(q, [slot]), lip.query(p, q)[0], 0)
+        return crown(.0072, .004, .8)(p, d) - .0026 * S5(0, .0020, s_)
+
+    rings = [slot] + [chart_offset(slot, -r_) for r_ in (.0005, .0010, .0015, .0020)]
+    patch(out, h, 'hardware', 'Hardware', r=.0012, spacing=.0022, both_sides=True, step=.0009, seat=0, skirt=.003, rings=rings)
     sp = P + x * .0135; sp, sn = surf_at(sp)
     screw(sp + sn * .0070, sn, .0042)
 
@@ -1088,10 +1117,9 @@ def build_hardware(bars):
         def h(p, d, P=P, x=x, y=y, reach=reach, top=top):
             u = (p - P) @ x
             base_h = .0060 + (top - .0060) * S5(reach - .010, reach - .003, u)
-            rib = .0006 * (np.sin((p - P) @ y * 2 * math.pi / .0032) * .5 + .5) * S5(reach - .004, reach - .002, u)
-            return crown(1, .003, .86)(p, d) * (base_h - rib)
+            return crown(1, .003, .86)(p, d) * base_h
 
-        patch(out, h, 'clip', 'Clips', r=.0012, spacing=.0022, both_sides=True, step=.0013, seat=-.0024)
+        patch(out, h, 'clip', 'Clips', r=.0012, spacing=.0016, both_sides=True, step=.0009, seat=-.0024)
         w = reach - .0052
         pad = on_tangent(fr, [(-.0084, -.0054), (-.0084, .0054), (-.0034, .0094), (w, .0094), (w, -.0094), (-.0034, -.0094)], [.004, .004, .005, .002, .002, .005])
         patch(pad, lambda p, d: np.full(len(p), .0030), 'clippad', 'Clips', r=.0008, spacing=.006, both_sides=True, step=.0016, seat=-.0024)
@@ -1112,25 +1140,37 @@ def build_mask():
     # the frame is one closed bar: brow → temples → jaw → chin
     half = np.vstack([M['top'], M['upper'][1:], M['lower'][1:]])
     loop = np.vstack([half, mirror(half)[1:-1]])
-    frame = spline(loop, .0062, closed=True)
+    frame = sweep(spline(loop, .0008, closed=True), closed=True)
     tube('MALL_Frame', 'mask', frame, BAR, closed=True)
     dense = {'frame': spline(loop, .001, closed=True)}
 
-    def bar(style, P, to, step=.0072, r=BAR, both_sides=False):
+    def bar(style, P, to, r=BAR, both_sides=False):
         """a bar welded at both ends: snap the ends to the bars in `to` and flare them"""
         P = A(P, float).copy()
         for e, t in ((0, to[0]), (-1, to[1])):
             if t:
                 T = dense[t]; P[e] = T[np.argmin(np.linalg.norm(T - P[e], axis=1))]
-        C = spline(P, step)
-        L = poly_len(C); d0, d1 = L, L[-1] - L
-        # extra rings where the weld flares
-        s = np.unique(np.r_[L, A([.0030, .0042, .0070]), L[-1] - A([.0030, .0042, .0070])])
-        s = s[(s >= 0) & (s <= L[-1])]
-        C = np.stack([np.interp(s, L, C[:, k]) for k in range(3)], 1)
-        fl = lambda d: .55 * np.clip(1 - d / .0072, 0, 1) ** 2.2
-        R = r * (1 + (fl(s) if to[0] else 0) + (fl(L[-1] - s) if to[1] else 0))
-        tube(f'{style}_Bar', 'mask', C, R, both_sides=both_sides)
+        F_ = spline(P, .0005); LF = poly_len(F_)
+        L = LF[cKDTree(F_).query(sweep(F_))[1]]
+        # extra rings where the weld flares, starting at the skin of the other bar
+        w = A([.0031, .0038, .0048, .0060, .0078])
+        near = lambda s: ((s > 0) & (s < .0090) & bool(to[0])) | ((s < LF[-1]) & (s > LF[-1] - .0090) & bool(to[1]))
+        s = np.unique(np.r_[L[~near(L)], w if to[0] else [], LF[-1] - w if to[1] else []])
+        s = s[(s >= 0) & (s <= LF[-1])]
+        C = np.stack([np.interp(s, LF, F_[:, k]) for k in range(3)], 1)
+        E, G = np.zeros_like(C), np.zeros_like(C)
+        for t, e, d, up in ((to[0], P[0], s, unit(P[0] - F_[8])), (to[1], P[-1], LF[-1] - s, unit(P[-1] - F_[-9]))):
+            if t:
+                T = dense[t]; i = np.argmin(np.linalg.norm(T - e, axis=1))
+                along = unit(T[min(i + 3, len(T) - 1)] - T[max(i - 3, 0)])
+                E += along * (.24 * (d > .002) * np.clip(1 - (d - .0034) / .0044, 0, 1) ** 2.2 * (d < .0078))[:, None]
+                G += up * np.clip(1 - (d - .0034) / .0044, 0, 1)[:, None] ** 1.5 * (d > .002)[:, None]
+        R = np.full(len(s), r)
+        # the hidden ends are drawn in so they never show past the bar they sit on
+        for t, k in ((to[0], 0), (to[1], -1)):
+            if t:
+                R[k] *= .94
+        tube(f'{style}_Bar', 'mask', C, R, both_sides=both_sides, stretch=E, foot=G)
         return spline(P, .001)
 
     def full(style, key, H, to):
@@ -1219,7 +1259,7 @@ def build_chin():
     free = [a, *[a + (b - a) * t + A([.004, -.006, -.002]) * math.sin(math.pi * t) for t in (.25, .5, .75)], b]
     on = lift([(.1125, -.0600, -.0215), (.1170, -.0450, -.0135), (.1205, -.0290, -.0050)], .0016)
     on += lift([(.1222, -.0125, .0065), (.1230, .0010, .0155), (.1215, .0130, .0236), (.1205, .0220, .0292)], .0018)
-    C = spline(np.vstack([free, on]), .0050)
+    C = sweep(spline(np.vstack([free, on]), .0010), 7, .009)
     nn = []
     L = poly_len(C)
     d, j = cKDTree(C).query(A(on[0]))
@@ -1236,7 +1276,7 @@ def build_chin():
     # lower strap: cup → under the jaw → buckle
     a = cup_point(A(math.radians(38)), A(math.radians(-40)), -.0030)
     path = [a, a + A([.0220, .0100, .0000]), (.0740, -.0600, -.1290), (.0900, -.0440, -.1270), (.1000, -.0290, -.1200)] + lift([(.1035, -.0170, -.1090), (.1050, -.0070, -.1010)], .0022)
-    C = spline(A([np.asarray(p, float) for p in path]), .0050)
+    C = sweep(spline(A([np.asarray(p, float) for p in path]), .0010), 7, .009)
     L = poly_len(C); nn = []
     for i, p in enumerate(C):
         w = float(S5(L[-1] - .050, L[-1] - .012, L[i]))
@@ -1255,12 +1295,12 @@ def build_chin():
         box('Straps', 'ratchet', p + n_ * .0024, t_, np.cross(n_, t_), n_, (.0017, .0092, .0014))
     fr = local((.1090, .0540, -.0655), A(way[-1]) - A(way[-2]))
     pod = on_tangent(fr, [(-.0130, -.0082), (-.0130, .0082), (.0060, .0095), (.0165, .0040), (.0165, -.0040), (.0060, -.0095)], [.002, .002, .008, .005, .005, .008])
-    patch(pod, crown(.0070, .0055, .5), 'hardware', 'Hardware', step=.0013, spacing=.0024, both_sides=True)
+    patch(pod, crown(.0070, .0055, .5), 'hardware', 'Hardware', step=.0010, spacing=.0020, both_sides=True)
     p, m_ = surf_at(fr[0] + fr[1] * .006)
     screw(p + m_ * .0068, m_, .0036, .0010)
     fr = local((.1060, -.0030, -.0980), A(way[1]) - A(way[0]))
     bk = on_tangent(fr, [(-.0125, -.0100), (-.0125, .0100), (.0125, .0100), (.0125, -.0100)], [.004, .004, .003, .003])
-    patch(bk, crown(.0074, .0040, .8), 'hardware', 'Hardware', step=.0013, spacing=.0024, both_sides=True)
+    patch(bk, crown(.0074, .0040, .8), 'hardware', 'Hardware', step=.0010, spacing=.0020, both_sides=True)
     p, m_ = surf_at(fr[0] - fr[1] * .002)
     lever = [(p + fr[1] * u + m_ * (.0072 + .0022 * math.sin((u + .010) / .020 * math.pi) + .10 * max(u, 0) * .4)) for u in np.linspace(-.0105, .0135, 9)]
     ribbon('Hardware', 'hardware', A(lever), nor(lever, out_n), .0150, .0024, r=.0011)
