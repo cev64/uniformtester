@@ -782,7 +782,7 @@ export const TEAMS = [
     // the names are a little heavier than the face: an edge of the same colour
     const name = (c) => ({ plateFont: 'titansPlate', plateColor: c, plateOutline: [c], plateO: [0.022, 0] });
     // a cluster of three small stars on each side of the torso, near the side seam (all three jerseys, 2026 photos)
-    const triStar = (fill) => [-1, 1].flatMap((s) => [[-0.011, 0], [0.011, 0], [0, 0.018]].map(([x, y]) => ({ t: 'star', fill, at: [s * 0.168 + x, 0.27 + y], size: 0.013 })));
+    const triStar = (fill) => [-1, 1].flatMap((s) => [[-0.0095, 0], [0.0095, 0.002], [-0.001, 0.0155]].map(([x, y]) => ({ t: 'star', fill, at: [s * 0.168 + x, 0.27 + y], size: 0.015 })));
     return {
       id: 'TEN', city: 'Tennessee', name: 'Titans', conf: 'AFC', div: 'South',
       colors: [LB, RED, NAVY], font: 'titans',
@@ -792,7 +792,7 @@ export const TEAMS = [
       ],
       jerseys: [
         { id: 'blue', name: 'Titans Blue', tag: 'Home · New 2026', base: LB, num: [W, RED], numO: [0.021, 0], numStyle: 'twill', tv: 'shoulder', tvAt: [-0.026, 0.028], word: { s: 'TITANS', c: W, font: 'slab', h: 0.021, tracking: 0.16 }, swoosh: NAVY, ...name(W), neckTag: tag(NAVY, LB), chestPatches: triStar(NAVY), sleeve: { stripes: guitar(), from: 2.2 } },
-        { id: 'white', name: 'White', tag: 'Road · New 2026', base: W, num: [LB, RED], numO: [0.021, 0], numStyle: 'twill', tv: 'shoulder', tvAt: [-0.026, 0.028], word: { s: 'TENNESSEE', c: '#3A7FCB', o: NAVY, font: 'squareBlock', h: 0.0145, tracking: 0.2 }, swoosh: NAVY, ...name(LB), neckTag: tag(NAVY, LB), chestPatches: triStar(NAVY), sleeve: { stripes: guitar(), from: 2.2 } },
+        { id: 'white', name: 'White', tag: 'Road · New 2026', base: W, num: [LB, RED], numO: [0.021, 0], numStyle: 'twill', tv: 'shoulder', tvAt: [-0.026, 0.028], word: { s: 'TENNESSEE', c: '#2F6DB5', font: 'squareBlock', h: 0.0145, tracking: 0.2 }, swoosh: NAVY, ...name(LB), neckTag: tag(NAVY, LB), chestPatches: triStar(NAVY), sleeve: { stripes: guitar(), from: 2.2 } },
         { id: 'music', name: 'Music City', tag: 'Rivalries · New', debut: '2026-11-15', base: NAVY, num: [LB], font: 'titansNeon', numStyle: 'pressed', numShadow: { color: NAVY, edge: '#C9D3DE', edgeW: 0.007, dx: 0.032, dy: 0.016 }, tv: 'shoulder', tvAt: [-0.026, 0.028], word: { s: 'Music City', c: W, script: true, h: 0.036, style: 'embroidered' }, chestPatches: triStar(LB), ...name(W), neckTag: tag(LB, NAVY),
           sleeve: { stripes: neon(), from: 2.6 } },
       ],
