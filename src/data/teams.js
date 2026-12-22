@@ -749,7 +749,7 @@ export const TEAMS = [
         { id: 'teal', name: 'Teal', base: T, kneeBand: [BK], swoosh: W },
         { id: 'black', name: 'Black', base: BK, kneeBand: [T], swoosh: T },
         { id: 'prowler', name: 'Prowler White', tag: 'Throwback', base: W, stripe: [[BK, 1.7], [VEGAS, 0.35], [T, 1.8], [VEGAS, 0.35], [BK, 1.7]], swoosh: T },
-        { id: 'riv', name: 'Rivalries Black', base: BK, stripe: [[VEGAS, 0.7], ['#0A8A9C', 3.8], [VEGAS, 0.7]], pattern: { t: 'spots', c: '#2E2E2E' }, swoosh: T },
+        { id: 'riv', name: 'Rivalries Black', base: BK, stripe: [[VEGAS, 0.7], ['#0A8A9C', 3.8], [VEGAS, 0.7]], pattern: { t: 'spots', c: '#3B3C3E' }, swoosh: T },
       ],
       socks: [
         { id: 'teal', name: 'Teal', base: T },
@@ -765,7 +765,7 @@ export const TEAMS = [
         { name: 'White / Black', h: 'black', j: 'white', p: 'black', s: 'black', status: 'worn', note: 'Nov 15, Nov 22, Dec 20' },
         { name: 'Alternate', h: 'white', j: 'black', p: 'black', s: 'black', note: 'Not worn so far in 2026' },
         { name: 'Prowler', h: 'prowler', j: 'prowler', p: 'prowler', s: 'black', status: 'worn', note: 'Sep 27 vs NE, Dec 14 vs PIT' },
-        { name: 'Rivalries', h: 'teal', j: 'riv', p: 'riv', s: 'white', debut: '2026-11-01', note: 'Nov 1 vs IND; first teal helmet' },
+        { name: 'Rivalries', h: 'teal', j: 'riv', p: 'riv', s: 'alabaster', debut: '2026-11-01', note: 'Nov 1 vs IND; first teal helmet' },
       ],
     };
   })(),
@@ -781,8 +781,8 @@ export const TEAMS = [
     const tag = (bg, c) => ({ s: '★ ★ ★', c, bg, font: 'plate', h: 0.0075, w: 0.034, stripH: 0.03, round: 0.05, on: 'collar' });
     // the names are a little heavier than the face: an edge of the same colour
     const name = (c) => ({ plateFont: 'titansPlate', plateColor: c, plateOutline: [c], plateO: [0.022, 0] });
-    // Music City: a cluster of three stars low on each side of the chest, near the side seam
-    const triStar = [-1, 1].flatMap((s) => [[-0.011, 0], [0.011, 0], [0, 0.018]].map(([x, y]) => ({ t: 'star', fill: LB, at: [s * 0.168 + x, 0.27 + y], size: 0.013 })));
+    // a cluster of three small stars on each side of the torso, near the side seam (all three jerseys, 2026 photos)
+    const triStar = (fill) => [-1, 1].flatMap((s) => [[-0.011, 0], [0.011, 0], [0, 0.018]].map(([x, y]) => ({ t: 'star', fill, at: [s * 0.168 + x, 0.27 + y], size: 0.013 })));
     return {
       id: 'TEN', city: 'Tennessee', name: 'Titans', conf: 'AFC', div: 'South',
       colors: [LB, RED, NAVY], font: 'titans',
@@ -791,9 +791,9 @@ export const TEAMS = [
         { id: 'blue', nameplate: { bg: W, fg: '#0C2340', text: 'Titans', rear: { bg: W, fg: '#0C2340', text: 'Tennessee' } }, name: 'Music City Blue', tag: 'Rivalries · New', debut: '2026-11-15', shell: LB, finish: 'gloss', mask: NAVY, stripe: [[NAVY, 0.4], [W, 0.6], [NAVY, 0.5], ...rep(LB, 0.1, 0.5, 4, NAVY), [NAVY, 0.5], [W, 0.6], [NAVY, 0.4]], logo: { img: 'TEN@#4495D2>#0C2340,#D50A0A>#0C2340', size: 0.125, at: [0.46, 0.34] } },
       ],
       jerseys: [
-        { id: 'blue', name: 'Titans Blue', tag: 'Home · New 2026', base: LB, num: [W, RED], numO: [0.021, 0], numStyle: 'twill', tv: 'shoulder', tvAt: [-0.018, 0.024], word: { s: 'TITANS', c: W, font: 'slab', h: 0.021, tracking: 0.16 }, swoosh: NAVY, ...name(W), neckTag: tag(NAVY, LB), sleeve: { stripes: guitar(), from: 2.2 } },
-        { id: 'white', name: 'White', tag: 'Road · New 2026', base: W, num: [LB, RED], numO: [0.021, 0], numStyle: 'twill', tv: 'shoulder', tvAt: [-0.018, 0.024], word: { s: 'TENNESSEE', c: '#3A7FCB', o: NAVY, font: 'squareBlock', h: 0.017, tracking: 0.14, scaleX: 0.86, italic: true }, swoosh: NAVY, ...name(LB), neckTag: tag(NAVY, LB), sleeve: { stripes: guitar(), from: 2.2 } },
-        { id: 'music', name: 'Music City', tag: 'Rivalries · New', debut: '2026-11-15', base: NAVY, num: [LB], font: 'titansNeon', numStyle: 'pressed', numShadow: { color: NAVY, edge: '#C9D3DE', edgeW: 0.007, dx: 0.032, dy: 0.016 }, tv: 'shoulder', tvAt: [-0.018, 0.024], word: { s: 'Music City', c: W, script: true, h: 0.036, style: 'embroidered' }, chestPatches: triStar, ...name(W), neckTag: tag(LB, NAVY),
+        { id: 'blue', name: 'Titans Blue', tag: 'Home · New 2026', base: LB, num: [W, RED], numO: [0.021, 0], numStyle: 'twill', tv: 'shoulder', tvAt: [-0.026, 0.028], word: { s: 'TITANS', c: W, font: 'slab', h: 0.021, tracking: 0.16 }, swoosh: NAVY, ...name(W), neckTag: tag(NAVY, LB), chestPatches: triStar(NAVY), sleeve: { stripes: guitar(), from: 2.2 } },
+        { id: 'white', name: 'White', tag: 'Road · New 2026', base: W, num: [LB, RED], numO: [0.021, 0], numStyle: 'twill', tv: 'shoulder', tvAt: [-0.026, 0.028], word: { s: 'TENNESSEE', c: '#3A7FCB', o: NAVY, font: 'squareBlock', h: 0.0145, tracking: 0.2 }, swoosh: NAVY, ...name(LB), neckTag: tag(NAVY, LB), chestPatches: triStar(NAVY), sleeve: { stripes: guitar(), from: 2.2 } },
+        { id: 'music', name: 'Music City', tag: 'Rivalries · New', debut: '2026-11-15', base: NAVY, num: [LB], font: 'titansNeon', numStyle: 'pressed', numShadow: { color: NAVY, edge: '#C9D3DE', edgeW: 0.007, dx: 0.032, dy: 0.016 }, tv: 'shoulder', tvAt: [-0.026, 0.028], word: { s: 'Music City', c: W, script: true, h: 0.036, style: 'embroidered' }, chestPatches: triStar(LB), ...name(W), neckTag: tag(LB, NAVY),
           sleeve: { stripes: neon(), from: 2.6 } },
       ],
       pants: [
