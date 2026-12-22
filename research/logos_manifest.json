@@ -287,6 +287,21 @@
   "what": "buffalo horn and streak, \"The Charge\"",
   "worn": "helmet (\"The Charge\", new 2026)"
  },
+ "BUF_city": {
+  "colors": "#0531A0",
+  "file": "BUF_city.png",
+  "license": "Fair use (non-free)",
+  "render": "cut from photo, flat colour, letters set level",
+  "size": [
+   1000,
+   176
+  ],
+  "source_title": "Nike product photo",
+  "source_url": "",
+  "team": "BUF",
+  "what": "Cold Front chest wordmark",
+  "worn": "chest"
+ },
  "BUF_classic": {
   "colors": "#CC0C3C",
   "file": "BUF_classic.png",
@@ -693,6 +708,21 @@
   "what": "primary logo",
   "worn": "helmet; sleeve"
  },
+ "DET_city26": {
+  "colors": "#0076B6",
+  "file": "DET_city26.png",
+  "license": "Fair use (non-free)",
+  "render": "cut from photo, flat colour, letters set level",
+  "size": [
+   1000,
+   225
+  ],
+  "source_title": "Nike product photo",
+  "source_url": "",
+  "team": "DET",
+  "what": "DETROIT chest wordmark",
+  "worn": "chest"
+ },
  "DET_word": {
   "colors": "#0C6CB4",
   "file": "DET_word.png",
@@ -783,6 +813,51 @@
   "what": "25th season logo",
   "worn": "chest patch (2026)"
  },
+ "HOU_city26": {
+  "colors": "#EB0028",
+  "file": "HOU_city26.png",
+  "license": "Fair use (non-free)",
+  "render": "cut from photo, flat colour, letters set level",
+  "size": [
+   1000,
+   100
+  ],
+  "source_title": "houstontexans.com game photo",
+  "source_url": "",
+  "team": "HOU",
+  "what": "HOUSTON chest wordmark",
+  "worn": "chest"
+ },
+ "HOU_htown": {
+  "colors": "#0A79CF",
+  "file": "HOU_htown.png",
+  "license": "Fair use (non-free)",
+  "render": "cut from photo, flat colour, letters set level",
+  "size": [
+   1000,
+   123
+  ],
+  "source_title": "Nike product photo",
+  "source_url": "",
+  "team": "HOU",
+  "what": "H-TOWN chest wordmark",
+  "worn": "chest"
+ },
+ "HOU_name26": {
+  "colors": "#EB0028",
+  "file": "HOU_name26.png",
+  "license": "Fair use (non-free)",
+  "render": "cut from photo, flat colour, letters set level",
+  "size": [
+   1000,
+   124
+  ],
+  "source_title": "houstontexans.com game photo",
+  "source_url": "",
+  "team": "HOU",
+  "what": "TEXANS chest wordmark",
+  "worn": "chest"
+ },
  "HOU_word": {
   "colors": "#0C2424 #B4243C",
   "file": "HOU_word.png",
@@ -872,6 +947,21 @@
   "team": "JAX",
   "what": "primary logo",
   "worn": "helmet; chest; sleeve"
+ },
+ "JAX_script": {
+  "colors": "#101820",
+  "file": "JAX_script.png",
+  "license": "Fair use (non-free)",
+  "render": "cut from photo, flat colour, letters set level",
+  "size": [
+   1000,
+   302
+  ],
+  "source_title": "Nike product photo",
+  "source_url": "",
+  "team": "JAX",
+  "what": "Rivalries chest script",
+  "worn": "chest"
  },
  "JAX_tb": {
   "cleaned": true,
@@ -2791,6 +2881,21 @@
   "what": "primary logo",
   "worn": "helmet (SF oval); sleeve"
  },
+ "SF_faithful": {
+  "colors": "#B3995D",
+  "file": "SF_faithful.png",
+  "license": "Fair use (non-free)",
+  "render": "cut from photo, flat colour, letters set level",
+  "size": [
+   1000,
+   345
+  ],
+  "source_title": "49ers.com game photo",
+  "source_url": "",
+  "team": "SF",
+  "what": "Faithful chest script",
+  "worn": "chest"
+ },
  "SF_word": {
   "colors": "#B40C0C #0C0C0C #84543C",
   "file": "SF_word.png",
@@ -2805,6 +2910,21 @@
   "team": "SF",
   "what": "49ERS wordmark",
   "worn": "chest above number"
+ },
+ "SF_word_name26": {
+  "colors": "#FFFFFF",
+  "file": "SF_word_name26.png",
+  "license": "Fair use (non-free)",
+  "render": "cut from photo, flat colour, letters set level",
+  "size": [
+   1000,
+   415
+  ],
+  "source_title": "Nike product photo",
+  "source_url": "",
+  "team": "SF",
+  "what": "49ERS chest wordmark",
+  "worn": "chest"
  },
  "TB": {
   "colors": "#9C243C #0C0C0C #B4CCCC #FCFCFC",
@@ -2896,6 +3016,51 @@
   "team": "TEN",
   "what": "primary logo",
   "worn": "helmet; sleeve"
+ },
+ "TEN_city26": {
+  "colors": "#2F6DB5",
+  "file": "TEN_city26.png",
+  "license": "Fair use (non-free)",
+  "render": "cut from photo, flat colour, letters set level",
+  "size": [
+   1000,
+   76
+  ],
+  "source_title": "tennesseetitans.com game photo",
+  "source_url": "",
+  "team": "TEN",
+  "what": "TENNESSEE chest wordmark",
+  "worn": "chest"
+ },
+ "TEN_music": {
+  "colors": "#FFFFFF",
+  "file": "TEN_music.png",
+  "license": "Fair use (non-free)",
+  "render": "cut from photo, flat colour, letters set level",
+  "size": [
+   1000,
+   218
+  ],
+  "source_title": "Nike product photo",
+  "source_url": "",
+  "team": "TEN",
+  "what": "Music City chest script",
+  "worn": "chest"
+ },
+ "TEN_name26": {
+  "colors": "#FFFFFF",
+  "file": "TEN_name26.png",
+  "license": "Fair use (non-free)",
+  "render": "cut from photo, flat colour, letters set level",
+  "size": [
+   1000,
+   155
+  ],
+  "source_title": "tennesseetitans.com game photo",
+  "source_url": "",
+  "team": "TEN",
+  "what": "TITANS chest wordmark",
+  "worn": "chest"
  },
  "TEN_word": {
   "colors": "#0C243C #549CE4 #245484 #3C6CB4",

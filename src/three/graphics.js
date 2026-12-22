@@ -546,10 +546,28 @@ export function frost(ctx, W, H, { c, c2 = '#FFFFFF' }, cmX, cmY, alpha, seed = 
     g.strokeStyle = r() < 0.6 ? c2 : c; g.globalAlpha = 0.25 + r() * 0.35;
     grow(r() * W, r() * H, r() * Math.PI * 2, 1.4 + r() * 2.6, Math.max(0.8, 0.045 / cmY));
   }
+  // cracks: long pale lines that wander and fork
+  const crack = (x, y, a, L, w) => {
+    g.lineWidth = w / cmY; g.beginPath(); g.moveTo(x, y);
+    for (let s = 0; s < L; s += 0.6) {
+      a += (r() - 0.5) * 0.7; x += (Math.cos(a) * 0.6) / cmX; y += (Math.sin(a) * 0.6) / cmY; g.lineTo(x, y);
+      if (w > 0.05 && r() < 0.16) { g.stroke(); crack(x, y, a + (r() < 0.5 ? -1 : 1) * (0.6 + r() * 0.6), L * 0.45, w * 0.6); g.lineWidth = w / cmY; g.beginPath(); g.moveTo(x, y); }
+    }
+    g.stroke();
+  };
+  g.strokeStyle = c2; g.lineJoin = 'round';
+  for (let i = 0, k = Math.min(160, Math.round((W * cmX * H * cmY) / 45)); i < k; i++) { g.globalAlpha = 0.5 + r() * 0.4; crack(r() * W, r() * H, r() * Math.PI * 2, 6 + r() * 8, 0.09 + r() * 0.07); }
   g.globalAlpha = 1;
-  // fade it out
-  const im = g.getImageData(0, 0, W, H), d = im.data;
-  for (let y = 0, q = 3; y < H; y++) for (let x = 0; x < W; x++, q += 4) d[q] *= clamp01(alpha(x, y));
+  // it breaks up into specks (about 1 mm) as it thins out
+  const im = g.getImageData(0, 0, W, H), d = im.data, gw = Math.ceil(W * cmX * 9) + 1, gh = Math.ceil(H * cmY * 9) + 1;
+  const grain = new Float32Array(gw * gh); for (let i = 0; i < grain.length; i++) grain[i] = r();
+  for (let y = 0, q = 3; y < H; y++) {
+    const row = Math.floor(y * cmY * 9) * gw;
+    for (let x = 0; x < W; x++, q += 4) {
+      const a = clamp01(alpha(x, y)), n = grain[row + Math.floor(x * cmX * 9)];
+      d[q] *= a * clamp01((a - n) * 4 + 0.35) * (n > 0.8 ? 0.65 : 1);
+    }
+  }
   g.putImageData(im, 0, 0);
   ctx.drawImage(layer, 0, 0);
 }
