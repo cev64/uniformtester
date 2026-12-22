@@ -231,8 +231,9 @@ const MICRO_DEFS = {
   pantsTwill: { cm: 1.2, make: () => twill(14, { dir: 2, yarn: 0.25, sharp: 0.8 }), strength: 2.4 },
   // socks: 2x2 rib, 3 mm columns
   rib: { cm: 1.2, make: () => rib(4, 12), strength: 1.6 },
-  // collar: finer 1x1 rib
+  // collar: finer 1x1 rib, its ribs across the band; the mesh of the F.U.S.E. insert's windows
   collarRib: { cm: 0.6, make: () => rib(4, 8), strength: 1.4 },
+  insertMesh: { cm: 1.2, make: () => perforated(24, 9, 0.38), strength: 3 },
   // tackle twill appliqué: coarse 2/1 twill, the other diagonal
   tackle: { cm: 1.8, make: () => twill(9, { dir: -1, yarn: 0.45, sharp: 1.2, seed: 7 }), strength: 3.0 },
   // satin-stitch embroidery (logos, the collar shield)
@@ -495,7 +496,7 @@ const curve = (a, b, c, n = 24) => Array.from({ length: n + 1 }, (_, i) => {
   return [s * s * a[0] + 2 * s * t * b[0] + t * t * c[0], s * s * a[1] + 2 * s * t * b[1] + t * t * c[1]];
 });
 
-function finish(hc, W, H, strength, aniso, blurPx = 1, extra = null) {
+export function heightFinish(hc, W, H, strength, aniso, blurPx = 1, extra = null) {
   let h = readHeight(hc);
   if (blurPx) h = blur(h, W, H, blurPx, 2, true);
   if (extra) extra(h);
@@ -504,7 +505,7 @@ function finish(hc, W, H, strength, aniso, blurPx = 1, extra = null) {
   t.wrapS = THREE.RepeatWrapping;
   return t;
 }
-function zoneTex(c, aniso) {
+export function zoneTex(c, aniso) {
   const t = new THREE.CanvasTexture(c);
   t.flipY = false; t.anisotropy = aniso; t.colorSpace = THREE.NoColorSpace;
   t.wrapS = THREE.RepeatWrapping;
@@ -557,13 +558,27 @@ export function torsoLayout(meta, W, H) {
   return { V, armU, armpit, seams, sides, vV, P };
 }
 
-export function torsoDetail(meta, aniso = 8) {
+// The front yoke seam of the F.U.S.E. cut and the bar tack under the point of its collar, in canvas pixels
+function yokeSeam(meta, W, H) {
+  const { yoke, tack } = meta.collar || {};
+  if (!yoke) return null;
+  const u0 = 0.5 - 22 / 120, pts = yoke.filter(([u]) => u > u0 - 0.004 && u < 1 - u0 + 0.004).map(([u, v]) => [u * W, v * H]);
+  return { pts: pts.map((p, i) => (i && i < pts.length - 1 ? [p[0], (pts[i - 1][1] + 2 * p[1] + pts[i + 1][1]) / 4] : p)), tack: [tack[0] * W, tack[1] * H] };
+}
+function barTack(ctx, [x, y], k) {
+  ctx.lineWidth = 0.14 * k;
+  ctx.beginPath(); ctx.moveTo(x - 0.5 * k, y); ctx.lineTo(x + 0.5 * k, y); ctx.moveTo(x - 0.3 * k, y); ctx.lineTo(x - 0.3 * k, y + 0.4 * k); ctx.moveTo(x + 0.3 * k, y); ctx.lineTo(x + 0.3 * k, y + 0.4 * k); ctx.stroke();
+}
+
+export function torsoDetail(meta, aniso = 8, yoke = false) {
   const W = 2048, H = 1024;
   const R = meta.regions.jersey;
   const pxPerCm = H / (R.length * 100);
   const L = torsoLayout(meta, W, H);
   const { c: hc, ctx } = heightCanvas(W, H);
   for (const [pts, rows] of L.seams) seam(ctx, polyPath(pts), pxPerCm, { rows });
+  const Y = yoke && yokeSeam(meta, W, H);
+  if (Y) { seam(ctx, polyPath(Y.pts), pxPerCm, { rows: 2 }); ctx.strokeStyle = 'rgba(255,255,255,0.5)'; barTack(ctx, Y.tack, pxPerCm); }
   // hem: folded edge with a twin-needle cover stitch
   ctx.fillStyle = 'rgba(255,255,255,0.25)';
   ctx.fillRect(0, H - 2.2 * pxPerCm, W, 2.2 * pxPerCm);
@@ -572,12 +587,12 @@ export function torsoDetail(meta, aniso = 8) {
     ctx.strokeStyle = 'rgba(0,0,0,0.6)'; ctx.lineWidth = 0.08 * pxPerCm;
     ctx.beginPath(); ctx.moveTo(0, H - cm * pxPerCm); ctx.lineTo(W, H - cm * pxPerCm); ctx.stroke(); ctx.restore();
   }
-  return finish(hc, W, H, 2.4, aniso, 1);
+  return heightFinish(hc, W, H, 2.4, aniso, 1);
 }
 
 // Thread and panel colour on the jersey's colour map: the cover stitching
 // shows as fine lines a shade off the cloth.
-export function paintTorsoConstruction(ctx, meta, W, H, base, shadeFn, lum) {
+export function paintTorsoConstruction(ctx, meta, W, H, base, shadeFn, lum, yoke = false) {
   const R = meta.regions.jersey;
   const pxPerCm = H / (R.length * 100);
   const L = torsoLayout(meta, W, H);
@@ -587,11 +602,20 @@ export function paintTorsoConstruction(ctx, meta, W, H, base, shadeFn, lum) {
   ctx.strokeStyle = thread; ctx.globalAlpha = 0.4;
   ctx.lineWidth = Math.max(1, 0.07 * pxPerCm);
   ctx.setLineDash([0.3 * pxPerCm, 0.14 * pxPerCm]);
-  for (const [pts, rows] of L.seams) {
+  const Y = yoke && yokeSeam(meta, W, H);
+  for (const [pts, rows] of Y ? [...L.seams, [Y.pts, 2]] : L.seams) {
     const path = polyPath(pts);
+    ctx.globalAlpha = pts === Y?.pts && lum < 0.3 ? 0.18 : 0.4;
     for (const s of rows === 2 ? [-1, 1] : [1]) {
       ctx.beginPath(); path(ctx, s * 0.275 * pxPerCm); ctx.stroke();
     }
+  }
+  if (Y) {
+    ctx.setLineDash([]);
+    ctx.globalAlpha = lum < 0.3 ? 0.22 : 0.4; barTack(ctx, Y.tack, pxPerCm);
+    // the join itself, a line of shade
+    ctx.strokeStyle = '#000'; ctx.globalAlpha = 0.22; ctx.lineWidth = 0.12 * pxPerCm;
+    ctx.beginPath(); polyPath(Y.pts)(ctx); ctx.stroke();
   }
   ctx.restore();
 }
@@ -639,7 +663,7 @@ export function sleeveDetail(meta, aniso = 8) {
     ctx.strokeStyle = 'rgba(0,0,0,0.65)'; ctx.lineWidth = 0.09 * pxPerCm;
     ctx.beginPath(); ctx.moveTo(0, H - cm * pxPerCm); ctx.lineTo(W, H - cm * pxPerCm); ctx.stroke(); ctx.restore();
   }
-  return finish(hc, W, H, 2.5, aniso);
+  return heightFinish(hc, W, H, 2.5, aniso);
 }
 
 export function sleeveZones(meta, aniso = 8) {
@@ -696,20 +720,5 @@ export function pantsDetail(meta, aniso = 8, loops = [0.3, 0.7]) {
   ctx.restore();
   // inseam (u = 0 / 1) and the outer side seam (u = 0.5, under the stripe)
   for (const u of [0, 0.5, 1]) seam(ctx, (g, off = 0) => { g.moveTo(u * W + off, 4 * pxPerCm); g.lineTo(u * W + off, H - 2.4 * pxPerCm); }, pxPerCm, { rows: 2, gap: 0.6 });
-  return finish(hc, W, H, 2.0, aniso, 1);
-}
-
-export function collarDetail(meta, aniso = 8) {
-  const W = 1024, H = 64;
-  const { c: hc, ctx } = heightCanvas(W, H);
-  // the band is folded at the neck edge and sewn down at the outer edge
-  const g = ctx.createLinearGradient(0, 0, 0, H);
-  g.addColorStop(0, 'rgb(90,90,90)'); g.addColorStop(0.12, 'rgb(150,150,150)'); g.addColorStop(0.85, 'rgb(135,135,135)'); g.addColorStop(1, 'rgb(100,100,100)');
-  ctx.fillStyle = g;
-  ctx.fillRect(0, 0, W, H);
-  ctx.save(); ctx.setLineDash([3, 2]);
-  ctx.strokeStyle = 'rgba(0,0,0,0.7)'; ctx.lineWidth = 1;
-  for (const y of [0.8, 0.9]) { ctx.beginPath(); ctx.moveTo(0, y * H); ctx.lineTo(W, y * H); ctx.stroke(); }
-  ctx.restore();
-  return finish(hc, W, H, 2, aniso, 0);
+  return heightFinish(hc, W, H, 2.0, aniso, 1);
 }

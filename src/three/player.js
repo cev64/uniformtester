@@ -2,8 +2,9 @@ import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
 import { paintFabricNormal, paintLogo, shade, luminance } from './paint.js';
-import { paintTorso, paintSleeveTex, paintPantsTex, paintSocksTex, paintCollar, letteringLayers, eyeCanvas, swooshCanvas, jockTagCanvas, tagCanvas } from './garments.js';
-import { fabricMaterial, setFabric, torsoDetail, torsoZones, sleeveDetail, sleeveZones, pantsDetail, collarDetail, partShader, softShade } from './fabric.js';
+import { paintTorso, paintSleeveTex, paintPantsTex, paintSocksTex, letteringLayers, eyeCanvas, swooshCanvas, jockTagCanvas, tagCanvas } from './garments.js';
+import { collarSpec, paintCollar, collarDetail, collarZones } from './collar.js';
+import { fabricMaterial, setFabric, torsoDetail, torsoZones, sleeveDetail, sleeveZones, pantsDetail, partShader, softShade } from './fabric.js';
 import { castRay, patchNormal, projectDecal } from './project.js';
 import { partMaterial, skinMaterial, gloveMaterial, terryNormal, eyeblackAlpha } from './body.js';
 import { buildApplique, imageApplique } from './applique.js';
@@ -256,13 +257,14 @@ export class Player {
     const knitN = (r) => repeatNormal(getFabricNormal(), r);
     // the shadow the other leg casts is shown as softly on the shoes as on the socks
     const SHOE = { key: 'shoe', hook: (sh) => { sh.fragmentShader = sh.fragmentShader.replace('#include <lights_fragment_begin>', softShade('0.3')); } };
+    this.torsoCut = [torsoDetail(meta, A), torsoDetail(meta, A, true)];
     this.mats = {
       // Vapor body knit, perforated side panels, smooth stretch sleeves. The folds are in the mesh;
       // the maps add only construction: seams, hems, panels
-      jersey: fabric({ micro: ['knit', 'perf'], pattern: pat.jersey, macro: torsoDetail(meta, A), zone: torsoZones(meta, A),
+      jersey: fabric({ micro: ['knit', 'perf'], pattern: pat.jersey, macro: this.torsoCut[1], zone: torsoZones(meta, A),
         microStrength: 0.45, cavity: 0.55, roughness: 0.78, sheen: 0.45, aniso: A }),
-      collar: fabric({ micro: ['collarRib'], cm: [meta.collar.perimeter * 100, meta.collar.width * 100], macro: collarDetail(meta, A),
-        microStrength: 0.8, cavity: 0.5, roughness: 0.85, sheen: 0.35, aniso: A }),
+      collar: this.collarCloth('fuse', { micro: ['stretch', 'insertMesh'], microStrength: 0.6, cavity: 0.6, perfRough: 0.1 }),
+      collarknit: this.collarCloth('knit', { micro: ['collarRib'], microStrength: 0.8, cavity: 0.5 }),
       sleeve: fabric({ micro: ['stretch'], pattern: pat.sleeve, macro: sleeveDetail(meta, A), zone: sleeveZones(meta, A),
         microStrength: 0.7, smooth: 0.3, smoothGloss: 0, roughness: 0.78, sheen: 0.45, aniso: A }),
       // game pants: satin stretch twill (finish set per pants in setUniform)
@@ -302,6 +304,11 @@ export class Player {
     this.helmet.group.position.set(0, eyes.y + 0.004, eyes.z - 0.078);
     this.loaded = true;
     if (this.pending) this.setUniform(...this.pending);
+  }
+
+  collarCloth(type, opts) {
+    const { len, rows } = this.meta.collar[type], A = this.aniso;
+    return fabric({ cm: [len, rows], macro: collarDetail(this.meta, type, A), zone: collarZones(this.meta, type, A), roughness: 0.8, sheen: 0.4, smooth: 0.55, smoothGloss: 0.04, aniso: A, ...opts });
   }
 
   setAccessory(name, on) {
@@ -356,9 +363,16 @@ export class Player {
     // cloth never reflects all the light: keep whites a touch below 1 so shading reads on them
     for (const k of ['jersey', 'sleeve', 'pants', 'socks']) { m[k].color.set(ALBEDO); m[k].needsUpdate = true; }
 
-    m.collar.map = T(paintCollar(jersey, meta));
-    m.collar.color.set(ALBEDO);
-    m.collar.needsUpdate = true;
+    // the collar this jersey has: the F.U.S.E. band with its insert, or the older rib-knit one
+    const collar = collarSpec(jersey), cm = collar.type === 'knit' ? 'collarknit' : 'collar';
+    for (const k of ['collar', 'collarknit']) for (const o of this.meshes[k] || []) o.visible = k === cm;
+    this.collar = this.meshes[cm] || [];
+    m[cm].map = T(paintCollar(jersey, meta));
+    m[cm].color.set(ALBEDO);
+    if (cm === 'collar') setFabric(m.collar, { micro: [collar.rib ? 'collarRib' : 'stretch', 'insertMesh'] });
+    m[cm].needsUpdate = true;
+    // the F.U.S.E. jersey is cut with a yoke
+    m.jersey.normalMap = this.torsoCut[cm === 'collar' ? 1 : 0];
 
     const sk = SKIN[player.skin ?? 0] || SKIN[0];
     m.skin.map = skinTexture(sk.tex, this.aniso);
@@ -657,7 +671,7 @@ export class Player {
     this.group.updateMatrixWorld(true);
     const torso = this.meshes.jersey || [];
     const sleeves = this.meshes.sleeve || [];
-    const collar = this.meshes.collar || [];
+    const collar = this.collar || [];
     const pantsM = this.meshes.pants || [];
     const cleats = this.meshes.cleat || [];
     const meta = this.meta;
@@ -742,10 +756,12 @@ export class Player {
         this.canvasDecal(torso, front(y0 + at[1] - k * gap, sx * at[0]), size, tri, { style: patchStyle, key: `tri${c}` });
       }
     }
-    // NFL shield: embroidered at the bottom of the V-neck, its top tucked into the collar point
+    // NFL shield: on the insert of the F.U.S.E. collar, or over the point of the knit collar's stripes
     if (logos.NFL_shield) {
       const sw = 0.03, a = logos.NFL_shield.image.width / logos.NFL_shield.image.height;
-      this.image([...torso, ...collar], front(yV - (sw / a) * 0.38), sw, logos.NFL_shield, { style: 'embroidered', depth: 0.06 });
+      const type = collarSpec(jersey).type, { inner, tip } = meta.collar[type], onC = type === 'fuse';
+      const y = onC ? (inner + tip) / 2 + 0.0018 : inner - 0.012 - sw / a / 2;
+      this.image(onC ? collar : [...torso, ...collar], this.raycast([...torso, ...collar], new THREE.Vector3(0, y, 0.6), new THREE.Vector3(0, 0, -1)), sw, logos.NFL_shield, { style: 'embroidered', depth: 0.06, minDot: 0 });
     }
     // chest patch sits on the player's left chest (viewer's right)
     // chestLogoAt: [across toward the player's left, down from neckY] in metres; chestLogoSize: width
@@ -793,10 +809,10 @@ export class Player {
     // The offsets below (0.08 H,
     // 0.09 H) are what lands on 0.10 H and 0.07 H in the `back` view: the upper back slopes, so
     // decals there read shorter than they are.
-    const [seam, collarTop] = this.surface.get('backCollar', () => {
+    const [seam, collarFoot, collarTop] = this.surface.get(`backCollar${collar[0]?.name}`, () => {
       const ys = [];
       for (let y = neckY - 0.06; y < neckY + 0.08; y += 0.002) if (this.raycast(collar, new THREE.Vector3(0, y, -0.6), new THREE.Vector3(0, 0, 1))?.point.z < 0) ys.push(y);
-      return ys.length > 2 ? [ys[0], ys[ys.length - 1]] : [neckY - 0.03, neckY - 0.005];
+      return ys.length > 2 ? [meta.collar.seam, ys[0], ys[ys.length - 1]] : [neckY, neckY, neckY + 0.02];
     });
     const numH = jersey.numBackH || 0.25, plateH = jersey.plateH || 0.055;
     const backColors = jersey.numBack || colors;
@@ -805,7 +821,7 @@ export class Player {
     // Back collar tags (one, or a list). Default: on the outside just under the seam (real only for BUF, LAR, WAS, HOU);
     // at: 'inside' prints it on the inner back neck (most phrase tags); at: 'hidden' leaves it off.
     // on: 'collar' sews a tag (text or logo) on the band itself
-    const onCollar = () => this.raycast(collar, new THREE.Vector3(0, (seam + collarTop) / 2, -0.6), new THREE.Vector3(0, 0, 1));
+    const onCollar = () => this.raycast(collar, new THREE.Vector3(0, (collarFoot + collarTop) / 2, -0.6), new THREE.Vector3(0, 0, 1));
     for (const q of tags) {
       if (q.at === 'hidden') continue;
       if (q.img && !q.at) {
@@ -823,9 +839,9 @@ export class Player {
         if (!q.at && q.on === 'collar') this.lettering(collar, onCollar(), q.s, th, [q.c], q.font || 'block', lopts);
         else if (!q.at) this.lettering(torso, back(seam - 0.006 - (q.stripH || th) / 2), q.s, th, [q.c], q.font || 'block', lopts);
         else if (q.at === 'inside') {
-          // aim from inside the neck at the inner face of the back, reading from the front
-          const hit = this.raycast(torso, new THREE.Vector3(0, seam - 0.008 - th / 2, 0), new THREE.Vector3(0, 0, -1));
-          this.lettering(torso, hit, q.s, th, [q.c], q.font || 'block', { ...lopts, axis: new THREE.Vector3(0, 0, 1), inside: true, depth: 0.06 });
+          // on the lining at the back of the neck, aimed at from inside it and reading from the front
+          const hit = this.raycast(collar, new THREE.Vector3(0, collarTop - 0.004 - (q.stripH || th) / 2, 0), new THREE.Vector3(0, 0, -1));
+          this.lettering(collar, hit, q.s, th, [q.c], q.font || 'block', { ...lopts, axis: new THREE.Vector3(0, 0, 1), depth: 0.03 });
         }
       }
     }
