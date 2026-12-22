@@ -286,6 +286,7 @@ def surf_dirs(c, field):
 
 
 # ─── jersey ───────────────────────────────────────────────────────────
+GUSSET = 13                      # columns of the sleeve, each way from the middle of the underarm, that lie folded under the arm
 SLEEVE_LEN = 0.094               # shoulder joint -> sleeve hem along the arm
 
 def lerp(a, b, t):
@@ -517,14 +518,16 @@ def jersey_drape(R, P, hull, col, body, waist, pants_field, log=print):
     return dict(W=W, X1=X1, NQ=NQ, par=par, X3=X3, W2=W2, outer=outer, ledge=ledge, hem=hem, slv=slv, z_pl=z_pl)
 
 
-def fair_underarm(P, X, NQ, par, R, col, pants, waist):
+def fair_underarm(P, X, NQ, par, R, col, ribs, pants, waist):
     """the few centimetres of cloth caught between the arm and the chest: the solver crumples them into
     creases smaller than the mesh. Iron them into a clean gusset, and the sleeve hem into an even ring."""
-    w = np.zeros(len(X))
+    w = np.zeros(len(X)); pit = np.zeros(len(X))
     for s in 'LR':
         d = np.linalg.norm(X - X[P.loop[s][0]], axis=1); w = np.maximum(w, 1 - ss(0.035, 0.080, d))
         r = np.zeros(P.n); r[P.sleeve[s].ravel()] = np.repeat(np.arange(P.MS + 1), P.sleeve[s].shape[1])
         w = np.maximum(w, 0.5 * ss(P.MS - 3.5, P.MS - 1, r[par].mean(1)))
+        e = np.linalg.norm((X - [SG[s] * 0.18, -0.01, R.SHZ - 0.19]) / [0.08, 0.10, 0.09], axis=1)
+        pit = np.maximum(pit, np.maximum(1 - ss(0.045, 0.11, d), 1 - ss(0.75, 1.15, e)))
     # and the strip below, where the arm rubs along the ribs
     ang = np.abs(np.abs(np.arctan2(X[:, 0], -(X[:, 1] - YC))) - np.pi / 2); z = X[:, 2] - (R.SHZ - 0.112)
     w = np.maximum(w, 0.9 * (1 - ss(0.35, 0.75, ang)) * ss(-0.25, -0.15, z) * (1 - ss(0.0, 0.02, z)) * (np.abs(X[:, 0]) < 0.25))
@@ -542,13 +545,27 @@ def fair_underarm(P, X, NQ, par, R, col, pants, waist):
     # the seat dips behind, and the shirt hangs down over the band there instead of riding up with it
     X[:, 2] -= 0.020 * ss(2.5, 5, lo) * (1 - ss(12, 34, lo)) * (1 - ss(0.03, 0.125, np.abs(X[:, 0]))) * (X[:, 1] > YC)
     seat = (lo > 3) & (lo < 34) & (X[:, 1] > YC) & (np.abs(X[:, 0]) < 0.16)
-    for it in range(60):
+    # the solver leaves a lip of doubled cloth right below the arm: that patch is relaxed until it lies flat
+    # on the ribs, and the arm (which holds the lip up) rests against it
+    rib = np.zeros(P.n)
+    for s in 'LR':
+        g = P.sleeve[s]; q = np.arange(g.shape[1]); q = np.minimum(q, g.shape[1] - q); rib[g] = 1 - ss(GUSSET - 5, GUSSET, q)
+    rib[np.unique(P.Q[P.panel < 2])] = 1; rib = rib[par].mean(1) * (pit > 0); on = rib > 0
+    for it in range(-240, 60):
+        if it < 0:
+            f = 0.9 * pit
+        else:
+            f = 0.6 * w
         A = np.stack([np.bincount(row, X[adj, k] * ew, len(X)) for k in range(3)], 1) / ds
-        X += (A - X) * (0.6 * w)[:, None]
+        X += (A - X) * f[:, None]
         d, g = col.grad(X)
+        dr, gr = ribs.grad(X[on]); t = rib[on]; d[on] += (dr - d[on]) * t; g[on] += (gr - g[on]) * t[:, None]
         # pushed off the body and the pants; the push is spread over the cloth around, or it leaves teeth
-        push = np.zeros_like(X); m = (w > 0) & (d < 0.0022)
+        push = np.zeros_like(X); m = (f > 0) & (d < 0.0022)
         push[m] = g[m] * np.minimum(0.0022 - d[m], 0.003)[:, None]
+        if it < 0:
+            X += push
+            continue
         d2, g2 = pants.grad(X); m = seat & (d2 < 0.0045) & (X[:, 2] < waist.z(X[:, 0], X[:, 1]) - 0.003)
         push[m] += g2[m] * np.minimum(0.0045 - d2[m], 0.003)[:, None]
         q = push

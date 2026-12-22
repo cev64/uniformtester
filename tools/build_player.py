@@ -20,6 +20,7 @@ uv0 conventions (v up, 0 = hem):
   jersey  u round the body: 0/1 centre back, .25 wearer's right side seam, .5 centre front, .75 left;
           v = height, linear from jersey.z0 to jersey.z1 (add ground_shift)
   sleeve  u round the arm: .5 outer side, .75 front, 0/1 underarm; v = distance from the hem / length
+          (the underside, folded against the ribs, belongs to the jersey mesh: the side panel carries on up into it)
   pants   u round the leg: .5 outseam, .75 front, 0/1 inseam; v = distance from the hem / length
   socks   the same as pants
   collar  u along the band from the centre back, .5 = the point of the V; v = 0 neck edge .. 1 outer edge
@@ -107,7 +108,8 @@ JX = JX - _rad * (0.007 * _in)[:, None]
 _tor = np.zeros(JP.n); _tor[np.unique(JP.Q[JP.panel < 2])] = 1; _tor = _tor[jersey['par']].min(1)
 _dirn = pc.smooth(pc.normals(JX, jersey['NQ']), jersey['NQ'], 12, 0.6); _dirn /= np.linalg.norm(_dirn, axis=1, keepdims=True)
 JX = JX + _dirn * (player_folds.jersey_folds(JX, pg.YC, R.SHZ - 0.112, R.SHZ - 0.17, waist.z0, lambda h: soften(h, jersey['NQ'], 5, -1)) * _tor * ss(3.5, 6, _row))[:, None]
-JX = pg.fair_underarm(JP, JX, jersey['NQ'], jersey['par'], R, col, pants_f, waist)
+ribs_f = noarm_f.with_data(np.minimum(noarm_f.d, pads_f.d))
+JX = pg.fair_underarm(JP, JX, jersey['NQ'], jersey['par'], R, col, ribs_f, pants_f, waist)
 PX = pc.smooth(pants['X'], pants['NQ'], 3, 0.45, mu=-0.47)
 JN, PN = pc.normals(JX, jersey['NQ']), pc.normals(PX, pants['NQ'])
 # Seen almost edge on, the pants' waist can win over the jersey a few millimetres outside it (white dots in the
@@ -217,7 +219,22 @@ print('  highest v on the back panel', round(float(corner_v[JP.panel == 1].max()
 for s, p in (('L', 2), ('R', 3)):
     vv = np.zeros(JP.n); vv[JP.sleeve[s].ravel()] = (LS[s] / SLEN).ravel()
     corner_v[JP.panel == p] = vv[JP.Q[JP.panel == p]]
-uv0 = np.stack([JP.U, corner_v], -1)
+# The underside of the sleeve lies folded against the ribs: stripes that run on round it come out again as a scrap of
+# striped cloth beside the armpit. Between the two folds it is made part of the side panel under the arm, which
+# carries on up into it (u between the armholes, v = height).
+jersey_U, flat_U, panel = JP.U.copy(), JP.U.copy(), JP.panel.copy(); _m = JP.sleeve['L'].shape[1]
+for s, p in (('L', 2), ('R', 3)):
+    f = np.where(JP.panel == p)[0]; r, q = np.divmod(np.arange(len(f)), _m)
+    in_ = (q < pg.GUSSET) | (q >= _m - pg.GUSSET); f, r, q = f[in_], r[in_], q[in_]; panel[f] = p + 2
+    cq = np.stack([q, q + 1, q + 1, q], 1); cr = np.stack([r, r, r + 1, r + 1], 1)
+    if s == 'L': cq, cr = cq[:, ::-1], cr[:, ::-1]
+    k = np.where(cq > _m / 2, cq - _m, cq); flat_U[f] = 0.5 - k / _m             # columns from the middle of the underarm, + = front
+    # away from the armhole at true scale, or its seam would be smeared across the cloth beside it
+    d = W[JP.sleeve[s]]; d = np.concatenate([np.zeros((1, _m)), np.cumsum(seg(d), 0)])[cr, cq % _m]
+    k = np.clip(k, -pg.JerseyPattern.U, pg.JerseyPattern.U) * np.exp(-d * NC / (pg.JerseyPattern.U * 1.25))
+    jersey_U[f] = (0.75 - k / NC) if s == 'L' else (0.25 + k / NC)
+    corner_v[f] = vz[JP.Q[f]]
+uv0 = np.stack([jersey_U, corner_v], -1)
 vert_v = np.where(np.isin(np.arange(JP.n), np.unique(JP.Q[torso])), vz, 0)
 low = W[JP.low]; ring = np.linalg.norm(np.roll(low, -1, 1) - low, axis=2).sum(1)
 c0 = JP.H; fr = W[JP.front][1:, c0 - 9:c0 + 10]; upc = np.linalg.norm(np.diff(fr, axis=1), axis=2).mean(1) * NC
@@ -232,17 +249,21 @@ q1, sc1 = pattern_layout(W, JP.Q, JP.panel, JP.U, vflat, {'jersey': [0, 1]}, {'j
 vsl = np.zeros(JP.n)
 for s in 'LR':
     vsl[JP.sleeve[s].ravel()] = (LS[s] / SLEN).ravel()
-q2, sc2 = pattern_layout(W, JP.Q, JP.panel, JP.U, vsl, {'sleeve': [2, 3]}, {'sleeve': (sc.mean(), SLEN)})
-uv1 = np.where(torso[:, None, None], q1, q2); meta['pattern'].update(sc1); meta['pattern'].update(sc2)
-FQ = jersey['NQ']; fuv, fuv1 = fine_corners(uv0), fine_corners(uv1); fpan = np.repeat(JP.panel, 4)
+q2, sc2 = pattern_layout(W, JP.Q, panel, flat_U, vsl, {'sleeve': [2, 3, 4, 5]}, {'sleeve': (sc.mean(), SLEN)})
+q1 = np.where(torso[:, None, None], q1, q2 * sc2['sleeve'] / sc1['jersey'])       # (the gussets, at the jersey's scale)
+uv1 = np.where(((panel < 2) | (panel > 3))[:, None, None], q1, q2); meta['pattern'].update(sc1); meta['pattern'].update(sc2)
+FQ = jersey['NQ']; fuv, fuv1 = fine_corners(uv0), fine_corners(uv1); fpan = np.repeat(panel, 4)
 ao = soften(occlusion(JX, JN), FQ, 6) * cavity(JX, JN, FQ, 2.3)
 colr = np.stack([ao, 0 * ao, 0 * ao], 1)
-for name, sel in (('jersey', fpan < 2), ('sleeve', fpan >= 2)):
+for name, sel in (('jersey', (fpan < 2) | (fpan > 3)), ('sleeve', (fpan == 2) | (fpan == 3))):
     meshes.append(dict(name=name, material=name, **weld(JX, JN, FQ[sel], fuv[sel], fuv1[sel], colr)))
 # the turned-up hem inside each sleeve
 for s in 'LR':
     g = JP.sleeve[s]
-    meshes.append(pp.hem_facing('sleeve', JX, JN, FQ, g[-1], g[-2], uv_v=0.0, depth=0.008))
+    m = pp.hem_facing('sleeve', JX, JN, FQ, g[-1], g[-2], uv_v=0.0, depth=0.008)
+    c = m['T'] % (2 * _m)                                                   # none on the gusset: two points per column
+    m['T'] = m['T'][((c >= 2 * pg.GUSSET) & (c <= 2 * (_m - pg.GUSSET))).all(1)]
+    meshes.append(m)
 log('jersey', len(JX))
 
 # ─── collar ───────────────────────────────────────────────────────────
