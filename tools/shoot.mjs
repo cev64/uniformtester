@@ -117,7 +117,7 @@ try {
     const el = document.querySelector('#stage-0');
     document.body.appendChild(el);
     for (const c of document.body.children) if (c !== el) c.style.setProperty('display', 'none', 'important');
-    el.style.cssText = 'display:block!important;position:fixed!important;inset:0!important;width:100vw!important;height:100vh!important;z-index:2147483647;background:#0b0e0d';
+    el.style.cssText = 'display:block!important;opacity:1!important;transition:none!important;position:fixed!important;inset:0!important;width:100vw!important;height:100vh!important;z-index:2147483647;background:#0b0e0d';
   });
   await page.waitForFunction(() => window.__stage0?.player?.loaded && window.__stage0.player.helmet.loaded, null, { timeout: 120000, polling: 200 });
 
@@ -147,6 +147,7 @@ try {
         }
         await st.player.setUniform(team, s, { number, name, skin: Number(skin), gloves: 'jersey', cleats: 'auto' });
         await st.player.helmet.ready;
+        st.player.group.visible = true;
       }, [teamId, lookName, args.sel || null, String(args.number ?? '12'), String(args.name ?? 'PLAYER'), args.skin ?? 0]);
       await page.waitForTimeout(Number(args.settle || 1200));
       for (const v of teamViews) {

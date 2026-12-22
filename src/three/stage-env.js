@@ -35,8 +35,8 @@ function panelTexture(soft, cells = null) {
 // width, height in metres; direction as azimuth (0 = camera, + = right) and elevation in degrees
 const PANELS = [
   // key: a big overhead octabox, front right, and its lower-powered twin
-  { w: 3.4, h: 2.2, az: 38, el: 46, d: 5, i: 7.5, c: 0xffffff, soft: 0.3 },
-  { w: 2.8, h: 2.4, az: -52, el: 30, d: 5, i: 2.4, c: 0xeef3ff, soft: 0.4 },
+  { w: 3.4, h: 2.2, az: 50, el: 42, d: 5, i: 7.5, c: 0xffffff, soft: 0.3 },
+  { w: 2.8, h: 2.4, az: -52, el: 30, d: 5, i: 1.7, c: 0xeef3ff, soft: 0.4 },
   // long strips either side: the clean vertical highlights down helmet and thighs
   { w: 0.55, h: 5.4, az: 84, el: 12, d: 4.4, i: 5.5, c: 0xffffff, soft: 0.22 },
   { w: 0.55, h: 5.4, az: -84, el: 12, d: 4.4, i: 5.5, c: 0xf6f9ff, soft: 0.22 },
@@ -65,7 +65,7 @@ export function buildEnvironment(renderer) {
         void main(){
           vec3 d = normalize(vP);
           float front = 0.5 + 0.5 * d.z;                       // the camera side is a little lifter
-          float sky = mix(0.30, 0.13, smoothstep(0.0, 0.8, d.y)) * mix(0.62, 1.25, front);
+          float sky = mix(0.30, 0.13, smoothstep(0.0, 0.8, d.y)) * mix(0.62, 1.0, front);
           float ground = mix(0.17, 0.06, smoothstep(0.0, -0.6, d.y)) + 0.10 * smoothstep(-0.55, -1.0, d.y);
           float v = mix(ground, sky, smoothstep(-0.05, 0.06, d.y));
           gl_FragColor = vec4(vec3(0.97, 0.99, 1.03) * v, 1.0);
