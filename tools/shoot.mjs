@@ -117,7 +117,7 @@ try {
     const el = document.querySelector('#stage-0');
     document.body.appendChild(el);
     for (const c of document.body.children) if (c !== el) c.style.setProperty('display', 'none', 'important');
-    el.style.cssText = 'display:block!important;position:fixed!important;inset:0!important;width:100vw!important;height:100vh!important;z-index:2147483647;background:#0b0e0d';
+    el.style.cssText = 'display:block!important;opacity:1!important;transition:none!important;position:fixed!important;inset:0!important;width:100vw!important;height:100vh!important;z-index:2147483647;background:#0b0e0d';
   });
   await page.waitForFunction(() => window.__stage0?.player?.loaded && window.__stage0.player.helmet.loaded, null, { timeout: 120000, polling: 200 });
 
