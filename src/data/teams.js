@@ -1548,39 +1548,52 @@ export const TEAMS = [
   })(),
 
   (() => {
-    const NAVY = '#002244', G = '#69BE28', WG = '#A5ACAF', ROY = '#1E4DB7';
+    // SILVER: the light grey of the 2026 numbers, wing panel and grey pants; PALE: the bluer Rivalries grey
+    const NAVY = '#002244', G = '#69BE28', WG = '#A5ACAF', SILVER = '#C2C6C9', PALE = '#C6D0D8', ROY = '#1E4DB7', TG = '#0E8329', DEEP = '#2C5E4E';
     const logo = { img: 'SEA', faces: 'right', size: 0.15, at: [0.44, 0.2] };
     // SEAHAWKS wordmark on the player's left chest, one colour
     const word = (c) => ({ img: `SEA_word_name@${c}`, h: 0.017, at: 'left' });
+    const tag12 = { s: '12', c: W, bg: NAVY, at: 'inside' };
+    // names: plain condensed block capitals with no outline
+    const name = (c) => ({ plateFont: 'seahawksPlate', plateColor: c, plateOutline: [] });
+    // pants side band: feather notches in the pants colour cut out of a 2.2 cm band (edges, spine and V ribs in the band colour)
+    const feathers = (c) => ({ pattern: { t: 'feather', c, w: 2.2, gap: 2.8 }, stripe: sym([c, 0.3], [null, 0.65], [c, 0.3]) });
     return {
       id: 'SEA', city: 'Seattle', name: 'Seahawks', conf: 'NFC', div: 'West',
       colors: [NAVY, G, WG], font: 'seahawks',
       helmets: [
-        { id: 'navy', nameplate: { rear: { bg: W, fg: '#000000', text: 'SEATTLE' } }, name: 'Navy', tag: 'Primary', shell: NAVY, finish: 'metallic', mask: NAVY, stripe: sym([G, 0.6], [WG, 2.6]), logo },
-        // 2025 Rivalries: iridescent green chrome shell
-        { id: 'chrome', name: 'Rivalries Green', tag: 'Rivalries', shell: '#1E4A45', finish: 'chrome', mask: NAVY, stripe: null, logo },
-        // 1983-2001 silver shell with a royal / green centre stripe and royal facemask
-        { id: 'silver', name: '90s Silver', tag: 'Throwback', shell: '#C4C8CB', finish: 'gloss', mask: ROY, stripe: sym([G, 0.7], [ROY, 2.2]), logo },
+        // the crown carries only a tone-on-tone feather print that widens toward the front, no coloured stripe
+        { id: 'navy', nameplate: { bg: W, fg: NAVY, text: 'SEAHAWKS', rear: { bg: W, fg: NAVY, text: 'SEATTLE' } }, name: 'Navy', tag: 'Primary', shell: NAVY, finish: 'metallic', mask: NAVY, stripe: null, logo },
+        // Rivalries: iridescent green chrome shell, dark green mask
+        { id: 'chrome', nameplate: { bg: W, fg: NAVY, text: 'SEAHAWKS', rear: { bg: W, fg: '#0F3A3C', text: '12 AS ONE' } }, name: 'Rivalries Green', tag: 'Rivalries', shell: '#12464A', finish: 'chrome', mask: '#0F3A3C', stripe: null, logo },
+        // 1983-2001 plain silver shell, royal facemask, no centre stripe
+        { id: 'silver', nameplate: { bg: W, fg: NAVY, text: 'Seahawks', rear: { bg: W, fg: NAVY, text: 'Seahawks' } }, name: '90s Silver', tag: 'Throwback', shell: '#BFC3C6', finish: 'metallic', mask: ROY, stripe: null, logo },
       ],
       jerseys: [
         // twelve small feathers either side of the V collar, "12" tag at the neck; the wing panel crosses the
         // chest at the V (wordmark on it) and sweeps down the front of each sleeve, with an accent wedge at the
-        // outer sleeve end; TV numbers on the shoulder tops above it
-        { id: 'navy', name: 'College Navy', tag: 'Home', base: NAVY, num: [WG, G], numO: [0.035, 0], numPattern: { t: 'feathers', c: '#A7ACB0' }, tv: 'shoulder', word: word(NAVY), swoosh: G,
-          neckTag: { s: '12', c: NAVY, bg: WG, at: 'inside' }, collarFeathers: { c: G }, collar: [[NAVY, 2.6]], panels: { wing: [WG, G] } },
-        { id: 'white', name: 'White', tag: 'Road', base: W, num: [NAVY, G], numO: [0.035, 0], numPattern: { t: 'feathers', c: '#243D6E' }, tv: 'shoulder', word: word(W), swoosh: G,
-          neckTag: { s: '12', c: W, bg: NAVY, at: 'inside' }, collarFeathers: { c: NAVY }, collar: [[W, 2.6]], panels: { wing: [NAVY, NAVY] } },
-        { id: 'green', name: 'Action Green', tag: 'Alternate', base: G, num: [NAVY, WG], numO: [0.035, 0], numPattern: { t: 'feathers', c: '#243D6E' }, tv: 'shoulder', word: word(W), swoosh: W,
-          neckTag: { s: '12', c: G, bg: NAVY, at: 'inside' }, collarFeathers: { c: NAVY }, collar: [[G, 2.6]], panels: { wing: [NAVY, NAVY] } },
-        { id: 'wolf', name: 'Wolf Grey Rivalries', tag: 'Rivalries', base: '#C4C7C9', num: [G, NAVY], numO: [0.035, 0], numPattern: { t: 'feathers', c: '#3E9A2A' },
-          word: { img: 'SEA_word_name@#002244', h: 0.026 }, swoosh: NAVY, collar: [[NAVY, 2.6]], sleeve: { pattern: { t: 'feathers', c: G } } },
-        { id: 'royal', name: '90s Royal', tag: 'Throwback', base: ROY, num: [W], font: 'chamfer', numStyle: 'twill', tv: 'shoulder', swoosh: W, collar: [[G, 0.6], [W, 0.5], [ROY, 1.2]], sleeveLogo: 'SEA' },
+        // outer sleeve end (the swoosh sits on it); TV numbers on the shoulder tops above it
+        { id: 'navy', name: 'College Navy', tag: 'Home', base: NAVY, num: [SILVER, G], numO: [0.035, 0], numPattern: { t: 'feathers', c: '#ABB1B5' }, ...name(SILVER), tv: 'shoulder', word: word(NAVY), swoosh: NAVY,
+          neckTag: tag12, collarFeathers: { c: G }, collar: [[NAVY, 2.6]], panels: { wing: [SILVER, G] } },
+        { id: 'white', name: 'White', tag: 'Road', base: W, num: [NAVY, G], numO: [0.035, 0], numPattern: { t: 'feathers', c: '#243D6E' }, ...name(NAVY), tv: 'shoulder', word: word(W), swoosh: G,
+          neckTag: tag12, collarFeathers: { c: NAVY }, collar: [[W, 2.6]], panels: { wing: [NAVY, NAVY] } },
+        { id: 'green', name: 'Action Green', tag: 'Alternate', base: G, num: [NAVY, W], numO: [0.035, 0], numPattern: { t: 'feathers', c: '#243D6E' }, ...name(NAVY), tv: 'shoulder', word: word(W), swoosh: W,
+          neckTag: tag12, collarFeathers: { c: NAVY }, collar: [[G, 2.6]], panels: { wing: [NAVY, NAVY] } },
+        // Rivalries: iridescent green numbers edged navy, green soundwave flecks over the shoulders, navy line
+        // inside a grey collar, navy cuffs, "12" tag on the back of the collar, no TV numbers
+        { id: 'wolf', name: 'Wolf Grey Rivalries', tag: 'Rivalries', base: PALE, num: [DEEP, NAVY], numO: [0.035, 0], numPattern: { t: 'feathers', c: '#3F8068' }, ...name(NAVY),
+          word: { img: 'SEA_word_name@#002244', h: 0.026 }, swoosh: NAVY, neckTag: { s: '12', c: W, bg: DEEP }, collar: [[PALE, 0.5], [NAVY, 0.8], [PALE, 1.3]], sleeve: { pattern: { t: 'feathers', c: DEEP }, stripes: [[NAVY, 2]], from: 0 } },
+        // collar trim from the neck edge: white, green, white
+        { id: 'royal', name: '90s Royal', tag: 'Throwback', base: ROY, num: [W], font: 'chamfer', numStyle: 'twill', tv: 'shoulder', swoosh: W, collar: [[W, 0.35], [TG, 0.8], [W, 0.35]], sleeveLogo: 'SEA' },
       ],
       pants: [
-        { id: 'navy', name: 'Navy', base: NAVY, pattern: { t: 'feather', c: G }, swoosh: G },
-        { id: 'gray', name: 'Wolf Grey', base: '#C4C7C9', stripe: [[G, 0.4], [null, 1.6], [NAVY, 0.7]], swoosh: NAVY },
-        { id: 'green', name: 'Action Green', base: G, pattern: { t: 'feather', c: NAVY }, swoosh: NAVY },
-        { id: 'tb', name: '90s Silver', tag: 'Throwback', base: '#C9CCCE', stripe: [[ROY, 0.9], [G, 0.6], [W, 0.4]], swoosh: ROY },
+        { id: 'navy', name: 'Navy', base: NAVY, ...feathers(G), swoosh: G },
+        { id: 'gray', name: 'Wolf Grey', base: SILVER, finish: 'cloth', ...feathers(NAVY), swoosh: NAVY },
+        { id: 'white', name: 'White', base: W, ...feathers(NAVY), swoosh: NAVY },
+        { id: 'green', name: 'Action Green', base: G, ...feathers(NAVY), swoosh: NAVY },
+        // navy stripe at the front of the side seam; green soundwave flecks fill the gap behind it on the real pants
+        { id: 'riv', name: 'Rivalries Grey', tag: 'Rivalries', base: PALE, finish: 'cloth', stripe: [[NAVY, 1.2], [null, 2.6]], swoosh: NAVY },
+        { id: 'tb', name: '90s Silver', tag: 'Throwback', base: '#C4C7CA', finish: 'cloth', stripe: sym([TG, 1.75], [W, 0.4], [ROY, 1.4]), swoosh: ROY },
       ],
       socks: [
         { id: 'navy', name: 'Navy', base: NAVY },
@@ -1589,11 +1602,13 @@ export const TEAMS = [
         { id: 'royal', name: 'Royal', base: ROY, lower: [W, 20] },
       ],
       looks: [
-        { name: 'Home', h: 'navy', j: 'navy', p: 'navy', s: 'navy', status: 'worn' },
-        { name: 'Road', h: 'navy', j: 'white', p: 'navy', s: 'white', status: 'worn' },
-        { name: 'Action Green', h: 'navy', j: 'green', p: 'green', s: 'green', status: 'worn' },
-        { name: 'Wolf Grey Rivalries', h: 'chrome', j: 'wolf', p: 'gray', s: 'navy', status: 'worn', note: 'One game in 2026: Christmas night vs LAR' },
+        { name: 'Home', h: 'navy', j: 'navy', p: 'navy', s: 'navy', status: 'worn', note: 'Sep 9 vs NE, Oct 4 vs LAC, Nov 8 vs ARI, Dec 13 vs NYG' },
+        { name: 'Navy over Grey', h: 'navy', j: 'navy', p: 'gray', s: 'navy', status: 'worn', note: 'Sep 20 at ARI, Oct 11 vs SF, Nov 2 vs CHI' },
+        { name: 'White over Navy', h: 'navy', j: 'white', p: 'navy', s: 'navy', sAlt: ['white'], status: 'worn', note: 'Dec 19 at PHI; Nov 29 at SF with white socks' },
+        { name: 'All White', h: 'navy', j: 'white', p: 'white', s: 'white', sAlt: ['navy'], status: 'worn', note: 'Sep 27 at WAS; Nov 15 at LV with navy socks' },
         { name: '90s Throwback', h: 'silver', j: 'royal', p: 'tb', s: 'royal', status: 'worn', note: 'Oct 15 at DEN, Oct 25 vs KC, Dec 7 vs DAL' },
+        { name: 'Wolf Grey Rivalries', h: 'chrome', j: 'wolf', p: 'riv', s: 'navy', status: 'worn', note: 'Debuted Dec 18, 2025 vs LAR; next on Christmas night vs LAR' },
+        { name: 'Action Green', h: 'navy', j: 'green', p: 'green', s: 'green', status: 'worn', note: 'Earlier seasons; not worn so far in 2026' },
       ],
     };
   })(),
