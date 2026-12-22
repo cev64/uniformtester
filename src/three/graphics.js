@@ -11,14 +11,23 @@ const hex = (c) => {
 };
 const clamp01 = (x) => (x < 0 ? 0 : x > 1 ? 1 : x);
 
-// value at `x` of a list of [x, value] knots, eased between them
+// value at `x` of a list of [x, value] knots: a smooth curve through them that never overshoots, level at the first
 function knots(list, x) {
+  const n = list.length;
   if (x <= list[0][0]) return list[0][1];
-  for (let i = 1; i < list.length; i++) {
+  const d = (i) => (list[i + 1][1] - list[i][1]) / (list[i + 1][0] - list[i][0] || 1);
+  const slope = (i) => {
+    if (i === 0) return 0;
+    const a = d(i - 1), b = i < n - 1 ? d(i) : a;
+    return a * b > 0 ? (2 * a * b) / (a + b) : 0;
+  };
+  for (let i = 1; i < n; i++) {
     const [x1, v1] = list[i], [x0, v0] = list[i - 1];
-    if (x <= x1) { const t = (x - x0) / (x1 - x0 || 1); return v0 + (v1 - v0) * t * t * (3 - 2 * t); }
+    if (x > x1) continue;
+    const h = x1 - x0 || 1, t = (x - x0) / h, u = t * t * (3 - 2 * t);
+    return v0 + (v1 - v0) * u + h * (slope(i - 1) * t * (1 - t) * (1 - t) - slope(i) * t * t * (1 - t));
   }
-  return list[list.length - 1][1];
+  return list[n - 1][1];
 }
 
 // Per-texel paint over a canvas. put(i) returns [r, g, b, alpha] or null.
@@ -33,13 +42,51 @@ export function paintTexels(ctx, W, H, put) {
   ctx.putImageData(img, 0, 0);
 }
 
+// A sleeve field with the creases in it (where the nearest seam point jumps) rounded off: three box blurs of
+// radius rx, ry texels over distance and angle, blank texels left out.
+function relax(field, W, H, rx, ry) {
+  const n = W * H, F = [new Float32Array(n), new Float32Array(n), new Float32Array(n), new Float32Array(n)], T = new Float32Array(n);
+  for (let i = 0; i < n; i++) {
+    const s = field[i * 2], a = (field[i * 2 + 1] * Math.PI) / 180;
+    if (Number.isNaN(s)) continue;
+    F[0][i] = s; F[1][i] = Math.cos(a); F[2][i] = Math.sin(a); F[3][i] = 1;
+  }
+  const blur = (f, count, len, step, jump, r) => {
+    for (let j = 0; j < count; j++) {
+      const o = j * jump;
+      let q = 0;
+      for (let i = 0; i < Math.min(r, len); i++) q += f[o + i * step];
+      for (let i = 0; i < len; i++) {
+        if (i + r < len) q += f[o + (i + r) * step];
+        if (i - r - 1 >= 0) q -= f[o + (i - r - 1) * step];
+        T[o + i * step] = q;
+      }
+      for (let i = 0; i < len; i++) f[o + i * step] = T[o + i * step] / (2 * r + 1);
+    }
+  };
+  F.push(F[3].slice());                              // the angle is spread twice as far, as it jumps from front to back there
+  F.forEach((f, j) => {
+    const m = j === 0 || j === 3 ? 1 : 2;
+    for (let k = 0; k < 3; k++) { blur(f, H, W, 1, W, rx * m); blur(f, W, H, W, 1, ry * m); }
+  });
+  const out = new Float32Array(n * 2).fill(NaN);
+  for (let i = 0; i < n; i++) {
+    if (Number.isNaN(field[i * 2]) || F[3][i] < 1e-4) continue;
+    out[i * 2] = F[0][i] / F[3][i]; out[i * 2 + 1] = (Math.atan2(F[2][i], F[1][i]) * 180) / Math.PI;
+  }
+  return out;
+}
+
 // Bands running along the armhole seam on the sleeve side (Panthers loop, Broncos peaks).
 //   spec: { bands: [[colour, cm], ...] from the seam out, widths at the top of the shoulder,
 //     taper: [[angle, k], ...] width factor by angle round the armhole (0 = top, 90 = front, 180 = armpit),
 //     back: the same for the back half (default: taper),
 //     spike: { at, k, lean }: from this angle round the front the outer edge steps in to k of its
-//       width, leaving one spike of jersey colour; lean: degrees per cm the step leans (default 6) }
-export function seamBands(ctx, W, H, field, spec) {
+//       width, leaving one spike of jersey colour; lean: degrees per cm the step leans (default 6); it grows
+//       back by `grow` of the width (default 0.35) over `over` degrees (default 45). A null colour leaves the jersey.
+//     smooth: cm over which the edges are rounded, for wide bands far from the seam }; cm: texels per cm [x, y]
+export function seamBands(ctx, W, H, field, spec, cm = [1, 1]) {
+  if (spec.smooth) field = relax(field, W, H, ...cm.map((k) => Math.max(1, Math.round(k * spec.smooth * 0.5))));
   const total = stripeTotal(spec.bands), n = spec.bands.length;
   const cols = spec.bands.map(([c]) => (c ? hex(c) : null));
   const front = spec.taper || [[0, 1], [180, 0.35]], back = spec.back || front;
@@ -61,7 +108,7 @@ export function seamBands(ctx, W, H, field, spec) {
       if (j === n - 1 && sp) {
         // past the spike the last band is narrower; the step leans so the spike points up the shoulder
         const step = clamp01((a - (sp.at - (s - total * 0.5) * (sp.lean ?? 6))) / 1.5 + 0.5);
-        const inner = lo + (hi - lo) * (sp.k + (sp.grow ?? 0.35) * clamp01((a - sp.at) / 45));
+        const inner = lo + (hi - lo) * (sp.k + (sp.grow ?? 0.35) * clamp01((a - sp.at) / (sp.over ?? 45)));
         hi += (Math.min(hi, inner) - hi) * step;
       }
       const cov = clamp01((hi - t) / soft / 2 + 0.5) - (j ? clamp01((lo - t) / soft / 2 + 0.5) : 0);
@@ -70,6 +117,34 @@ export function seamBands(ctx, W, H, field, spec) {
       r += cr * cov; g += cg * cov; b += cb * cov; al += cov;
     }
     return al > 0 ? [r / al, g / al, b / al, al] : null;
+  });
+}
+
+// Curved artwork laid along the armhole seam, over the cap of the shoulder from the front to the back (Chargers bolt).
+//   img: the artwork; spec: { arc: [x, y, r] the circle its centre line is drawn on, in fractions of the artwork's
+//     width; half: degrees of that circle from its top to either end; front / back: angles round the armhole
+//     (0 = top, 90 = front) where the right and left ends come to lie; at: cm (or [[angle, cm], ...] knots) from the
+//     seam to the centre line; w: cm the artwork's full width measures, which sets how thick it is }
+export function seamArt(ctx, W, H, field, img, { arc: [ax, ay, ar], half, front, back = front, at = 5, w }) {
+  const iw = img.width, ih = img.height, c = makeCanvas(iw, ih), g = c.getContext('2d', { willReadFrequently: true });
+  g.drawImage(img, 0, 0);
+  const px = g.getImageData(0, 0, iw, ih).data, perCm = iw / w, rad = Math.PI / 180;
+  const line = Array.isArray(at) ? (a) => knots(at, a) : () => at;
+  const read = (x, y, out) => {                               // bilinear, premultiplied
+    const x0 = Math.floor(x), y0 = Math.floor(y), fx = x - x0, fy = y - y0;
+    for (let k = 0; k < 4; k++) {
+      const u = x0 + (k & 1), v = y0 + (k >> 1);
+      if (u < 0 || v < 0 || u >= iw || v >= ih) continue;
+      const q = (v * iw + u) * 4, m = ((k & 1 ? fx : 1 - fx) * (k >> 1 ? fy : 1 - fy) * px[q + 3]) / 255;
+      out[0] += px[q] * m; out[1] += px[q + 1] * m; out[2] += px[q + 2] * m; out[3] += m;
+    }
+  };
+  paintTexels(ctx, W, H, (i) => {
+    const s = field[i * 2], a = field[i * 2 + 1], t = a >= 0 ? a / front : a / back;
+    if (!(s < 25) || Math.abs(t) > 1.15) return null;
+    const p = t * half * rad, r = ar * iw + (line(a) - s) * perCm, o = [0, 0, 0, 0];
+    for (const d of [-0.7, 0.7]) read(ax * iw + (r + d) * Math.sin(p) - 0.5, ay * iw - (r + d) * Math.cos(p) - 0.5, o);
+    return o[3] > 0.01 ? [o[0] / o[3], o[1] / o[3], o[2] / o[3], o[3] / 2] : null;
   });
 }
 
@@ -95,6 +170,40 @@ export function shoulderClaws(ctx, W, H, field, { c, claws = CLAWS, lean = 3.4 }
       cov = Math.max(cov, clamp01((hw - d) / soft / 2 + 0.5) * clamp01(hw / 0.05));
     }
     return cov > 0 ? [r, g, b, cov] : null;
+  });
+}
+
+// Texans sleeve: a striped band round the outside and back of the sleeve that turns into a bull's horn on the front,
+// its two edges curving up to a point at the armhole. Laid out in the player's space seen from the front, so the point
+// is where the photos have it whatever the cloth's unwrap. bands: [[colour, cm], ...] from the hem up; from: cm above the hem.
+const HORN_TOP = [[0, 0], [3, -1.5], [6, -1.9], [9, -0.4], [11.6, 2.6]], HORN_LOW = [[0, 0], [4, 0], [7.5, 1.6], [10, 5.2], [11.6, 9.6]];
+export function hornBand(ctx, W, H, pos, f, { bands, from = 4.5, line }) {
+  const total = stripeTotal(bands), cols = bands.map(([c]) => (c ? hex(c) : null)), soft = 0.05;
+  const curve = (k, d) => {                                 // Catmull-Rom through the knots
+    let i = 0; while (i < k.length - 2 && d > k[i + 1][0]) i++;
+    const p1 = k[i], p2 = k[i + 1], p0 = k[i - 1] || p1, p3 = k[i + 2] || p2, h = p2[0] - p1[0], t = clamp01((d - p1[0]) / h);
+    const m1 = i ? ((p2[1] - p0[1]) / (p2[0] - p0[0])) * h : 0, m2 = k[i + 2] ? ((p3[1] - p1[1]) / (p3[0] - p1[0])) * h : p2[1] - p1[1];
+    const t2 = t * t, t3 = t2 * t;
+    return p1[1] * (2 * t3 - 3 * t2 + 1) + m1 * (t3 - 2 * t2 + t) + p2[1] * (3 * t2 - 2 * t3) + m2 * (t3 - t2);
+  };
+  const edges = []; let acc = 0;
+  for (const [, w] of bands) { edges.push([acc / total, (acc + w) / total]); acc += w; }
+  const li = bands.findIndex(([c]) => c === line), body = cols.find((c, i) => c && i !== li);
+  paintTexels(ctx, W, H, (i) => {
+    const x = Math.abs(pos[i * 3]), y = (pos[i * 3 + 1] - f.yh) * 100 - from, z = pos[i * 3 + 2];
+    if (Number.isNaN(x)) return null;
+    const d = z >= f.zo ? Math.max(0, (f.xo - x) * 100) : 0;
+    if (d > 11.6) return null;
+    const lo = curve(HORN_LOW, d), hi = total + curve(HORN_TOP, d), th = hi - lo;
+    // edge softness follows the slope of the edges
+    const cov = clamp01((y - lo) / soft / 2 + 0.5) * clamp01((hi - y) / soft / 2 + 0.5);
+    if (cov <= 0 || th <= 0) return null;
+    let q = clamp01((y - lo) / th), c = body;
+    if (li >= 0) {
+      const mid = (edges[li][0] + edges[li][1]) / 2, hw = ((edges[li][1] - edges[li][0]) / 2) * clamp01((9 - d) / 5);
+      if (Math.abs(q - mid) < hw) c = cols[li];
+    }
+    return [c[0], c[1], c[2], cov];
   });
 }
 

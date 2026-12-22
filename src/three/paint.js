@@ -402,23 +402,6 @@ export function paintLogo(logo, facing, size = 512) {
     case 'star':
       fillStroke(ctx, (g) => starPath(g, cx, cy + S * 0.03, S * 0.44, S * 0.18), logo.fill, logo.stroke, S * 0.04, logo.stroke2, S * 0.02);
       break;
-    case 'streak': {
-      // Bills "Charge": a long red streak sweeping from the brow (+x, narrow) down to the back,
-      // where it is thickest (BUF sheet)
-      ctx.save();
-      ctx.translate(cx, cy);
-      ctx.scale(dirX, 1);
-      const path = (g) => {
-        g.moveTo(0.5 * S, -0.075 * S);
-        g.lineTo(-0.5 * S, -0.05 * S);
-        g.lineTo(-0.5 * S, 0.115 * S);
-        g.lineTo(0.5 * S, 0.01 * S);
-        g.closePath();
-      };
-      fillStroke(ctx, path, logo.fill, logo.stroke, S * 0.03);
-      ctx.restore();
-      break;
-    }
     case 'bolt': {
       const pts = logo.vertical
         ? [[-0.05, -0.48], [0.14, -0.48], [0.02, -0.12], [0.14, -0.14], [-0.1, 0.48], [-0.02, 0.04], [-0.14, 0.06]]
@@ -430,10 +413,13 @@ export function paintLogo(logo, facing, size = 512) {
     case 'bars': {
       // UCLA shoulder stripes (Colts): parallel bars running front to back over
       // the shoulder. stripes: [[colour|null, width as a fraction of the canvas], ...]
-      // centred left to right, len = fraction of the canvas height, skew = lean (x per y)
+      // centred left to right, len = fraction of the canvas height, skew = lean (x per y); across: true turns them to
+      // run out along the top of the shoulder, moved `off` (fraction of the canvas) toward the neck
       const total = logo.stripes.reduce((a, [, w]) => a + w, 0);
       const len = logo.len ?? 0.9, sk = logo.skew ?? 0;
       let x = -total / 2;
+      ctx.save();
+      if (logo.across) { ctx.translate(cx, cy); ctx.rotate(Math.PI / 2); ctx.translate(-cx, -cy + (logo.off ?? 0) * dirX * S); }
       for (const [col, w] of logo.stripes) {
         if (col) {
           ctx.fillStyle = col;
@@ -445,6 +431,11 @@ export function paintLogo(logo, facing, size = 512) {
         }
         x += w;
       }
+      for (const [dx, dy, r, col] of logo.dots || []) {   // studs: across, down, radius (fractions of the canvas), colour
+        ctx.fillStyle = col;
+        ctx.beginPath(); ctx.arc(cx + (dx * dirX - sk * dy * dirX) * S, cy + dy * S, r * S, 0, Math.PI * 2); ctx.fill();
+      }
+      ctx.restore();
       break;
     }
     case 'peak': {
@@ -459,41 +450,6 @@ export function paintLogo(logo, facing, size = 512) {
       const sp = logo.spike || logo.stroke || logo.fill;
       fillStroke(ctx, P([[0.46, -0.02], [-0.36, -0.28], [0.46, 0.22]]), sp, sp, S * 0.01);
       fillStroke(ctx, P([[0.46, 0.16], [0.08, 0.16], [0.46, 0.5]]), sp, sp, S * 0.01);
-      ctx.restore();
-      break;
-    }
-    case 'wing': {
-      // Sweeps from the forehead back over the ear with feather cuts
-      ctx.save();
-      ctx.translate(cx, cy);
-      ctx.scale(dirX, 1);
-      const path = (g) => {
-        g.moveTo(0.46 * S, -0.02 * S);
-        g.bezierCurveTo(0.2 * S, -0.34 * S, -0.3 * S, -0.36 * S, -0.48 * S, -0.1 * S);
-        g.lineTo(-0.3 * S, -0.06 * S);
-        g.lineTo(-0.46 * S, 0.06 * S);
-        g.lineTo(-0.26 * S, 0.06 * S);
-        g.lineTo(-0.38 * S, 0.2 * S);
-        g.lineTo(-0.16 * S, 0.14 * S);
-        g.lineTo(-0.2 * S, 0.3 * S);
-        g.bezierCurveTo(0.02 * S, 0.12 * S, 0.24 * S, 0.02 * S, 0.46 * S, -0.02 * S);
-        g.closePath();
-      };
-      fillStroke(ctx, path, logo.fill, logo.stroke, S * 0.028);
-      ctx.restore();
-      break;
-    }
-    case 'horn': {
-      ctx.save();
-      ctx.translate(cx, cy);
-      ctx.scale(dirX, 1);
-      const path = (g) => {
-        g.moveTo(0.3 * S, 0.2 * S);
-        g.bezierCurveTo(0.05 * S, 0.25 * S, -0.28 * S, 0.1 * S, -0.4 * S, -0.3 * S);
-        g.bezierCurveTo(-0.18 * S, -0.02 * S, 0.1 * S, 0.02 * S, 0.34 * S, -0.04 * S);
-        g.closePath();
-      };
-      fillStroke(ctx, path, logo.fill, logo.stroke, S * 0.035);
       ctx.restore();
       break;
     }
@@ -581,24 +537,6 @@ export function paintLogo(logo, facing, size = 512) {
         ctx.closePath(); ctx.fill();
         ctx.restore();
       }
-      ctx.restore();
-      break;
-    }
-    case 'ramhorn': {
-      // Big curling horn that starts at the forehead and wraps the ear
-      ctx.save();
-      ctx.translate(cx, cy);
-      ctx.scale(dirX, 1);
-      ctx.fillStyle = logo.fill;
-      ctx.beginPath();
-      ctx.moveTo(0.5 * S, -0.3 * S);
-      ctx.bezierCurveTo(0.1 * S, -0.5 * S, -0.44 * S, -0.34 * S, -0.4 * S, 0.02 * S);
-      ctx.bezierCurveTo(-0.36 * S, 0.36 * S, 0.02 * S, 0.42 * S, 0.1 * S, 0.14 * S);
-      ctx.bezierCurveTo(0.14 * S, -0.02 * S, -0.06 * S, -0.08 * S, -0.08 * S, 0.06 * S);
-      ctx.bezierCurveTo(-0.1 * S, 0.2 * S, -0.22 * S, 0.14 * S, -0.22 * S, 0.02 * S);
-      ctx.bezierCurveTo(-0.22 * S, -0.22 * S, 0.1 * S, -0.3 * S, 0.5 * S, -0.16 * S);
-      ctx.closePath();
-      ctx.fill();
       ctx.restore();
       break;
     }

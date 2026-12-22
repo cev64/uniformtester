@@ -2,7 +2,8 @@ import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
-import { paintLogo, makeCanvas, stripeTotal, rng } from './paint.js';
+import { paintLogo, makeCanvas, stripeTotal, rng, drawLettering } from './paint.js';
+import { fxStrip } from './graphics.js';
 import { numeralCanvas, numeralStyle } from './numerals.js';
 import { asset, loadGLB } from '../assets.js';
 import { loadLogo } from './logos.js';
@@ -23,6 +24,8 @@ import { loadLogo } from './logos.js';
 //   stripeSpan  [from, to] in u
 //   stripeWidth [[u, k], ...] scales the coloured bands along the shell, each about its own
 //               middle (tapers, prongs that end in a point: k = 0)
+//   stripeTip   cm over which the stripe closes to a point at its front end; a third entry
+//               in stripe may also be a patterned fill of graphics.js, e.g. { t: 'knot', c }
 //   stripeGap   [[u, k], ...] the same for the null bands: outer stripes that bow outward,
 //               flare or meet
 //   pattern     { t: 'triangles' | 'halftone' | 'leather' | 'tiger' | 'feathers', c }
@@ -41,14 +44,16 @@ import { loadLogo } from './logos.js';
 //               real helmet instead of the data's; free: true switches that off
 //   numbers, numAt    player number, in this colour: on each side at numAt (like logo.at),
 //               or without numAt on the front and back, split by the stripe (PIT, NYG)
-//   nameplate   { bg, fg, text } front bumper (default black, white Riddell wordmark)
-//   nameplate.rear    the same for the rear bumper, in place of the moulded SPEEDFLEX.
+//   nameplate   { bg, fg, text } front bumper (default plain white, as the clubs' blank bumpers)
+//   nameplate.rear    the same for the rear bumper (default blank, in the front's colour).
 //               text ' ' leaves a bumper blank. Either also takes, in place of text,
-//               img (a logo key) or stars: { n, c, points } (a row of stars)
+//               font (a lettering key), img (a logo key) or stars: { n, c, points } (a row of stars)
+//   rearText    { s, c, outline, font, h }: small letters over the shield at the back
 //   rearLogo    { img | t, size, up }: a mark centred on the back of the shell
 //   rearNumber  { c, outline, font, h, up }: the player's number centred on the back of
 //               the shell; c = colour, outline = colour or list, h = height in metres
-//               (default 0.04), font defaults to the player's; off unless set.
+//               (default 0.036), font defaults to the player's; off unless set. split: true puts
+//               one digit on each side of the stripe.
 //               For both, up tilts the aim (0 = eye level, negative = lower).
 
 const URL = 'public/models/helmet.glb';
@@ -106,28 +111,27 @@ function starRow(ctx, { n = 4, c = '#ffffff', points = 5 }, x, y, h, maxW) {
 }
 
 // one bumper face; `box` = where lettering goes: [x, y, cap height, max width, letter spacing]
-function bumperTexture(W, H, spec, img, box, stock) {
+function bumperTexture(W, H, spec, img, box) {
   const c = makeCanvas(W, H);
   const ctx = c.getContext('2d');
-  ctx.fillStyle = spec.bg || '#141517';
+  ctx.fillStyle = spec.bg || '#ffffff';
   ctx.fillRect(0, 0, W, H);
   const [x, y, h, maxW, spacing] = box;
   if (img?.image) {
-    const k = Math.min((h * 1.45) / img.image.height, maxW / img.image.width);
+    const wide = img.image.width / img.image.height, tall = wide < 3 ? 1.5 : wide < 4.2 ? 1.35 : 1.1;   // emblem, short or long name
+    const k = Math.min((h * tall) / img.image.height, maxW / img.image.width);
     const w = img.image.width * k, hh = img.image.height * k;
     ctx.imageSmoothingQuality = 'high';
     ctx.drawImage(img.image, x - w / 2, y - hh / 2, w, hh);
   } else if (spec.stars) starRow(ctx, spec.stars, x, y, h * 1.15, maxW);
-  else if (spec.text) lettering(ctx, spec.text, x, y, h, spec.fg || '#f4f4f4', maxW, spacing);
-  else stock(ctx);
+  else if (spec.text && spec.font) drawLettering(ctx, spec.text, x, y, h * (spec.font === 'script' ? 1.5 : 1), 1, [spec.fg || '#101010'], spec.font);
+  else if (spec.text) lettering(ctx, spec.text, x, y, h, spec.fg || '#101010', maxW, spacing);
   return canvasTexture(c);
 }
-// Front: 95 x 39 mm, u across, v down. The top bar of the facemask crosses its lower third.
-const frontTexture = (np, img) => bumperTexture(1024, 420, np, img, [512, 158, 122, 740, 0],
-  (ctx) => lettering(ctx, 'Rıddell', 512, 158, 128, np.fg || '#f4f4f4', 600, -0.02));
+// Front: 100 x 44 mm, u across, v down. The top bar of the facemask crosses below the lettering.
+const frontTexture = (np, img) => bumperTexture(1024, 452, np, img, [512, 113, 96, 700, 0]);
 // Rear: 312 x 38 mm, u from left to right as seen from behind
-const rearTexture = (r, img) => bumperTexture(2048, 250, r || {}, img, [1024, 112, 96, 1000, 0.04],
-  (ctx) => { if (!r) lettering(ctx, 'SPEEDFLEX', 1024, 112, 72, '#2a2c30', 1000, 0.08); });
+const rearTexture = (np, img) => bumperTexture(2048, 250, np.rear || { bg: np.bg }, img, [1024, 112, 96, 1000, 0.04]);
 
 // Small flag for the back of the shell, opposite the NFL shield
 let flagCanvas = null;
@@ -199,8 +203,8 @@ class ShellPainter {
   }
 
   // band from a0 to a1 between two edges, each cm off the centre line as a function of a
-  band(ctx, a0, a1, x0, x1) {
-    const n = Math.max(2, Math.ceil(Math.abs(a1 - a0) / 1.5));
+  band(ctx, a0, a1, x0, x1, step = 1.5) {
+    const n = Math.max(2, Math.ceil(Math.abs(a1 - a0) / step));
     const L = [], R = [];
     for (let i = 0; i <= n; i++) {
       const a = a0 + ((a1 - a0) * i) / n;
@@ -251,7 +255,7 @@ class ShellPainter {
 // data's own values. The last entry says which way the artwork points.
 const SPOTS = {
   ARI: [0.176, 0.52, 0.60, 28, 'right'], ATL: [0.192, 0.53, 0.25, -6, 'right'], BAL: [0.219, 0.72, -0.11, 7, 'right'],
-  BAL_dark: [0.219, 0.72, -0.11, 7, 'right'],
+  BAL_dark: [0.125, 0.58, 0.20, 8],
   BUF: [0.203, 0.56, 0.17, 20, 'right'], CAR: [0.229, 0.52, 0.70, 18, 'right'], CHI: [0.115, 0.78, -0.06, 10],
   DAL: [0.156, 0.93, 0.12, 11], DEN: [0.224, 0.63, 0.45, 27, 'right'], DET: [0.188, 0.47, 0.30, 16, 'right'],
   GB: [0.144, 0.63, 0.18, 8], HOU: [0.185, 0.37, 0.34, 12, 'right'], IND: [0.104, 0.62, 0.09, 16],
@@ -260,6 +264,10 @@ const SPOTS = {
   NO: [0.113, 0.50, 0.24, 12], NYG: [0.100, 0.48, 0.24, 10], NYJ_word: [0.232, 1.0, 0.22, 14],
   PIT: [0.110, 0.38, 0.29, 8], SEA: [0.199, 0.40, 0.63, 27, 'right'], SF: [0.148, 0.60, 0.06, 6],
   TB: [0.150, 0.51, 0.30, 12, 'right'], WAS: [0.156, 0.67, 0.06, 9],
+  // drawn for this shell by research/trace_helmet_marks.py, which prints these numbers
+  PHI_wing: [0.327, 0.60, -0.27, 0, 'right'], PHI_wing_kelly: [0.332, 0.60, -0.27, 0, 'right'],
+  MIN_horn: [0.216, 0.17, 0.85, 0, 'right'], MIN_horn_classic: [0.214, 0.17, 0.85, 0, 'right'], MIN_horn_riv: [0.214, 0.17, 0.85, 0, 'right'],
+  LAR_horn: [0.405, 0.45, 0.25, 0, 'right'], BUF_charge: [0.368, 0.50, 0.42, 0, 'right'],
 };
 
 // Tiger stripes, one side, traced on the shell: the front edge from the centre line
@@ -277,7 +285,7 @@ const TIGER = [
 const PATTERNS = {
   // Broncos: a line of small arrowheads down the back of the crown
   triangles(P, g) {
-    for (let u = 0.17; u < 0.5; u += 0.022) {
+    for (let u = 0.2675; u < 0.5; u += 0.022) {        // from the ledge up: the number sits below it
       const a = P.span(u), w = P.side(a, 1.12);
       P.poly(g, [[a + 6.1, 0], [a - 3.7, w], [a - 3.7, -w]]);
       g.fill();
@@ -337,6 +345,13 @@ function paintStripe(P, g, helmet, mono) {
   const [s0, s1] = helmet.stripeSpan || [0.1, 0.73];
   const a0 = P.span(s0), a1 = P.span(s1);
   const fw = P.profile(helmet.stripeWidth), fg = P.profile(helmet.stripeGap);
+  // pointed front end: every edge runs parallel to the outer one as it closes to the tip
+  const tip = helmet.stripeTip || 0, whole = stripeTotal(stripe) / 2;
+  const close = (a, x) => {
+    if (!tip) return x;
+    const t = ((a1 - a) * RAD * P.radius(a) * 100 - (whole - Math.abs(x)) * 1.7) / tip;
+    return t >= 1 ? x : t <= 0 ? 0 : x * (1 - (1 - t) ** 2);
+  };
   // Band edges, cm. Every band keeps its place (its middle moves only with the
   // gaps inside it) while its own width is scaled.
   const half = stripeTotal(stripe) / 2;
@@ -361,8 +376,22 @@ function paintStripe(P, g, helmet, mono) {
     const e0 = solid ? (a) => x0 * fw(a) : (a) => pos(a) - ((x1 - x0) / 2) * fw(a);
     const e1 = solid ? (a) => x1 * fw(a) : (a) => pos(a) + ((x1 - x0) / 2) * fw(a);
     g.fillStyle = mono || col;
-    P.band(g, a0, a1, e0, e1);
-    if (grout && !mono) {
+    if (tip) P.band(g, a0, a1, (a) => close(a, e0(a)), (a) => close(a, e1(a)), 0.25);
+    else P.band(g, a0, a1, e0, e1);
+    if (grout?.t && !mono) {
+      // a patterned fill, drawn flat as on the cloth and laid on row by row
+      const s = [0];
+      for (let a = a0; a < a1; a += 0.1) s.push(s[s.length - 1] + 0.1 * RAD * P.radius(a) * 100);
+      const end = tip ? (whole - x1) * 1.7 + tip * 0.45 : 0, len = s[s.length - 1] - end, w = x1 - x0;
+      const strip = fxStrip([null, w, { ...grout, bg: col }], len, 90);
+      const v = makeCanvas(strip.height, strip.width), vg = v.getContext('2d');
+      vg.translate(0, strip.width); vg.rotate(-Math.PI / 2); vg.drawImage(strip, 0, 0);
+      for (let i = 1; i < s.length && s[i - 1] < len; i++) {
+        const a = a0 + i * 0.1, [l, y1] = P.at(a, P.side(a, e0(a))), [r] = P.at(a, P.side(a, e1(a))), y0 = P.at(a - 0.1, 0)[1];
+        const h = ((s[i] - s[i - 1]) / len) * v.height;
+        g.drawImage(v, 0, v.height - (s[i] / len) * v.height, v.width, h, l, Math.min(y0, y1), r - l, Math.abs(y1 - y0) + 0.7);
+      }
+    } else if (grout && !mono) {
       // grout lines across the stripe every 1.25 cm
       g.fillStyle = grout;
       for (let a = a0; a < a1;) {
@@ -374,27 +403,65 @@ function paintStripe(P, g, helmet, mono) {
   });
 }
 
-function paintLeather(P, ctx) {
-  // 1920s leather: mottled hide, panel seams front to back with stitching
-  const cm = P.k / 14 / RAD, r = rng(4);
-  for (let i = 0; i < 9000; i++) {
-    ctx.globalAlpha = 0.03 + r() * 0.06;
-    ctx.fillStyle = r() > 0.5 ? '#2b1a0c' : '#a87f55';
-    ctx.beginPath();
-    ctx.ellipse(r() * P.S, r() * P.S, 4 + r() * 22, 2 + r() * 8, r() * Math.PI, 0, Math.PI * 2);
-    ctx.fill();
+// Packers 1923: a painted leather hat. Eight strips of lighter hide run out from the crown to
+// a seam round the head at brow height, all stitched in cream (packers.com photos, Dec 13 2026).
+// How far the stripe reaches from the centre line at the back of the shell, at height y (metres)
+function stripeEdge({ stripe, stripeGap }, y) {
+  if (!stripe) return 0;
+  const u = 0.5 + (Math.atan2(y, 0.13) / RAD - 90) / 360, half = stripeTotal(stripe) / 2;
+  const K = [...(stripeGap || [[0, 1]])].sort((p, q) => p[0] - q[0]);
+  let k = K[0][1];
+  for (let i = 1; i < K.length; i++) if (u > K[i - 1][0]) k = K[i - 1][1] + (K[i][1] - K[i - 1][1]) * (0.5 - 0.5 * Math.cos(Math.PI * Math.min(1, (u - K[i - 1][0]) / (K[i][0] - K[i - 1][0]))));
+  let x = 0, gaps = 0;
+  for (const [c, w] of stripe) { if (!c) gaps += Math.max(0, Math.min(x + w, half) - x); x += w; if (x >= half) break; }
+  return (half + gaps * (k - 1)) / 100;
+}
+
+function paintLeather(P, g, { c = '#6B4025', stitch = '#D9C6A2', w = 2.7 }) {
+  const cm = P.k / 14 / RAD, r = rng(4), R = 13.5, seam = 4.8;
+  const at = (t, f) => {                                 // t from the crown, f round from the front, degrees
+    const x = Math.sin(t * RAD) * Math.sin(f * RAD), y = Math.sin(t * RAD) * Math.cos(f * RAD), z = Math.cos(t * RAD);
+    return P.at(Math.atan2(y, z) / RAD + P.tilt, Math.asin(x) / RAD);
+  };
+  const path = (pts) => { g.beginPath(); pts.forEach(([x, y], i) => (i ? g.lineTo(x, y) : g.moveTo(x, y))); };
+  const low = (f) => Math.acos(seam / (R - 2 * Math.sin(f * RAD) ** 2)) / RAD;   // the head is narrower than long
+  const thread = (pts) => {
+    path(pts);
+    g.setLineDash([]); g.strokeStyle = 'rgba(30,15,8,0.55)'; g.lineWidth = 0.2 * cm; g.stroke();
+    g.setLineDash([0.34 * cm, 0.13 * cm]); g.strokeStyle = stitch; g.lineWidth = 0.1 * cm; g.stroke();
+    g.setLineDash([]);
+  };
+  const strip = (f, t0) => {
+    const L = [], M = [], n = 40;
+    for (let i = 0; i <= n; i++) {
+      const t = t0 + ((low(f) - t0) * i) / n, h = (w / 2 / (R * Math.sin(Math.max(t, 1) * RAD))) / RAD;
+      L.push([t, -h]); M.push([t, h]);
+    }
+    const edge = (E, k) => E.map(([t, h]) => at(t, f + h * k));
+    path([...edge(L, 1), ...edge(M, 1).reverse()]);
+    g.closePath(); g.fillStyle = c; g.fill();
+    thread(edge(L, 0.86)); thread(edge(M, 0.86));
+  };
+  for (const f of [45, 90, 135, 225, 270, 315]) strip(f, 13);
+  const half = () => w / 2 + 0.15, x = (k) => (a) => k * half() * 0.88;
+  const a0 = P.tilt - low(180), a1 = P.tilt + low(0);
+  g.fillStyle = c;
+  P.band(g, a0, a1, (a) => -half(a), half);
+  for (const k of [-1, 1]) { const E = []; for (let a = a0; a <= a1; a += 1) E.push(P.at(a, P.side(a, x(k)(a)))); thread(E); }
+  const ring = [];
+  for (let f = 0; f <= 360; f += 3) ring.push(at(low(f), f));
+  thread(ring);
+  // worn hide: soft mottling and a few dark spots
+  for (let i = 0; i < 5000; i++) {
+    g.globalAlpha = 0.02 + r() * 0.04;
+    g.fillStyle = r() > 0.45 ? '#1E0E07' : '#A9764C';
+    g.beginPath();
+    g.ellipse(r() * P.S, r() * P.S, 4 + r() * 26, 3 + r() * 14, r() * Math.PI, 0, Math.PI * 2);
+    g.fill();
   }
-  ctx.globalAlpha = 1;
-  const a0 = P.span(0.1), a1 = P.span(0.76);
-  for (const d of [-54, -31, -11, 11, 31, 54]) {
-    ctx.setLineDash([]);
-    ctx.strokeStyle = 'rgba(40,22,10,0.85)'; ctx.lineWidth = 0.3 * cm;
-    P.line(ctx, a0, a1, d);
-    ctx.strokeStyle = 'rgba(232,204,164,0.6)'; ctx.lineWidth = 0.11 * cm;
-    ctx.setLineDash([0.45 * cm, 0.3 * cm]);
-    P.line(ctx, a0, a1, d - 2.2); P.line(ctx, a0, a1, d + 2.2);
-  }
-  ctx.setLineDash([]);
+  g.fillStyle = '#1E0E07';
+  for (let i = 0; i < 46; i++) { g.globalAlpha = 0.25 + r() * 0.3; g.beginPath(); g.arc(r() * P.S, r() * P.S, (0.08 + r() * 0.17) * cm, 0, Math.PI * 2); g.fill(); }
+  g.globalAlpha = 1;
 }
 
 // Returns { map, mr }: colour canvas and, for metallic paints, a canvas that
@@ -408,7 +475,7 @@ function paintShell(helmet, meta, metallic) {
     const c = makeCanvas(P.S, P.S), g = c.getContext('2d');
     g.fillStyle = base;
     g.fillRect(0, 0, P.S, P.S);
-    if (pattern?.t === 'leather' && !mono) paintLeather(P, g);
+    if (pattern?.t === 'leather' && !mono) paintLeather(P, g, pattern);
     if (draw && !(mono && pattern.t === 'feathers')) { g.fillStyle = mono || pattern.c; draw(P, g, pattern); }
     if (stripe) paintStripe(P, g, helmet, mono);
     return c;
@@ -444,6 +511,16 @@ function calmEdges(mat) {
     sh.fragmentShader = sh.fragmentShader.replace('#include <clearcoat_normal_fragment_begin>', `#include <clearcoat_normal_fragment_begin>${GRAZE}`);
   };
   mat.customProgramCacheKey = () => 'helmet-edges';
+}
+
+// Walls of the padding seen exactly edge-on are slivers without a usable depth, which
+// flicker through the shell as single light pixels: leave those out.
+function dropSlivers(mat) {
+  mat.onBeforeCompile = (sh) => {
+    sh.fragmentShader = sh.fragmentShader.replace('#include <clipping_planes_fragment>', `#include <clipping_planes_fragment>
+  if (abs(dot(normalize(cross(dFdx(vViewPosition), dFdy(vViewPosition))), normalize(vViewPosition))) < .03) discard;`);
+  };
+  mat.customProgramCacheKey = () => 'helmet-soft';
 }
 
 function paintShader(mat, uniforms) {
@@ -490,7 +567,7 @@ function vinyl(tex) {
   const img = tex?.image;
   if (!img || !img.width) return tex;
   if (vinylCache.has(img)) return vinylCache.get(img);
-  const s = Math.min(1, 1024 / Math.max(img.width, img.height));
+  const s = Math.min(1, 1536 / Math.max(img.width, img.height));
   const w = Math.max(2, Math.round(img.width * s)), h = Math.max(2, Math.round(img.height * s));
   const pad = 4;
   const c = makeCanvas(w + pad * 2, h + pad * 2);
@@ -594,6 +671,7 @@ export class Helmet {
       strap: std({ color: '#f0f0ee', roughness: 0.82 }),
     };
     paintShader(this.mats.shell, this.paint);
+    dropSlivers(this.mats.soft); dropSlivers(this.mats.metal);
     for (const k of ['mask', 'hardware', 'bumper', 'backplate', 'cup']) calmEdges(this.mats[k]);
     modelPromise ||= Promise.all([
       loadGLB(loader, URL).then((gltf) => ({ ...assemble(gltf.scene), meta: gltf.scene.userData.helmet })),
@@ -680,7 +758,7 @@ export class Helmet {
 
     this.mats.cup.color.set(helmet.cup || '#f2f2f2');
     this.mats.strap.color.set(helmet.chinstrap || '#f0f0ee');
-    for (const [mat, t] of [[this.mats.bumper, frontTexture(np, front)], [this.mats.backplate, rearTexture(np.rear, back)]]) {
+    for (const [mat, t] of [[this.mats.bumper, frontTexture(np, front)], [this.mats.backplate, rearTexture(np, back)]]) {
       if (mat.map) mat.map.dispose(); else mat.needsUpdate = true;
       mat.map = t;
     }
@@ -691,8 +769,10 @@ export class Helmet {
       clearcoat: F.clearcoat, clearcoatRoughness: F.clearcoatRoughness,
     };
     // back of the shell, low: NFL shield on the player's right, flag on the left
-    if (shield?.image) this.decal(this.hit(-0.3, -0.31, -1), (0.024 * shield.image.width) / shield.image.height, 0.024, shield, film);
-    this.decal(this.hit(0.3, -0.31, -1), 0.03, 0.0158, this.canvasDecalTexture(usFlag()), film);
+    // (above the ledge where the number takes that place), always clear of the stripe
+    const tag = helmet.rearNumber?.split ? 0.034 : -0.042, out = Math.max(0.041, stripeEdge(helmet, tag) + 0.021);
+    if (shield?.image) this.decal(this.hitAt(-out, tag, -0.15), (0.024 * shield.image.width) / shield.image.height, 0.024, shield, film);
+    this.decal(this.hitAt(out, tag, -0.15), 0.03, 0.0158, this.canvasDecalTexture(usFlag()), film);
     this.rear(helmet, rimg, player, film);
 
     for (const sx of logo.side === 'right' ? [-1] : [1, -1]) {   // the player's right is -x
@@ -710,9 +790,8 @@ export class Helmet {
       } else if (logo.t && logo.t !== 'none') {
         const c = paintLogo(logo, facing);
         if (c) {
-          const size = logo.size ?? ({ wing: 0.23, ramhorn: 0.25, horn: 0.15, bolt: 0.17, horseshoe: 0.12, steelmark: 0.085 }[logo.t] || 0.11);
-          const at = logo.at ?? (logo.t === 'wing' ? [0.35, 0.25] : logo.t === 'ramhorn' ? [0.25, 0.2] : undefined);
-          this.decal(this.hitSide(sx, at), size, size, this.canvasDecalTexture(c), film);
+          const size = logo.size ?? ({ bolt: 0.17, horseshoe: 0.12, steelmark: 0.085 }[logo.t] || 0.11);
+          this.decal(this.hitSide(sx, logo.at), size, size, this.canvasDecalTexture(c), film);
         }
       }
       if (helmet.numbers && helmet.numAt) this.number(this.hitSide(sx, helmet.numAt), player, { c: helmet.numbers, h: 0.045 }, film);
@@ -731,6 +810,12 @@ export class Helmet {
       covered ||= Math.abs(y - 0.044) < h / 2 + 0.006;
       return this.hit(0, y / 0.16, -1);
     };
+    if (helmet.rearText) {
+      const { s: text, c, outline, font, h = 0.016 } = helmet.rearText;
+      const k = makeCanvas(1024, 512), g = k.getContext('2d');
+      drawLettering(g, text, 512, 256, 250, 1, [c, outline].flat().filter(Boolean), font, 34);
+      this.decal(this.hitAt(-stripeEdge(helmet, 0.022) - h * 1.35, 0.022, -0.15), h * (1024 / 250), h * (512 / 250), this.canvasDecalTexture(k), film);
+    }
     if (rl) {
       const w = rl.size || 0.06;
       if (img?.image) {
@@ -741,7 +826,8 @@ export class Helmet {
         if (c) this.decal(aim(rl.up, w), w, w, this.canvasDecalTexture(c), film);
       }
     }
-    if (rn) this.number(aim(rn.up ?? (rl ? -0.3 : 0.3), rn.h || 0.04), player, { h: 0.04, ...rn }, film);
+    if (rn?.split) this.splitDigits(helmet, player, { h: 0.04, ...rn }, -0.037, -0.15, film);
+    else if (rn) this.number(aim(rn.up ?? -0.3, rn.h || 0.036), player, { h: 0.036, ...rn }, film);
     this.portBack.visible = !covered;
   }
 
@@ -750,17 +836,28 @@ export class Helmet {
   splitNumbers(helmet, player, film) {
     const digits = String(player?.number ?? '').split(''), h = 0.03, half = helmet.stripe ? stripeTotal(helmet.stripe) / 200 : 0;
     const spec = { c: helmet.numbers, h };
+    const low = 0.099, small = { ...spec, h: 0.026 };    // on the crown panel, above its lower lip
     if (digits.length === 1) {
-      this.number(this.hit(0, 0.103, 0.092), player, spec, film);
-      this.number(this.hit(0, 0.045, -0.16), player, spec, film);
+      this.number(this.hitAt(0, low, 0.12), player, small, film);
+      this.number(this.hitAt(0, 0.045, -0.16), player, spec, film);
       return;
     }
     digits.forEach((n, i) => {
       const s = i ? 1 : -1;                              // the first digit is on the viewer's left
-      this.number(this.hit(s * 0.05, 0.063, 0.115), { ...player, number: n }, spec, film);
-      this.number(this.hit(-s * (half + 0.017), 0.045, -0.15), { ...player, number: n }, spec, film);
+      this.number(this.hitAt(s * (half + 0.0165), low, 0.12), { ...player, number: n }, small, film);
     });
+    this.splitDigits(helmet, player, spec, 0.045, -0.15, film);
     this.portBack.visible = true;
+  }
+
+  // one digit on each side of the stripe
+  splitDigits(helmet, player, spec, y, z, film) {
+    const digits = String(player?.number ?? '').split(''), half = helmet.stripe ? stripeTotal(helmet.stripe) / 200 : 0;
+    if (digits.length === 1) { this.number(this.hitAt(0, y, z), player, spec, film); return; }
+    digits.forEach((n, i) => {
+      const s = (i ? 1 : -1) * Math.sign(z);             // the first digit is on the viewer's left
+      this.number(this.hitAt(s * (half + spec.h * 0.55), y, z), { ...player, number: n }, spec, film);
+    });
   }
 
   number(at, player, { c, outline, font, h }, film) {
@@ -774,6 +871,13 @@ export class Helmet {
   // Point on the shell side: at = [up, back] offsets of the aim direction. The
   // default centres a mark about 6 cm above eye level, just behind the ear line.
   hitSide(sx, at = [0.5, 0.08]) { return this.hit(sx, at[0], -at[1]); }
+
+  // The shell point with these x and y; z only says which side it is on.
+  hitAt(x, y, z) {
+    let p;
+    for (let i = 0; i < 4; i++) { p = this.hit(x, y, z); z = p.z; }
+    return p;
+  }
 
   // Where a ray from the head centre leaves the shell, helmet space.
   hit(x, y, z) {
@@ -808,20 +912,20 @@ export class Helmet {
       const [px, py] = tex.userData.padFrac;
       w /= 1 - 2 * px; h /= 1 - 2 * py;
     }
-    const reach = Math.hypot(w, h) / 2;
+    const reach = Math.hypot(w, h) / 2, near = Math.min(0.06, reach * 0.6);
     const v = new THREE.Vector3(), nv = new THREE.Vector3(), n = new THREE.Vector3();
     // the film sits on the average plane under it, not on the slope of one dent
     const { position: P, normal: N } = this.shell.attributes;
     for (let i = 0; i < P.count; i++) {
       const d = v.fromBufferAttribute(P, i).distanceTo(at);
-      if (d < reach * 0.6) n.addScaledVector(nv.fromBufferAttribute(N, i), 1 - d / (reach * 0.6));
+      if (d < near) n.addScaledVector(nv.fromBufferAttribute(N, i), 1 - d / near);
     }
     if (!n.lengthSq()) n.copy(at);
     n.normalize();
     const X = new THREE.Vector3(0, 1, 0).cross(n).normalize(), Y = new THREE.Vector3().crossVectors(n, X);
     if (turn) { X.applyAxisAngle(n, turn * RAD); Y.applyAxisAngle(n, turn * RAD); }
     const mat = new THREE.MeshPhysicalMaterial({
-      map: tex, transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -3, polygonOffsetUnits: -3, ...film,
+      map: tex, transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetUnits: -3, ...film,
     });
     filmShader(mat);
     const I = this.shell.index;
@@ -838,11 +942,13 @@ export class Helmet {
       U[i * 2] = 0.5 + ((flip ? -1 : 1) * (x * k)) / w; U[i * 2 + 1] = 0.5 + (y * k) / h;
       ok[i] = 1;
     }
-    const pos = [], nor = [], uv = [], idx = [];
+    // Lifted off the shell by the thickness of the film. No slope-scaled depth bias: seen edge-on
+    // that would let the decal shine through whatever stands in front of it.
+    const LIFT = 3e-4, pos = [], nor = [], uv = [], idx = [];
     const use = (i) => {
       if (slot[i] < 0) {
         slot[i] = pos.length / 3;
-        pos.push(P.getX(i) + N.getX(i) * 1e-4, P.getY(i) + N.getY(i) * 1e-4, P.getZ(i) + N.getZ(i) * 1e-4);
+        pos.push(P.getX(i) + N.getX(i) * LIFT, P.getY(i) + N.getY(i) * LIFT, P.getZ(i) + N.getZ(i) * LIFT);
         nor.push(N.getX(i), N.getY(i), N.getZ(i)); uv.push(U[i * 2], U[i * 2 + 1]);
       }
       return slot[i];

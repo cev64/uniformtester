@@ -11,7 +11,8 @@ import { makeCanvas, rng, stripeTotal, strokeStripes, drawLettering, wedge, spot
 import { paintTorsoConstruction } from './fabric.js';
 import { NUMBER_FONTS, fontCss } from './fonts.js';
 import { signedDistance, grow, cpuCanvas, alphaOf, maskCanvas } from './sdf.js';
-import { seamBands, shoulderClaws, wingBand, collarPanel, shoulderShapes, neckFlecks, braid, fxStrip, hasFx, weave, legPiece, heather, frost, speckle, paintTexels } from './graphics.js';
+import { logoKey } from './logos.js';
+import { seamBands, seamArt, hornBand, shoulderClaws, wingBand, collarPanel, shoulderShapes, neckFlecks, braid, fxStrip, hasFx, weave, legPiece, heather, frost, speckle, paintTexels } from './graphics.js';
 
 const circAt = (region, v) => {
   const c = region.circumference;
@@ -189,7 +190,7 @@ export function paintTorso(jersey, meta, surf = null) {
 
 // ─── sleeves ───────────────────────────────────────────────────────────
 
-export function paintSleeveTex(jersey, meta, surf = null) {
+export function paintSleeveTex(jersey, meta, surf = null, logos = {}) {
   const W = 1024, H = 512;
   const c = makeCanvas(W, H);
   const ctx = c.getContext('2d');
@@ -346,7 +347,7 @@ export function paintSleeveTex(jersey, meta, surf = null) {
   }
 
   // Shoulder loop: a ring round the top of the arm that reads as a UCLA stripe
-  if (jersey.loop) {
+  if (jersey.loop && jersey.sweep?.t !== 'bullhorn') {
     const at = jersey.loopAt ?? (Lcm - 7);
     const total = stripeTotal(jersey.loop);
     if (jersey.loopPattern === 'bolt') {
@@ -390,65 +391,6 @@ export function paintSleeveTex(jersey, meta, surf = null) {
     }
   }
 
-  if (jersey.loop && jersey.sweep?.t === 'bullhorn') {
-    // Texans bullhorn: the loop band runs round the back and sides; on the front of the sleeve
-    // (u: 0.5 outer side, ~0.8 front, 1.0 inner side) both its edges sweep up into a horn point
-    // and the loop's `line` colour follows the top edge as a thin crescent. Below the horn the
-    // front is plain. Painted in the sleeve's own UV space, so band and horn are one shape.
-    // Shape in [a, cm]: a = fraction of the way round from the outer side, cm above the hem.
-    const sw = jersey.sweep, loop = jersey.loop;
-    const at = jersey.loopAt ?? (Lcm - 7), total = stripeTotal(loop);
-    const top = at + total / 2, bot = at - total / 2;
-    const [tipA, tipUp] = sw.tip || [0.36, 8];
-    const T = [tipA, top + tipUp];
-    const circ = circAt(R, at / Lcm) * 100;              // cm round the arm at the band
-    const quad = (a, c, b, n = 48) => Array.from({ length: n + 1 }, (_, i) => {
-      const t = i / n, u = 1 - t;
-      return [u * u * a[0] + 2 * u * t * c[0] + t * t * b[0], u * u * a[1] + 2 * u * t * c[1] + t * t * b[1]];
-    });
-    // both edges leave the band level (top early, bottom later) and curve up to the tip
-    const uA = 0.04, lA = 0.15;
-    const upper = quad([uA, top], [uA + (tipA - uA) * 0.6, top], T);
-    const lower = quad([lA, bot], [lA + (tipA - lA) * 0.85, bot], T);
-    const X = (a) => (0.5 + a) * W;
-    const poly = (a, b) => {
-      ctx.beginPath();
-      a.forEach(([x, y]) => ctx.lineTo(X(x), rowCm(y)));
-      for (let i = b.length - 1; i >= 0; i--) ctx.lineTo(X(b[i][0]), rowCm(b[i][1]));
-      ctx.closePath(); ctx.fill();
-    };
-    // the band stops where the bottom edge leaves it (the horn covers the rect's left edge)
-    ctx.fillStyle = base;
-    ctx.fillRect(X(lA), rowCm(top) - 1, X(0.5) - X(lA), rowCm(bot) - rowCm(top) + 2);
-    ctx.fillStyle = sw.c || loop[0][0];
-    poly(upper, [[uA, bot], ...lower]);
-    if (sw.line) {
-      // the line keeps its band distance below the top edge, closing up as the horn narrows;
-      // offsets are worked in cm (a * circ) so the line keeps its width round the curve
-      let acc = 0, lf = null;
-      for (let i = loop.length - 1; i >= 0; i--) {
-        const [c, w] = loop[i];
-        if (c === sw.line && !lf) lf = [acc, acc + w];
-        acc += w;
-      }
-      if (lf) {
-        const cm = (q) => [q[0] * circ, q[1]], back = ([x, y]) => [x / circ, y];
-        const U = upper.map(cm), Lo = lower.map(cm), n = U.length;
-        const edge = (d) => U.map((u, i) => {
-          const a = U[Math.max(0, i - 1)], b = U[Math.min(n - 1, i + 1)];
-          let nx = b[1] - a[1], ny = -(b[0] - a[0]);
-          const len = Math.hypot(nx, ny) || 1; nx /= len; ny /= len;
-          if (ny > 0) { nx = -nx; ny = -ny; }           // point down, toward the lower edge
-          const th = Math.hypot(Lo[i][0] - u[0], Lo[i][1] - u[1]);
-          const k = d * Math.min(1, th / total);
-          return back([u[0] + nx * k, u[1] + ny * k]);
-        });
-        ctx.fillStyle = sw.line;
-        poly([[0.02, top - lf[0]], ...edge(lf[0])], [[0.02, top - lf[1]], ...edge(lf[1])]);
-      }
-    }
-  }
-
   if (sl.textBand) {
     // lettering wrapped round the sleeve inside the stripes (Cardinals)
     const { s: text, c: col, at = 4.8, h = 2.4 } = sl.textBand;
@@ -462,8 +404,11 @@ export function paintSleeveTex(jersey, meta, surf = null) {
   const claws = sl.pattern?.t === 'tiger' && surf;
   if (claws) shoulderClaws(ctx, W, H, surf.sleeveField(W, H), sl.pattern);
   if (jersey.panels?.wing && surf) wingBand(ctx, W, H, surf.positions('sleeve', W, H), surf.frame(), jersey.panels.wing);
+  if (jersey.sweep?.t === 'bullhorn' && surf) hornBand(ctx, W, H, surf.positions('sleeve', W, H), surf.frame(), { bands: jersey.loop, from: jersey.sweep.from, line: jersey.sweep.line });
   if (jersey.panels?.shapes && surf) shoulderShapes(ctx, W, H, surf.positions('sleeve', W, H), surf.frame(), jersey.panels);
-  if (jersey.seam && surf) seamBands(ctx, W, H, surf.sleeveField(W, H), jersey.seam);
+  if (jersey.seam && surf) seamBands(ctx, W, H, surf.sleeveField(W, H), jersey.seam, [W / (circAt(R, 0.15) * 100), pxPerCmY]);
+  const art = jersey.seamArt && logos[logoKey(jersey.seamArt.img)]?.image;
+  if (art && surf) seamArt(ctx, W, H, surf.sleeveField(W, H), art, jersey.seamArt);
   if (jersey.flecks && surf) neckFlecks(ctx, W, H, surf.neckField('sleeve', W, H), jersey.flecks);
 
   // hem binding: a shade darker than whatever is there, so stripes that start at the hem reach the edge
@@ -487,9 +432,9 @@ const PANTS_CLAWS = [
 ];
 
 // Chargers bolt, outer edge: [cm from the side seam (+ toward the front), v up the leg]. Teeth on the back edge point up,
-// teeth on the front edge point down, and the tail runs out to a long point above the knee
-const BOLT = [[-1.0, 0.935], [1.3, 0.935], [1.75, 0.66], [2.9, 0.555], [1.35, 0.592], [2.7, 0.35], [0.75, 0.415], [-0.5, 0.05],
-  [-0.95, 0.24], [-1.15, 0.45], [-2.9, 0.565], [-1.0, 0.525], [-3.0, 0.775], [-1.0, 0.735]];
+// teeth on the front edge point down, and both ends run out to a long point
+const BOLT = [[-0.5, 0.95], [1.35, 0.585], [0.6, 0.615], [1.75, 0.43], [0.8, 0.465], [0.35, 0.09],
+  [-1.5, 0.505], [-0.75, 0.475], [-1.75, 0.665], [-0.85, 0.632]];
 
 export function paintPantsTex(pants, meta) {
   const W = 1024, H = 1024;
@@ -550,8 +495,8 @@ export function paintPantsTex(pants, meta) {
     ctx.restore();
   } else if (pat === 'bolt') {
     // Chargers: a long, thin lightning bolt down the outside of the leg, from just under the waist
-    // to above the knee: a slanted blunt top, zigzags, a long point. Outlines grow round it: i (inline, next to
-    // the fill) then o (outer).
+    // to above the knee: pointed at both ends, two teeth on each edge. Outlines grow round it: i (inline, next to
+    // the fill; optional) then o (outer).
     const { c: fill, i: inline, o: outline, pts = BOLT, bw = 1.45 } = pants.pattern;
     const wCm = 12, ppc = 22, sw = wCm * ppc, shh = Math.round(Lcm * ppc);
     const shape = cpuCanvas(sw, shh), g = shape.getContext('2d');
@@ -561,7 +506,7 @@ export function paintPantsTex(pants, meta) {
     // the points are the outer edge; each colour inside it is the shape shrunk, so the points stay long and sharp
     const sd = signedDistance(alphaOf(shape), sw, shh), strip = cpuCanvas(sw, shh), q = strip.getContext('2d');
     let r = 0;
-    for (const [col, w] of [[outline, 0.42], [inline, 0.36], [fill, 0]]) {
+    for (const [col, w] of [[outline, inline ? 0.32 : 0.45], [inline, 0.3], [fill, 0]]) {
       if (!col) continue;
       const m = maskCanvas(grow(sd, -r * ppc), sw, shh), t = m.getContext('2d');
       t.globalCompositeOperation = 'source-in'; t.fillStyle = col; t.fillRect(0, 0, sw, shh);

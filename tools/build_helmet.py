@@ -1036,12 +1036,12 @@ def on_tangent(fr, pts, R, closed=True):
 
 def build_bumpers():
     # front nameplate, wrapping just under the brow
-    half = [(0, -.1390, .0305), (.0465, -.1255, .0300), (.0478, -.1235, .0385), (.0400, -.1175, .0580), (.0300, -.1165, .0675), (0, -.1200, .0692)]
-    lo, up = .0300, .0692
+    half = [(0, -.1390, .0303), (.0490, -.1250, .0298), (.0502, -.1220, .0400), (.0440, -.1175, .0560), (.0355, -.1150, .0705), (0, -.1165, .0742)]
+    lo, up = .0298, .0742
     uv = lambda P: np.stack([.5 + .5 * np.arctan2(P[:, 0], -(P[:, 1] + .02)) / .455, 1 - np.clip((P[:, 2] - lo) / (up - lo), 0, 1)], 1)
     P = np.vstack([A(half), mirror(half)[1:-1]])
     R = A([.01, .006, .010, .012, .012, .01]); R = np.r_[R, R[::-1][1:-1]]
-    patch(round_corners(P, R), crown(.0030, .006, .8), 'bumper', 'Nameplate', r=.0014, spacing=.005, uv=uv, skirt=.002)
+    patch(round_corners(P, R), crown(.0056, .014, .5), 'bumper', 'Nameplate', r=.0014, spacing=.005, uv=uv, skirt=.002)
     # rear bumper: grows out of the lower edge, pointed at the sides
     half = [(0, .1420, -.0690), (.0350, .1330, -.0705), (.0680, .1130, -.0750), (.0880, .0930, -.0800), (.1000, .0700, -.0870), (.1060, .0370, -.0965),
             (.1040, .0420, -.1035), (.0950, .0720, -.1055), (.0740, .1000, -.1060), (.0400, .1230, -.1065), (0, .1310, -.1068)]
