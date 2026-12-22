@@ -144,7 +144,7 @@ button { background: none; border: 0; padding: 0; cursor: pointer; text-align: i
 .row.on .step:hover { background: rgb(0 0 0 / 0.16); }
 @keyframes wipe { from { transform: scaleX(0.86); opacity: 0; } }
 
-.status { margin-top: 14px; font-size: 14px; line-height: 1.45; color: var(--ink-2); max-width: 34ch; }
+.status { --lines: 5; margin-top: 14px; font-size: 14px; line-height: 1.45; color: var(--ink-2); max-width: 36ch; overflow: hidden; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: var(--lines); }
 .status strong { color: var(--ink); font-weight: 600; }
 
 /* the side that is not being edited steps back */
@@ -231,7 +231,7 @@ button { background: none; border: 0; padding: 0; cursor: pointer; text-align: i
 .player input:hover { border-color: var(--ink-2); }
 .player input:focus { outline: none; border-bottom: 3px solid var(--accent); }
 .player .number { width: 76px; }
-.player .plate { width: clamp(180px, 20vw, 300px); }
+.player .plate { width: clamp(160px, 15vw, 320px); }
 .choice { display: flex; flex-wrap: wrap; gap: 2px 18px; }
 .choice button { height: 32px; color: var(--ink-2); font-weight: 500; white-space: nowrap; }
 .choice button:hover { color: var(--ink); }
@@ -346,8 +346,11 @@ dialog { color: inherit; border: 0; padding: 0; background: var(--bg); }
   .who { margin-top: 8px; }
   .side .teams.teams { margin-top: 2px; }
   .rows { margin-top: 6px; }
-  .status { margin-top: 10px; }
+  .status { margin-top: 10px; --lines: 4; }
   .modes button::after { bottom: 11px; }
+}
+@media (max-height: 760px) and (min-width: 960px) {
+  .status { --lines: 2; margin-top: 8px; line-height: 1.35; }
 }
 @media (max-height: 640px) and (min-width: 960px) {
   :root { --row: 31px; --shot: 76px; --name: 60px; }
@@ -380,7 +383,7 @@ dialog { color: inherit; border: 0; padding: 0; background: var(--bg); }
   .name { align-self: start; margin: 0; }
   .teams { margin: 0 -10px 0 0; }
   .teams .step { width: 44px; height: 44px; }
-  .status { grid-column: 1 / -1; margin-top: 6px; max-width: none; font-size: 13px; }
+  .status { grid-column: 1 / -1; margin-top: 6px; max-width: none; font-size: 13px; --lines: 2; }
 
   [data-mode="matchup"] .side { width: 50%; right: auto; grid-template-columns: 1fr; --name: 44px; --reach: calc(50vw - 28px); }
   [data-mode="matchup"] .side[data-side="1"] { left: 50%; }

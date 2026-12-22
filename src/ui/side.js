@@ -60,6 +60,7 @@ export function createSide(i, act) {
     }
     setText(statusLabel, `${st.label}.`);
     setText(statusDetail, st.detail);
+    status.title = st.detail;     // long notes are cut short on small screens
   }
   return { el, update };
 }

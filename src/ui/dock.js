@@ -49,7 +49,7 @@ export function createDock(act) {
       const note = slot.key === 'look'
         ? (lookStatus(item) === 'announced' && item.debut ? `Debuts ${fmtDate(item.debut)}` : '')
         : isUpcoming(item) ? `Debuts ${fmtDate(item.debut)}` : item.tag || '';
-      return h('button', { class: 'tile', type: 'button', role: 'radio', 'data-id': itemId(slot.key, item), onclick: () => act.choose(k) },
+      return h('button', { class: 'tile', type: 'button', role: 'radio', title: item.name, 'data-id': itemId(slot.key, item), onclick: () => act.choose(k) },
         h('span', { class: 'shot' }, canvas), h('span', { class: 'tile-name', text: item.name }), note && h('span', { class: 'tile-note', text: note }));
     });
     rail.className = `rail options ${slot.key === 'look' ? 'looks' : 'pieces'}`;
@@ -118,6 +118,13 @@ export function createDock(act) {
     const to = tabs.children[(k + d + SLOTS.length) % SLOTS.length];
     to.click(); to.focus();
   });
+
+  // A mouse wheel scrolls the rail sideways
+  rail.addEventListener('wheel', (e) => {
+    if (rail.scrollWidth <= rail.clientWidth || Math.abs(e.deltaX) > Math.abs(e.deltaY)) return;
+    e.preventDefault();
+    rail.scrollLeft += e.deltaY;
+  }, { passive: false });
 
   // Scroll within the rail only; scrollIntoView would also move the page
   function reveal(tile, smooth) {
