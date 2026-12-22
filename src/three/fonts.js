@@ -80,7 +80,7 @@ const LETTERS = {
   block: 'plate', blockRound: 'plate', square: 'squareSans', chamfer: 'squareSans', titans: 'angular', chiefs: 'plate', cowboys: 'plate', vikings: 'squareBlock', rams: 'roundBlock', chargers: 'italic', angular: 'angular',
   round: 'roundBlock', bengals: 'roundSans', bears: 'roundBlock', futura: 'futuraCond', steelers: 'futuraCond', eagles: 'squareSans', ravens: 'plate', italic: 'italic',
   // AFC East + AFC North team styles
-  jets: 'squareBlock', gotham: 'roundBlock',
+  octagon: 'plate', jets: 'squareBlock', gotham: 'roundBlock',
   dolphins: 'dolphinsPlate',
   patriots: 'plate', browns: 'squareSans',
 

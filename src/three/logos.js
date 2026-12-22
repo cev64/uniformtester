@@ -12,6 +12,8 @@ import { cpuCanvas, alphaOf, signedDistance, grow, maskCanvas } from './sdf.js';
 //                                     don't touch the mark's outer rim), e.g. the star in the Texans bull
 //   .../#hex | .../#hex:0.03          then an outline round the result, its width a fraction of the
 //                                     mark's longer side (default 0.03); repeat for a second, outer line
+//   .../#hex:0.01:0.012               a copy of the mark in that colour behind it, moved right and down by those
+//                                     fractions of the longer side (offset shadow, e.g. the Dolphins' MIAMI)
 // Objects work too: { img: KEY, recolor: { '#from': '#to' }, tint, outline: ['#hex', fraction] }
 // (outline may also be a list of such pairs, inner line first); logoKey() turns one into its key.
 
@@ -150,6 +152,19 @@ function recolour(ctx, W, H, swaps) {
   ctx.putImageData(img, 0, 0);
 }
 
+// Artwork over a flat copy of itself in one colour, moved by dx, dy (fractions of the longer side)
+function offsetShadow(src, [c, dx, dy]) {
+  const side = Math.max(src.width, src.height), k = side < 1024 ? 1024 / side : 1, w = Math.round(src.width * k), h = Math.round(src.height * k);
+  const ox = dx * side * k, oy = dy * side * k, W = Math.ceil(w + Math.abs(ox)), H = Math.ceil(h + Math.abs(oy));
+  const out = cpuCanvas(W, H), ctx = out.getContext('2d');
+  ctx.imageSmoothingQuality = 'high';
+  ctx.drawImage(src, Math.max(0, ox), Math.max(0, oy), w, h);
+  ctx.globalCompositeOperation = 'source-in'; ctx.fillStyle = c; ctx.fillRect(0, 0, W, H);
+  ctx.globalCompositeOperation = 'source-over';
+  ctx.drawImage(src, Math.max(0, -ox), Math.max(0, -oy), w, h);
+  return out;
+}
+
 // Artwork with lines grown round its silhouette; the canvas gets just enough margin for them.
 function outlined(src, lines) {
   const side = Math.max(src.width, src.height);
@@ -176,7 +191,9 @@ function outlined(src, lines) {
 
 export function paintLogoSpec(image, spec) {
   const [colour, ...rest] = spec.split('/');
-  const lines = rest.map((s) => { const [c, w] = s.split(':'); return [c, w ? Number(w) : OUTLINE_W]; });
+  const parts = rest.map((s) => s.split(':'));
+  const lines = parts.filter((q) => q.length < 3).map(([c, w]) => [c, w ? Number(w) : OUTLINE_W]);
+  const shadow = parts.find((q) => q.length > 2);
   let c = cpuCanvas(image.width, image.height);
   const ctx = c.getContext('2d');
   ctx.drawImage(image, 0, 0);
@@ -187,6 +204,7 @@ export function paintLogoSpec(image, spec) {
     ctx.fillRect(0, 0, c.width, c.height);
   }
   if (lines.length) c = outlined(c, lines);
+  if (shadow) c = offsetShadow(c, [shadow[0], Number(shadow[1]), Number(shadow[2])]);
   return c;
 }
 

@@ -16,7 +16,7 @@ for (const t of TEAMS) {
   const walk = (o) => {
     if (!o || typeof o !== 'object') return;
     for (const [k, v] of Object.entries(o)) {
-      if (typeof v === 'string' && (k === 'img' || /Logo$/.test(k))) {
+      if (typeof v === 'string' && (k === 'img' || k === 'left' || /Logo$/.test(k))) {
         const file = v.split('@')[0];
         if (!fs.existsSync(new URL(`public/logos/${file}.png`, root))) problems.push(`${t.id}: no logo file for ${k} "${v}"`);
       } else walk(v);

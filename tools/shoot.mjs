@@ -61,6 +61,10 @@ const VIEWS = {
   backclose: { theta: Math.PI + 0.25, phi: 1.5, r: 1.0, target: [0, 1.45, 0] },
   side3: { theta: 1.0, phi: 1.4, r: 3.2, target: [0, 1.2, 0] },
   sideL: { theta: Math.PI / 2, phi: 1.45, r: 1.5, target: [0.1, 1.4, 0] },
+  // lower legs: sock, pants hem and ankle
+  legs: { theta: 0.35, phi: 1.5, r: 1.5, target: [0, 0.33, 0] },
+  legside: { theta: Math.PI / 2, phi: 1.5, r: 1.5, target: [0.1, 0.33, 0] },
+  legback: { theta: Math.PI, phi: 1.5, r: 1.5, target: [0, 0.33, 0] },
   neckfront: { theta: 0, phi: 1.45, r: 1.0, target: [0, 1.5, 0] },
   armpitR: { theta: -0.75, phi: 1.45, r: 0.9, target: [-0.2, 1.38, 0.05] },
   armpitL: { theta: 0.75, phi: 1.45, r: 0.9, target: [0.2, 1.38, 0.05] },
