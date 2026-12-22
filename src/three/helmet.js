@@ -241,11 +241,16 @@ class ShellPainter {
   }
 }
 
-// Tiger stripes, one side: [a at the centre line, half-width there, sweep back
-// (degrees by the tip), length (degrees down the side), wobble]
+// Tiger stripes, one side, traced on the shell: the front edge from the centre line
+// down to the point, then the back edge up again. Points are degrees from the crown
+// [sideways, forward]; the other side mirrors them.
 const TIGER = [
-  [84, 5.0, 14, 60, 1.0], [62, 7.0, 24, 74, -1.4], [38, 7.5, 24, 82, 1.6], [13, 7.5, 20, 78, -1.6],
-  [-12, 7.5, 16, 84, 1.6], [-37, 7.5, 12, 76, -1.6], [-62, 7.5, 6, 82, 1.4], [-87, 6.5, 2, 68, -1.2], [-111, 5, 0, 60, 1],
+  [[[0, 78], [19, 74.8], [36.5, 71.8], [47, 69.1], [57, 67.2], [66, 66.3], [75.5, 64]], [[68, 62.6], [61.5, 62], [53.7, 62.4], [44.2, 63.2], [35.2, 64], [22, 65.2], [0, 66]]],
+  [[[0, 56], [10.5, 53.8], [24.7, 49.8], [32.7, 47.5], [42.2, 46], [51.3, 45.6], [59.3, 46.2], [68.7, 47.8], [80, 51.4]], [[74.6, 42.8], [65.4, 39.4], [56.6, 38.2], [47.5, 38], [38.4, 39], [27.6, 41.8], [14.5, 46.2], [0, 48]]],
+  [[[0, 34], [9, 33.3], [18.7, 31.4], [30.8, 27.3], [40.4, 24.5], [51.1, 22.7], [61.9, 21.8], [73.2, 21.4], [83, 22.4]], [[78.5, 17], [70.3, 13.6], [62, 12.1], [50.8, 12], [41.2, 13.4], [32.2, 16], [20.1, 19.4], [9, 20.8], [0, 21]]],
+  [[[0, 2.5], [13.6, 0], [24, -3.8], [39.3, -7.4], [52.2, -10.8], [63.8, -14.4], [76, -18.4], [87, -22.2], [99.5, -25], [110.4, -23], [121, -14]], [[111.6, -31.6], [99.5, -43], [86.2, -47.5], [77, -42], [69, -34.8], [59.7, -27.6], [49.8, -21.2], [38.1, -15.6], [24.5, -11], [13, -7], [0, -5]]],
+  [[[0, -25], [14, -26.4], [25.9, -33], [38, -44], [52, -57], [66, -66], [80, -70.5], [94, -67.5]], [[84, -77.5], [68, -80], [50, -73], [36, -61], [23, -47], [11, -39], [0, -37]]],
+  [[[0, -58], [14, -61], [27, -71], [40, -84], [55, -95]], [[38, -98], [24, -88], [11, -77], [0, -74]]],
 ];
 
 const PATTERNS = {
@@ -271,17 +276,15 @@ const PATTERNS = {
     }
   },
   tiger(P, g) {
-    for (const [a0, w, sweep, len, wob] of TIGER) {
+    for (const [front, back] of TIGER) {
       for (const s of [1, -1]) {
-        const F = [], B = [];
-        for (let i = 0; i <= 26; i++) {
-          const t = i / 26;
-          const mid = a0 - sweep * t ** 1.5 + wob * 2.2 * Math.sin(t * 5.2);
-          // full at the centre, a slight belly, then a long point
-          const h = (w * (1 - t) ** 0.72 * (0.82 + 0.34 * Math.sin(Math.min(1, t * 1.7) * Math.PI))) / Math.max(0.42, Math.cos(len * t * RAD));
-          F.push([mid + h, s * (len * t - 0.4)]); B.push([mid - h, s * (len * t - 0.4)]);
-        }
-        P.poly(g, [...F, ...B.reverse()]);
+        const at = ([x, y]) => new THREE.Vector2(P.S / 2 + s * x * P.k, P.S / 2 - y * P.k);
+        const edge = (pts) => new THREE.SplineCurve(pts.map(at)).getPoints(pts.length * 6);
+        const tip = front[front.length - 1];
+        g.beginPath();
+        [...edge(front), ...edge([tip, ...back])].forEach((p, i) => (i ? g.lineTo(p.x, p.y) : g.moveTo(p.x, p.y)));
+        g.lineTo(P.S / 2 - s, at(back[back.length - 1]).y); g.lineTo(P.S / 2 - s, at(front[0]).y);   // no seam
+        g.closePath();
         g.fill();
       }
     }
@@ -711,7 +714,7 @@ export class Helmet {
   // Wrap a w x h metre film around `at`. Every shell vertex gets the film
   // coordinate of its distance from the centre along the surface, so marks keep
   // their size and shape over the curve instead of being projected flat.
-  decal(at, w, h, texture, film, flip = false) {
+  decal(at, w, h, texture, film, flip = false, turn = 0) {
     if (!at || !texture) return;
     const tex = vinyl(texture);
     if (tex !== texture) {                               // the padded canvas is a little larger
@@ -731,6 +734,7 @@ export class Helmet {
     if (!n.lengthSq()) n.copy(at);
     n.normalize();
     const X = new THREE.Vector3(0, 1, 0).cross(n).normalize(), Y = new THREE.Vector3().crossVectors(n, X);
+    if (turn) { X.applyAxisAngle(n, turn * RAD); Y.applyAxisAngle(n, turn * RAD); }
     const mat = new THREE.MeshPhysicalMaterial({
       map: tex, transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -3, polygonOffsetUnits: -3, ...film,
     });
