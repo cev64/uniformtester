@@ -18,7 +18,7 @@ import { signedDistance, grow, cpuCanvas, alphaOf, maskCanvas } from './sdf.js';
 // W: digit width, th / tv: horizontal / vertical stroke, m: waist height,
 // hook: terminal length on 2 3 5 6 9, ro / ri: outer / counter corner radius,
 // rt: terminal corner radius, cut: 'round' | 'chamfer', slant (x per y),
-// one: { flag, base, bw? (foot width, default tv + 0.2) }, four: 'closed' | 'open', seven: 'diag' | 'stem',
+// one: { flag, base, bw? (foot width, default tv + 0.2) }, four: 'closed' | 'open', seven: 'diag' | 'stem' | 'foot' (bends to an upright stem on a foot),
 // notch: waist notches on 3 and 8, gap: spacing between digits.
 // Opt-in (default off): waist: corner radius where the two bowls of 3 and 8 meet (builds them as two
 // stacked bowls, pinched at the waist); topIn: the upper bowl of 3 and 8 is this much narrower on each
@@ -27,6 +27,22 @@ import { signedDistance, grow, cpuCanvas, alphaOf, maskCanvas } from './sdf.js';
 const BASE = {
   W: 0.6, th: 0.165, tv: 0.19, m: 0.53, hook: 0.2, ro: 0.1, ri: 0.04, rt: 0.02, cut: 'round',
   slant: 0, one: { flag: 0.16, base: true }, four: 'closed', seven: 'diag', notch: 0.35, gap: 0.08, twoWaist: 0.44,
+};
+
+// Titans Music City: the white neon tubes down the middle of each stroke, as on the 2026 game jerseys. One path a
+// tube, in digit heights from the foot of the digit, y up.
+const OVER = 'C.105 .826 .174 .895 .26 .895C.346 .895 .415 .826 .415 .74', UNDER = 'C.415 .174 .346 .105 .275 .105';
+const NEON = {
+  0: ['M.245 .105C.174 .105 .105 .174 .105 .26V.74' + OVER + 'V.26' + UNDER],
+  1: ['M.09 .8C.15 .8 .2 .83 .225 .895V.2', 'M.1 .105H.36'],
+  2: ['M.105 .74' + OVER + 'V.5C.415 .42 .37 .41 .31 .36L.15 .235', 'M.18 .105H.42'],
+  3: ['M.105 .74' + OVER + 'V.68C.415 .6 .36 .53 .27 .53', 'M.2 .47H.27C.36 .47 .415 .4 .415 .32V.26C.415 .174 .346 .105 .26 .105C.174 .105 .105 .174 .105 .24'],
+  4: ['M.3 .895L.105 .4V.3H.44', 'M.36 .66V.09'],
+  5: ['M.4 .895H.105V.52', 'M.115 .47C.17 .55 .415 .6 .415 .4V.26C.415 .174 .346 .105 .26 .105C.174 .105 .105 .174 .105 .24'],
+  6: ['M.245 .105C.174 .105 .105 .174 .105 .26V.74' + OVER, 'M.13 .45C.17 .51 .21 .53 .26 .53C.35 .53 .415 .47 .415 .38V.26' + UNDER],
+  7: ['M.1 .895H.415V.74C.415 .56 .26 .5 .26 .3V.1'],
+  8: ['M.17 .55C.12 .58 .105 .63 .105 .7V.74' + OVER + 'V.7C.415 .52 .105 .52 .105 .32V.26C.105 .174 .174 .105 .245 .105', 'M.35 .47C.4 .43 .415 .38 .415 .32V.26' + UNDER],
+  9: ['M.275 .895C.346 .895 .415 .826 .415 .74V.26C.415 .174 .346 .105 .26 .105C.174 .105 .105 .174 .105 .26', 'M.39 .55C.35 .49 .31 .47 .26 .47C.17 .47 .105 .53 .105 .62V.74C.105 .826 .174 .895 .245 .895'],
 };
 
 // Digit widths (W) of chiefs, chargers, cowboys, eagles, dolphins, browns, texans, lions, giants, falcons, saints,
@@ -51,7 +67,7 @@ export const NUMERAL_STYLES = {
   // Rams 2020s: heavy rounded set with a slight lean
   rams: { W: 0.56, th: 0.2, tv: 0.23, ro: 0.22, ri: 0.1, rt: 0.06, slant: 0.07, one: { flag: 0.17, base: false } },
   // Titans 2026 (Oilers lineage): octagonal block, based 1
-  titans: { cut: 'chamfer', ro: 0.12, ri: 0.05, rt: 0.02, one: { flag: 0.16, base: true } },
+  titans: { cut: 'chamfer', ro: 0.12, ri: 0.05, rt: 0.02, one: { flag: 0.16, base: true }, seven: 'foot' },
   // Round block: big round bowls, rounded terminals (Dolphins, Chargers, Bengals)
   round: { ro: 0.27, ri: 0.13, rt: 0.07, th: 0.2, tv: 0.21, one: { flag: 0.15, base: false } },
   // Bengals: tall, narrow, oval bowls
@@ -97,7 +113,7 @@ export const NUMERAL_STYLES = {
   // Jaguars: squared counters inside clipped outer corners, flagged 1 without a foot
   jaguars: { cut: 'chamfer', W: 0.54, ro: 0.12, ri: 0.0, rt: 0.01, th: 0.17, tv: 0.19, gap: 0.06, one: { flag: 0.12, base: false }, seven: 'stem' },
   // Titans Rivalries (Music City): rounded neon-tube numerals with a white inline stripe in every stroke
-  titansNeon: { W: 0.52, th: 0.21, tv: 0.21, ro: 0.26, ri: 0.13, rt: 0.07, notch: 0, one: { flag: 0.14, base: true }, inline: { c: '#FFFFFF', d: 0.09 } },
+  titansNeon: { W: 0.52, th: 0.21, tv: 0.21, ro: 0.26, ri: 0.13, rt: 0.07, notch: 0, one: { flag: 0.14, base: true }, seven: 'foot', inline: { c: '#FFFFFF', w: 0.03, paths: NEON } },
   // Texans 2024+: very heavy block, the 0 has a diagonal cut top-left and a rounded bottom-right corner, flagged 1 without a foot
   texans: { cut: 'chamfer', W: 0.6, th: 0.22, tv: 0.225, ro: 0.1, ri: 0.0, rt: 0.02, notch: 0.4, gap: 0.1, one: { flag: 0.22, base: false }, zero: 'texans' },
   // Texans Rivalries: the same heavy block cut square, no clipped corners
@@ -258,7 +274,7 @@ function digit(d, S) {
       add(R(sx, 0, tv, 1, [rt, rt, rt, rt]));
       add(R(0, cb, W, th, [0, rt, rt, rt]));
       if (S.four === 'open') add(R(0, cb, tv, 1 - cb, [rt, rt, 0, 0]));
-      else add(poly([[sx, 1], [sx + tv, 1], [tv * 1.3, cb + th - 0.005], [0, cb + th - 0.005], [0, cb + th + 0.04]]));
+      else add(poly([[sx, 1], [sx + tv - rt, 1], [tv * 1.3, cb + th - 0.005], [0, cb + th - 0.005], [0, cb + th + 0.04]]));
       break;
     }
     case '5':
@@ -278,7 +294,12 @@ function digit(d, S) {
     case '7':
       add(R(0, 1 - th, W, th, [rt, rt, 0, rt]));
       if (S.seven === 'stem') add(poly([[W - tv, 1 - th], [W, 1 - th], [W * 0.62 + tv, 0], [W * 0.62, 0]]));
-      else add(poly([[W - tv * 1.1, 1 - th + 0.005], [W, 1 - th + 0.005], [W, 1 - th - 0.05], [W * 0.34 + tv * 1.12, 0], [W * 0.34, 0]]));
+      else if (S.seven === 'foot') {
+        const a = W * 0.42;
+        add(R(0, 1 - th - 0.09, tv * 0.62, 0.1, [0, 0, 0, rt]));
+        add(poly([[W - tv * 1.05, 1 - th + 0.005], [W, 1 - th + 0.005], [W, 1 - th - 0.06], [a + tv, 0.44], [a + tv, 0], [a, 0], [a, 0.4]]));
+        add(rect(a - 0.06, 0, tv + 0.12, 0.13));
+      } else add(poly([[W - tv * 1.1, 1 - th + 0.005], [W, 1 - th + 0.005], [W, 1 - th - 0.05], [W * 0.34 + tv * 1.12, 0], [W * 0.34, 0]]));
       break;
     case '8':
       body();
@@ -489,13 +510,22 @@ export function numeralLayers(text, colors, styleKey, { o1 = 0.05, o2 = 0.045, s
   const layers = [];
   const aOuter = sd ? grow(sd, w1 + w2) : a0;
   if (shadow) {
-    const a = new Float32Array(W * H);
     const dx = Math.round(sh.dx), dy = Math.round(sh.dy);
-    for (let y = 0; y < H; y++) for (let xx = 0; xx < W; xx++) {
-      const sx = xx - dx, sy = y - dy;
-      if (sx >= 0 && sy >= 0 && sx < W && sy < H) a[y * W + xx] = aOuter[sy * W + sx];
-    }
-    layers.push({ alpha: a, mask: maskCanvas(a, W, H), color: shadow.color });
+    const shift = (from) => {
+      const a = new Float32Array(W * H);
+      for (let y = 0; y < H; y++) for (let xx = 0; xx < W; xx++) {
+        const sx = xx - dx, sy = y - dy;
+        if (sx >= 0 && sy >= 0 && sx < W && sy < H) a[y * W + xx] = from[sy * W + sx];
+      }
+      return a;
+    };
+    const a = shift(aOuter);
+    if (shadow.edge) {
+      // a hairline round the shadow (Titans Music City): the edge colour under a slightly smaller copy
+      layers.push({ alpha: a, mask: maskCanvas(a, W, H), color: shadow.edge });
+      const inner = shift(grow(sd, w1 + w2 - (shadow.edgeW ?? 0.012) * px));
+      layers.push({ alpha: inner, mask: maskCanvas(inner, W, H), color: shadow.color });
+    } else layers.push({ alpha: a, mask: maskCanvas(a, W, H), color: shadow.color });
   }
   // grown layers' distance fields are the face's, offset (exact for a dilation)
   const offset = (r) => { const o = new Float32Array(W * H); for (let i = 0; i < W * H; i++) o[i] = sd[i] - r; return o; };
@@ -503,10 +533,20 @@ export function numeralLayers(text, colors, styleKey, { o1 = 0.05, o2 = 0.045, s
   if (w1) { const a = grow(sd, w1); layers.push({ alpha: a, sd: offset(w1), mask: maskCanvas(a, W, H), color: c1 }); }
   const face = tint(mask, fill);
   if (S.inline) {
-    // neon-tube numerals: a thin inline stripe down the middle of every stroke (the face eroded by d)
-    const hex = S.inline.c.replace('#', '');
-    const rgb = [0, 2, 4].map((i) => parseInt(hex.slice(i, i + 2), 16));
-    face.getContext('2d').drawImage(maskCanvas(grow(sd, -S.inline.d * px), W, H, rgb), 0, 0);
+    // neon-tube numerals: a line of even width w along the middle of each stroke, one path a tube
+    const g = face.getContext('2d');
+    g.globalCompositeOperation = 'source-atop';
+    g.strokeStyle = S.inline.c; g.lineCap = g.lineJoin = 'round';
+    x = pad + (S.slant < 0 ? slantPad : 0);
+    [...String(text)].forEach((ch) => {
+      const D = digit(ch, S);
+      if (!D) return;
+      g.save();
+      g.translate(x, pad + px); g.scale(px, -px); g.lineWidth = S.inline.w;
+      for (const d of S.inline.paths[ch] || []) g.stroke(new Path2D(d));
+      g.restore();
+      x += (D.width + S.gap) * px;
+    });
   }
   if (fillPattern) fillPattern(face.getContext('2d'), W, H, px, sd);
   layers.push({ alpha: a0, sd, mask, color: fill, face });

@@ -312,7 +312,7 @@ export class Player {
     const socks = team.socks.find((x) => x.id === sel.s) || team.socks[0];
 
     // Logos load asynchronously; fetch them before tearing down the current look
-    const logoKeys = [jersey.chestLogo, jersey.sleeveLogo, jersey.centerLogo, jersey.shoulder?.img, jersey.word?.img, pants.hipLogo, 'NFL_shield',
+    const logoKeys = [jersey.chestLogo, jersey.sleeveLogo, jersey.centerLogo, jersey.shoulder?.img, jersey.seamArt?.img, jersey.word?.img, pants.hipLogo, 'NFL_shield',
       ...[jersey.neckTag, jersey.chestPatches].flat().map((q) => q?.img)].map(logoKey).filter(Boolean);
     const logos = Object.fromEntries(await Promise.all(logoKeys.map(async (k) => [k, await loadLogo(k)])));
     await skinTexture((SKIN[player.skin ?? 0] || SKIN[0]).tex, this.aniso).userData.ready;
@@ -325,7 +325,7 @@ export class Player {
     // where the cloth sits on the body, for graphics that follow the armhole or the neck
     this.surface ||= new Surface(this.meshes, meta, this.group);
     m.jersey.map = T(paintTorso(jersey, meta, this.surface));
-    m.sleeve.map = T(paintSleeveTex(jersey, meta, this.surface));
+    m.sleeve.map = T(paintSleeveTex(jersey, meta, this.surface, logos));
     m.pants.map = T(paintPantsTex(pants, meta));
     m.socks.map = T(paintSocksTex(socks, meta));
     {

@@ -430,10 +430,13 @@ export function paintLogo(logo, facing, size = 512) {
     case 'bars': {
       // UCLA shoulder stripes (Colts): parallel bars running front to back over
       // the shoulder. stripes: [[colour|null, width as a fraction of the canvas], ...]
-      // centred left to right, len = fraction of the canvas height, skew = lean (x per y)
+      // centred left to right, len = fraction of the canvas height, skew = lean (x per y); across: true turns them to
+      // run out along the top of the shoulder, moved `off` (fraction of the canvas) toward the neck
       const total = logo.stripes.reduce((a, [, w]) => a + w, 0);
       const len = logo.len ?? 0.9, sk = logo.skew ?? 0;
       let x = -total / 2;
+      ctx.save();
+      if (logo.across) { ctx.translate(cx, cy); ctx.rotate(Math.PI / 2); ctx.translate(-cx, -cy + (logo.off ?? 0) * dirX * S); }
       for (const [col, w] of logo.stripes) {
         if (col) {
           ctx.fillStyle = col;
@@ -445,6 +448,11 @@ export function paintLogo(logo, facing, size = 512) {
         }
         x += w;
       }
+      for (const [dx, dy, r, col] of logo.dots || []) {   // studs: across, down, radius (fractions of the canvas), colour
+        ctx.fillStyle = col;
+        ctx.beginPath(); ctx.arc(cx + (dx * dirX - sk * dy * dirX) * S, cy + dy * S, r * S, 0, Math.PI * 2); ctx.fill();
+      }
+      ctx.restore();
       break;
     }
     case 'peak': {
