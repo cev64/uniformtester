@@ -312,10 +312,9 @@ export class Player {
       const metallic = isMetallicPants(pants), f = PANTS_FINISH[metallic ? 'metallic' : 'cloth'];
       for (const k of ['roughness', 'specularIntensity', 'sheen', 'sheenRoughness']) m.pants[k] = f[k];
       setFabric(m.pants, f);
-      // dyed yarn: the sheen takes the colour of the cloth, lifted toward white
-      // (a fixed grey sheen washed dark pants out and looked like a coating)
+      // neutral here: the shader dyes the sheen with the colour of the cloth at each point (fabric.js)
       const base = new THREE.Color(pants.base);
-      m.pants.sheenColor.copy(base).lerp(new THREE.Color(1, 1, 1), metallic ? 0.55 : 0.3).multiplyScalar(metallic ? 0.7 : 0.5);
+      m.pants.sheenColor.setScalar(metallic ? 0.6 : 0.4 * Math.max(0.35, base.r, base.g, base.b));
     }
     // cloth never reflects all the light: keep whites a touch below 1 so shading reads on them
     for (const k of ['jersey', 'sleeve', 'pants', 'socks']) { m[k].color.set(ALBEDO); m[k].needsUpdate = true; }
@@ -330,10 +329,13 @@ export class Player {
     m.skin.needsUpdate = true;
     const glove = player.gloves === 'white' ? '#F4F4F4' : player.gloves === 'black' ? '#141414' : jersey.base;
     m.glove.color.set(glove);
-    // contrast palm: black under light gloves, the team's light trim or grey under dark ones
-    const lightGlove = luminance(glove) > 0.35;
-    m.glove.userData.u.uPalm.value.set(lightGlove ? '#1b1c1e' : '#8d9096');
-    m.glove.userData.u.uTrim.value.set(lightGlove ? shade(glove, -0.55) : shade(glove, 0.35));
+    // white palm on dark gloves, black on light and bright ones; the pull tab and stitching match it
+    const L = luminance(glove), light = L > 0.35;
+    const accent = L < 0.09 ? '#E9EAEB' : '#101113';
+    const G = m.glove.userData.u;
+    G.uPalm.value.set(accent);
+    G.uTrim.value.set(light ? shade(glove, -0.12) : shade(glove, 0.12));
+    G.uTab.value.set(L > 0.6 ? '#101113' : '#F1F1F1');
     const cleat = player.cleats === 'auto'
       ? (luminance(socks.base) > 0.5 ? '#F2F2F2' : '#151515')
       : player.cleats === 'white' ? '#F2F2F2' : player.cleats === 'black' ? '#151515' : team.colors[0];
@@ -717,6 +719,17 @@ export class Player {
       // drawn patch on the player's left chest (e.g. the Browns' 1946 football)
       const c = paintLogo(jersey.chestPatch, 'right');
       if (c) this.canvasDecal(torso, front(neckY - cly, clx), jersey.chestLogoSize || 0.075, c, { key: JSON.stringify(jersey.chestPatch) });
+    }
+    // swoosh on the back of each glove, reading up the hand from the fingers
+    for (const side of ['L', 'R']) {
+      const h = meta.hands?.[side], glove = this.meshes.glove || [];
+      if (!h || !glove.length) continue;
+      const n = B2T(h.out), f = B2T(h.fingers), at = B2T(h.back);
+      const hit = this.raycast(glove, at.clone().addScaledVector(n, 0.12), n.clone().negate());
+      if (!hit) continue;
+      const c = '#' + this.mats.glove.userData.u.uTab.value.getHexString();
+      const up = new THREE.Vector3().crossVectors(f, n).multiplyScalar(side === 'L' ? 1 : -1);
+      this.canvasDecal(glove, hit, 0.040, swooshCanvas(c, 256, { mirror: side === 'R' }), { style: 'print', up, depth: 0.04, minDot: 0.2, key: `gsw${c}${side}` });
     }
     // Jock tag: the woven label on the front hem, just left of centre (the
     // player's left). A game jersey is tucked, so the tag sits under the pants

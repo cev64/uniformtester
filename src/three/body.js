@@ -33,13 +33,20 @@ const WRAP = THREE.ShaderChunk.lights_physical_pars_fragment.replace(
 
 export function skinMaterial(normalMap) {
   return partMaterial({
-    roughness: 0.56, specularIntensity: 0.55, sheen: 0.2, sheenRoughness: 0.45, sheenColor: new THREE.Color(0.32, 0.16, 0.1),
-    clearcoat: 0.09, clearcoatRoughness: 0.45, normalMap, normalScale: new THREE.Vector2(0.3, 0.3),
+    roughness: 0.66, specularIntensity: 0.42, sheen: 0.12, sheenRoughness: 0.5, sheenColor: new THREE.Color(0.32, 0.16, 0.1),
+    normalMap, normalScale: new THREE.Vector2(0.55, 0.55),
   }, {
     uniforms: { uWrap: { value: new THREE.Vector3(0.38, 0.16, 0.09) } },
-    key: 'skin',
+    key: 'skin2',
     hook: (shader) => {
       shader.fragmentShader = shader.fragmentShader
+        // skin is never evenly oily or evenly coloured: patches of a few centimetres, then a finer mottle
+        .replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>
+	vec2 sk = vNormalMapUv;
+	float skA = texture2D( normalMap, sk * 0.031 ).r + texture2D( normalMap, sk.yx * 0.057 + 0.37 ).g - 1.0;
+	float skB = texture2D( normalMap, sk * 0.19 + 0.11 ).r + texture2D( normalMap, sk.yx * 0.33 ).g - 1.0;
+	roughnessFactor = clamp( roughnessFactor + skA * 0.55 + skB * 0.35, 0.42, 0.95 );
+	diffuseColor.rgb *= vec3( 1.0 ) + skA * vec3( 0.20, 0.26, 0.28 ) + skB * vec3( 0.12, 0.15, 0.16 );`)
         .replace('#include <lights_physical_pars_fragment>', `uniform vec3 uWrap;\n${WRAP}`)
         // skin in the shade of the helmet and collar keeps some red
         .replace('reflectedLight.indirectDiffuse *= vPart.r;', 'reflectedLight.indirectDiffuse *= mix( vec3( 1.0 ), vec3( vPart.r ), vec3( 0.8, 1.0, 1.05 ) );');
@@ -48,27 +55,49 @@ export function skinMaterial(normalMap) {
 }
 
 // ─── gloves ───────────────────────────────────────────────────────────
-// Receiver gloves: knit back, tacky silicone palm in a contrast colour, a cuff
-// with a strap. Part data: g = palm, b = 0 shell, .35 cuff, 1 strap.
+// Receiver gloves: a knit back in the team's colour, a tacky printed palm, a cuff with a strap.
+// Part data: g = 0.5 on the seam between back and palm, more on the palm; b = 0 shell, .35 cuff, .8 strap, 1 tab.
 export function gloveMaterial(knitNormal) {
-  const u = { uPalm: { value: new THREE.Color('#222') }, uTrim: { value: new THREE.Color('#222') } };
-  return partMaterial({ roughness: 0.72, sheen: 0.4, sheenRoughness: 0.5, normalMap: knitNormal, normalScale: new THREE.Vector2(0.4, 0.4) }, {
-    uniforms: u, key: 'glove',
+  const u = { uPalm: { value: new THREE.Color('#111') }, uTrim: { value: new THREE.Color('#222') }, uTab: { value: new THREE.Color('#fff') } };
+  return partMaterial({ roughness: 0.74, sheen: 0.3, sheenRoughness: 0.5, normalMap: knitNormal, normalScale: new THREE.Vector2(0.4, 0.4) }, {
+    uniforms: u, key: 'glove2',
     maps: /* glsl */`
-	float palm = smoothstep( 0.44, 0.56, vPart.g );
-	float strap = smoothstep( 0.8, 0.9, vPart.b );
+	float pw = max( fwidth( vPart.g ) * 0.75, 1e-4 );
+	float shell = 1.0 - step( 0.1, vPart.b );
+	float palm = smoothstep( 0.5 - pw, 0.5 + pw, vPart.g ) * shell;
+	float strap = step( 0.65, vPart.b ), tab = smoothstep( 0.88, 0.92, vPart.b );
+	// distance from the seam in millimetres, from the mask's slope over the surface
+	float slope = length( vec2( dFdx( vPart.g ), dFdy( vPart.g ) ) ) / max( length( vec2( length( dFdx( vViewPosition ) ), length( dFdy( vViewPosition ) ) ) ), 1e-7 );
+	float seamD = ( vPart.g - 0.5 ) / max( slope, 1.0 ) * 1000.0;
+	vec2 mm = vNormalMapUv / 12.0 * 1000.0;
+	float px = max( length( fwidth( mm ) ), 1e-4 );
 	vec3 mapN = texture2D( normalMap, vNormalMapUv * 9.0 ).xyz * 2.0 - 1.0;
-	mapN.xy *= normalScale * ( 1.0 - 0.85 * palm );
-	// the stitched edge where palm and back meet
-	float edge = 1.0 - smoothstep( 0.0, 0.16, abs( vPart.g - 0.5 ) );
+	mapN.xy *= normalScale * ( 1.0 - palm ) * ( 1.0 - 0.5 * strap );
+	// the grip: raised chevrons printed over the palm
+	float gr = abs( fract( ( mm.y + abs( fract( mm.x / 9.0 ) - 0.5 ) * 9.0 ) / 3.2 ) - 0.5 ) * 2.0;
+	float grip = smoothstep( 0.45, 0.62, gr ) * palm * ( 1.0 - smoothstep( 0.5, 1.6, px ) );
 	normal = normalize( tbn * mapN );
-	diffuseColor.rgb = mix( diffuseColor.rgb, uPalm, palm );
-	diffuseColor.rgb = mix( diffuseColor.rgb, uTrim, strap );
-	diffuseColor.rgb *= 1.0 - 0.35 * edge * step( vPart.b, 0.1 );
-	roughnessFactor = mix( roughnessFactor, 0.42, palm );
-	roughnessFactor = mix( roughnessFactor, 0.5, strap );
+	diffuseColor.rgb = mix( diffuseColor.rgb, uPalm * mix( 1.0, 0.80, grip ), palm );
+	diffuseColor.rgb = mix( diffuseColor.rgb, mix( uTrim, uTab, tab ), strap );
+	// overlocked seam: a groove at the join and one row of stitches on the back
+	float vis = ( 1.0 - smoothstep( 0.4, 1.4, px ) ) * shell;
+	diffuseColor.rgb *= 1.0 - 0.55 * ( 1.0 - smoothstep( 0.25, 0.7 + px, abs( seamD ) ) ) * shell;
+	float st = ( 1.0 - smoothstep( 0.22, 0.42, abs( seamD + 1.7 ) ) ) * step( 0.35, fract( ( mm.x + mm.y ) / 2.4 ) ) * vis;
+	diffuseColor.rgb = mix( diffuseColor.rgb, uTab, st * 0.45 );
+	// webbing: stitched border of the strap
+	float se = abs( abs( mm.y ) - 7.8 );
+	diffuseColor.rgb = mix( diffuseColor.rgb, uTab, strap * ( 1.0 - tab ) * ( 1.0 - smoothstep( 0.2, 0.45, se ) ) * step( 0.4, fract( mm.x / 2.2 ) ) * ( 1.0 - smoothstep( 0.4, 1.4, px ) ) * 0.5 );
+	roughnessFactor = mix( roughnessFactor, mix( 0.46, 0.34, grip ), palm );
+	roughnessFactor = mix( roughnessFactor, 0.55, strap );
 `,
-    hook: (shader) => { shader.fragmentShader = shader.fragmentShader.replace('#include <normalmap_pars_fragment>', '#include <normalmap_pars_fragment>\nuniform vec3 uPalm; uniform vec3 uTrim;'); },
+    hook: (shader) => {
+      shader.fragmentShader = shader.fragmentShader
+        .replace('#include <normalmap_pars_fragment>', '#include <normalmap_pars_fragment>\nuniform vec3 uPalm; uniform vec3 uTrim; uniform vec3 uTab;')
+        .replace('#include <lights_physical_fragment>', `#include <lights_physical_fragment>
+	float gl = smoothstep( 0.0, 0.22, dot( diffuseColor.rgb, vec3( 0.2126, 0.7152, 0.0722 ) ) );
+	material.sheenColor *= diffuseColor.rgb * mix( 0.2, 1.0, gl ) * ( 1.0 - palm );
+	material.specularColor *= mix( 0.6, 1.0, gl ); material.specularColorBlended *= mix( 0.6, 1.0, gl );`);
+    },
   });
 }
 

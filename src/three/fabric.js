@@ -300,6 +300,21 @@ export function partShader(shader, pattern = false) {
     .replace('#include <aomap_fragment>', FRAG_AO);
 }
 
+// Dyed yarn: the fuzz of the cloth has the colour of the cloth at that spot. One sheen colour for a whole
+// garment turned black stripes on gold pants brown and lifted black jerseys to charcoal. Dark dye also
+// takes most of the surface reflection.
+const FRAG_DYE = /* glsl */`
+#include <lights_physical_fragment>
+	float dyeL = dot( diffuseColor.rgb, vec3( 0.2126, 0.7152, 0.0722 ) );
+	float dyeK = smoothstep( 0.0, 0.22, dyeL );
+#ifdef USE_SHEEN
+	material.sheenColor *= mix( diffuseColor.rgb / max( max( diffuseColor.r, max( diffuseColor.g, diffuseColor.b ) ), 0.02 ), vec3( 1.0 ), 0.35 ) * mix( 0.10, 1.0, dyeK );
+#endif
+	material.specularColor *= mix( 0.42, 1.0, dyeK );
+	material.specularColorBlended *= mix( 0.42, 1.0, dyeK );
+	material.specularF90 *= mix( 0.35, 1.0, dyeK );
+`;
+
 const FRAG_MAPS = /* glsl */`
 #ifdef USE_NORMALMAP_TANGENTSPACE
 	vec3 mapN = texture2D( normalMap, vNormalMapUv ).xyz * 2.0 - 1.0;
@@ -357,13 +372,14 @@ export function fabricMaterial({
     Object.assign(shader.uniforms, U);
     partShader(shader, !!pattern);
     shader.fragmentShader = shader.fragmentShader
+      .replace('#include <lights_physical_fragment>', FRAG_DYE)
       .replace('#include <normalmap_pars_fragment>', `#include <normalmap_pars_fragment>
 uniform sampler2D uMicroA; uniform sampler2D uMicroB; uniform sampler2D uZone;
 uniform vec2 uCm; uniform vec2 uTile;
 uniform float uMicro; uniform float uCavity; uniform float uAO; uniform float uSmooth; uniform float uSmoothGloss; uniform float uPerfRough;`)
       .replace('#include <normal_fragment_maps>', FRAG_MAPS);
   };
-  mat.customProgramCacheKey = () => (pattern ? 'fabric2p' : 'fabric2');
+  mat.customProgramCacheKey = () => (pattern ? 'fabric3p' : 'fabric3');
   return mat;
 }
 

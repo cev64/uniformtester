@@ -183,10 +183,39 @@ def palm(R, s):
     return (n if n @ curl > 0 else -n), f, x
 
 
+def seg_dist(P, a, b):
+    d = b - a; t = np.clip((P - a) @ d / (d @ d), 0, 1)
+    return np.linalg.norm(P - a - t[:, None] * d, axis=1)
+
+
+def palm_side(R, s, P, N):
+    """how far the surface faces the palm side, -1..1, measured against the bone it lies on, so on a curled
+    finger the line between palm and back runs down the middle of its sides"""
+    J = R.J; g = lambda n, e='head': np.array(J[f'{n}.{s}'][e])
+    pn, fd, xd = palm(R, s); D, M = [], []
+    for f in (2, 3, 4, 5):
+        D.append(seg_dist(P, lerp(R.WR[s], g(f'finger{f}-1'), 0.12), g(f'finger{f}-1'))); M.append(pn)
+        prev = pn
+        for k in (1, 2, 3):
+            a, b = g(f'finger{f}-{k}'), g(f'finger{f}-{k}', 'tail')
+            n = unit(np.cross(unit(b - a), xd)); n = n if n @ prev > 0 else -n
+            D.append(seg_dist(P, a, b)); M.append(n); prev = n
+    tip = g('finger2-2')
+    for k in (1, 2, 3):
+        a, b = g(f'finger1-{k}'), g(f'finger1-{k}', 'tail'); d = unit(b - a)
+        n = unit(tip - (a + b) / 2) + 0.7 * pn; n = unit(n - d * (n @ d))
+        D.append(seg_dist(P, a, b)); M.append(n)
+    D, M = np.array(D), np.array(M)
+    w = np.exp(-(D - D.min(0)) / 0.0035); w /= w.sum(0)
+    n = w.T @ M; n /= np.maximum(np.linalg.norm(n, axis=1, keepdims=True), 1e-9)
+    return np.einsum('ij,ij->i', N, n)
+
+
 def gloves(R, B):
-    """receiver gloves: a skin-tight shell with a tacky palm and a wrist cuff closed by a strap"""
+    """receiver gloves: a skin-tight shell with a tacky palm and a wrist cuff closed by a strap.
+    Masks: g = 0.5 on the palm's edge, more on the palm; b = .35 cuff, .8 strap, 1 the strap's pull tab"""
     out = []
-    V, Q, A, N = hi_body(B, 1)
+    V, Q, A, N = hi_body(B, 2)
     for s, sg in SG.items():
         ax, a, b = arm_frame(R, s); pn, fd, xd = palm(R, s)
         side = V[:, 0] * sg > 0
@@ -196,11 +225,16 @@ def gloves(R, B):
         used, inv = np.unique(f, return_inverse=True); f = inv.reshape(-1, 4)
         P = V[used]; n0 = N[used]
         # the nails and tendons disappear under the glove
-        P = pc.smooth(P, f, 3, 0.5, mu=-0.4) + n0 * 0.0014
+        P = pc.smooth(P, f, 8, 0.5, mu=-0.42) + n0 * 0.0014
         n = pc.normals(P, f)
         along = (P - R.WR[s]) @ fd; across = (P - R.WR[s]) @ xd
-        pm = ss(-0.05, 0.3, n @ pn) * ss(0.012, 0.022, along)
-        out.append(dict(name='glove', material='glove', P=P, N=n, uv=np.stack([across, along], 1) * 12, T=quad_t(f), mask=(pm, 0 * pm)))
+        ptr, adj = pc.neighbours(f, len(P)); row = np.repeat(np.arange(len(P)), np.diff(ptr))
+        nn = pc.normals(pc.smooth(P, f, 6, 0.5), f)
+        pm = np.minimum(palm_side(R, s, P, nn) - 0.08, (along - 0.014) * 22)
+        for _ in range(10):
+            pm = 0.35 * pm + 0.65 * np.bincount(row, pm[adj], len(P)) / np.maximum(np.diff(ptr), 1)
+        out.append(dict(name='glove', material='glove', P=P, N=n, uv=np.stack([across, along], 1) * 12, T=quad_t(f),
+                        mask=(np.clip(0.5 + 0.5 * pm, 0, 1), 0 * pm)))
         # cuff
         fld = arm_field(R, B, s)
         ts = [-0.0385, -0.0405, -0.0412, -0.0405, -0.0385, -0.034, -0.026, -0.018, -0.010, -0.002, 0.005, 0.0075, 0.008]
@@ -210,44 +244,63 @@ def gloves(R, B):
         M = G.shape[1]; uu = np.tile(np.arange(M) / M * 2.4, (len(ts), 1)); vv = np.tile(np.array(ts)[:, None] * 12, (1, M))
         out.append(dict(name='glove', material='glove', P=C, N=pc.normals(C, q), uv=np.stack([uu, vv], -1).reshape(-1, 2), T=quad_t(q),
                         mask=(0 * C[:, 0], 0 * C[:, 0] + 0.35)))
-        # the strap: pulled across the inside of the wrist and stuck down on the back of the hand side
-        back = math.atan2(-pn @ b, -pn @ a)
-        n_a, n_t = 44, 9
-        an = np.linspace(-1.9, 0.95, n_a); tt = np.linspace(-1, 1, n_t)
-        S = np.empty((n_t, n_a, 3)); h_ = np.empty((n_t, n_a))
+        # the strap: 2 cm of webbing out of the cuff at the inside of the wrist, round the thumb side and
+        # stuck down flat on the back, ending in a rounded tab
+        back = math.atan2(-pn @ b, -pn @ a); mid = -0.0195; half = 0.0098; rad = 0.031
+        a0, a1 = -2.75, 0.55
+        an = np.concatenate([np.linspace(a0, a1 - 0.36, 34), a1 - 0.36 * (1 - np.linspace(0, 1, 15)[1:]) ** 1.6])
+        tt = np.array([-1, -0.985, -0.93, -0.8, -0.4, 0, 0.4, 0.8, 0.93, 0.985, 1])
+        S = np.empty((len(tt), len(an), 3))
         for i, q_ in enumerate(an):
-            tip = ss(0.95, 0.55, q_) ** 0.5 * ss(-1.9, -1.6, q_) ** 0.5
-            w = 0.0098 * max(0.25, tip)
+            e = np.clip(1 - (a1 - q_) * rad / 0.0085, 0, 1)                # into the rounded end
+            w = half * (1 - e ** 2.6) ** (1 / 2.6)
+            rim = min(1.0, (a1 - q_) * rad / 0.0011)
+            x = ((back + sg * q_ - th[0]) % (2 * np.pi)) / (2 * np.pi) * M; i0 = int(x) % M; fr_ = x - int(x)
             for j, k in enumerate(tt):
-                edge = min(1, (1 - abs(k)) * 4) * min(1, (0.95 - q_) * 12, (q_ + 1.9) * 12)
-                x = np.interp((back + sg * q_ - th[0]) % (2 * np.pi), np.arange(M + 1) / M * 2 * np.pi, np.arange(M + 1))
-                i0 = int(x) % M; fr_ = x - int(x)
-                tq = -0.0215 + k * w
-                col = lambda c: np.array([np.interp(tq, ts[4:11], G[4:11, c, e]) for e in range(3)])
+                tq = mid + k * w
+                col = lambda c: np.array([np.interp(tq, ts[4:11], G[4:11, c, e_]) for e_ in range(3)])
                 p = lerp(col(i0), col((i0 + 1) % M), fr_)
-                S[j, i] = p + unit(p - (R.WR[s] + ax * tq)) * (0.0001 + 0.0016 * max(0, edge) ** 0.5)
-        q = grid(S); C2 = S.reshape(-1, 3); q = outward(C2, q, np.repeat(R.WR[s][None] + ax * -0.0215, len(C2), 0))
-        uv = np.stack([np.tile(an / 6 * 2.4, (n_t, 1)), np.tile(tt[:, None] * 0.12, (1, n_a))], -1).reshape(-1, 2)
-        out.append(dict(name='glove', material='glove', P=C2, N=pc.normals(C2, q), uv=uv, T=quad_t(q), mask=(0 * C2[:, 0], 0 * C2[:, 0] + 1)))
+                h = 0.0019 * min(rim, 1 if w < 1e-6 else min(1.0, (1 - abs(k)) * w / 0.0008)) ** 0.5
+                S[j, i] = p + unit(p - (R.WR[s] + ax * tq)) * (h - 0.0001)
+        q = grid(S); C2 = S.reshape(-1, 3); q = outward(C2, q, np.repeat(R.WR[s][None] + ax * mid, len(C2), 0))
+        ar = V_area(C2, q); q = q[ar > 1e-11]
+        uv = np.stack([np.tile(an * rad * 12, (len(tt), 1)), np.tile(tt[:, None] * half * 12, (1, len(an)))], -1).reshape(-1, 2)
+        tab = np.tile(np.where((a1 - an) * rad < 0.0125, 1.0, 0.8), len(tt))
+        out.append(dict(name='glove', material='glove', P=C2, N=pc.normals(C2, q), uv=uv, T=quad_t(q), mask=(0 * C2[:, 0], tab)))
     return out
 
 
+def V_area(V, Q):
+    a = V[Q]
+    return np.linalg.norm(np.cross(a[:, 2] - a[:, 0], a[:, 3] - a[:, 1]), axis=1)
+
+
+def hand_back(R, B, s):
+    """the middle of the back of the hand, its outward direction and the direction of the fingers"""
+    pn, fd, xd = palm(R, s); k = np.array(R.J[f'finger3-1.{s}']['head'])
+    return lerp(R.WR[s], k, 0.62), -pn, fd
+
+
 def wristbands(R, field, B):
-    """terry sweatbands, 5.5 cm, rounded at the edges"""
-    out = []
+    """terry sweatbands: thick towelling, full in the middle and rolling in softly at both edges, not quite even"""
+    out = []; rng = np.random.default_rng(4)
     for s in 'LR':
-        fld = arm_field(R, B, s); h = 0.0044
-        t0, t1 = -0.112, -0.058
-        e = [(0.0015, 0.0002), (-0.0004, 0.0022), (0.0002, 0.0034), (0.0020, 0.0042), (0.0050, h)]
-        ts = [t0 + a for a, _ in e] + list(np.linspace(t0 + 0.012, t1 - 0.012, 7)) + [t1 - a for a, _ in e[::-1]]
-        hs = [b for _, b in e] + [h] * 7 + [b for _, b in e[::-1]]
+        fld = arm_field(R, B, s); t0, t1 = -0.112, -0.060
+        x = np.concatenate([[0.012, 0.004, 0.0], 0.5 - 0.5 * np.cos(np.linspace(0.32, np.pi - 0.32, 13)), [1.0, 0.996, 0.988]])
+        f = np.clip(1 - np.abs(2 * np.clip(x, 0, 1) - 1) ** 3.2, 0, 1) ** 0.42
+        ts = t0 + (t1 - t0) * x; hs = 0.0016 + 0.0042 * f; hs[[0, -1]] = 0.0002; hs[[1, -2]] = 0.0010
         G, ctr, d, th = tube(R, fld, s, ts, hs, M=80, blur=3.5)
-        q = grid(G, closed=False); C = G.reshape(-1, 3)
-        q = grid(G, closed=True); q = outward(C, q, ctr); n = pc.normals(C, q)
+        c = ctr.reshape(G.shape); r = G - c; k = np.zeros((len(ts), len(th)))
+        for m in (2, 3, 5, 7):                              # squeezed a little here and there, the edges lean
+            k += rng.uniform(.4, 1) / m * np.sin(m * th[None] + rng.uniform(0, 6) + rng.uniform(-1.5, 1.5) * x[:, None])
+        G = c + r * (1 + 0.012 * k * (0.35 + 0.65 * f[:, None]))[..., None]
+        G += (R.FORE[s] * 0.0011)[None, None] * (np.sin(2 * th + rng.uniform(0, 6)) + 0.6 * np.sin(3 * th + rng.uniform(0, 6)))[None, :, None]
+        C = G.reshape(-1, 3); q = grid(G, closed=True); q = outward(C, q, ctr); n = pc.normals(C, q)
         M = G.shape[1]
         G2 = np.concatenate([G, G[:, :1]], 1); N2 = n.reshape(len(ts), M, 3); N2 = np.concatenate([N2, N2[:, :1]], 1)
-        uv = np.stack([np.tile(np.arange(M + 1) / M * 4, (len(ts), 1)), np.tile((np.array(ts)[:, None] - t0) / 0.054, (1, M + 1))], -1).reshape(-1, 2)
-        q2 = grid(G2); q2 = outward(G2.reshape(-1, 3), q2, np.concatenate([ctr.reshape(len(ts), M, 3), ctr.reshape(len(ts), M, 3)[:, :1]], 1).reshape(-1, 3))
+        L = np.concatenate([[0], np.cumsum(np.linalg.norm(np.diff(G, axis=0), axis=2).mean(1))])
+        uv = np.stack([np.tile(np.arange(M + 1) / M * 4, (len(ts), 1)), np.tile(L[:, None] / 0.054, (1, M + 1))], -1).reshape(-1, 2)
+        q2 = grid(G2); q2 = outward(G2.reshape(-1, 3), q2, np.concatenate([c, c[:, :1]], 1).reshape(-1, 3))
         out.append(dict(name='wristband', material='wristband', P=G2.reshape(-1, 3), N=N2.reshape(-1, 3), uv=uv, T=quad_t(q2)))
     return out
 
