@@ -354,7 +354,7 @@ export const TEAMS = [
         { id: 'noreaster', name: "Nor'easter", tag: 'Rivalries', numStyle: 'twill', base: STORM, num: [W, NAVY], numO: [0.03, 0], numShadow: { color: NAVY, dx: 0.022, dy: 0.022 },
           numPattern: { t: 'perf', c: '#7C8798', step: 0.04, r: 0.27, margin: 0.03, fade: -1 }, collar: [[STORM, 2.6]], chestPatches: [[-0.062, 0.075], [0.062, 0.075], [-0.1, 0.02], [0.1, 0.02]].map((at) => ({ t: 'star', fill: REDC, at, size: 0.02 })), neckTag: { s: 'We Are All Patriots', c: W, bg: REDC, font: 'script', at: 'inside' }, swoosh: REDC,
           sleeveText: { L: 'NE', R: 'NE', c: [W, NAVY], font: 'slab' }, sweep: { ...SWEEP, bands: [[SIL, 3.4], [NAVY, 2.2], [SIL, 3.4]] } },
-        { id: 'red', name: 'Pat Patriot Red', tag: 'Throwback', numStyle: 'twill', base: REDC, num: [W, BLUE], numO: [0.022, 0], tvO: [0.04, 0], font: 'block', tv: 'sleeve',
+        { id: 'red', name: 'Pat Patriot Red', tag: 'Throwback', numStyle: 'twill', base: REDC, swooshUp: 0.75, num: [W, BLUE], numO: [0.022, 0], tvO: [0.04, 0], font: 'block', tv: 'sleeve',
           sweep: { ...SWEEP, bands: [[W, 2.3], [BLUE, 3], [W, 2.3]] } },
       ],
       pants: [
@@ -510,9 +510,9 @@ export const TEAMS = [
         { id: 'white', nameplate: { bg: W, fg: OR, text: ' ', rear: { bg: W, fg: BK, text: 'BENGALS' } }, name: 'White Bengal', tag: 'Alternate', shell: W, finish: 'gloss', mask: BK, pattern: { t: 'tiger', c: BK }, logo: { t: 'none' } },
       ],
       jerseys: [
-        { id: 'black', name: 'Black', tag: 'Home', numStyle: 'twill', base: BK, num: [W, ORC], numO: [0.025, 0], neckTag: { s: 'Paul Brown', c: ORC, font: 'script', at: 'inside' }, word: { img: 'CIN_word_name@#FC5A10', h: 0.019, style: 'embroidered' }, sleeve: { pattern: { t: 'tiger', c: ORC } } },
-        { id: 'white', name: 'White', tag: 'Road', numStyle: 'twill', base: W, num: [BK, ORC], numO: [0.025, 0], neckTag: { s: 'Paul Brown', c: BK, font: 'script', at: 'inside' }, word: { img: 'CIN_word_name@#FC5A10', h: 0.019, style: 'embroidered' }, sleeve: { pattern: { t: 'tiger', c: BK } }, swoosh: ORC },
-        { id: 'orange', name: 'Orange', tag: 'Alternate', numStyle: 'twill', base: ORC, num: [W, BK], numO: [0.02, 0], neckTag: { s: 'Paul Brown', c: BK, font: 'script', at: 'inside' }, word: { img: 'CIN_word_name@#0B0B0B', h: 0.019, style: 'embroidered' }, sleeve: { pattern: { t: 'tiger', c: BK } }, swoosh: W },
+        { id: 'black', name: 'Black', tag: 'Home', numStyle: 'twill', swooshUp: 0.14, base: BK, num: [W, ORC], numO: [0.025, 0], neckTag: { s: 'Paul Brown', c: ORC, font: 'script', at: 'inside' }, word: { img: 'CIN_word_name@#FC5A10', h: 0.019, style: 'embroidered' }, sleeve: { pattern: { t: 'tiger', c: ORC } } },
+        { id: 'white', name: 'White', tag: 'Road', numStyle: 'twill', swooshUp: 0.14, base: W, num: [BK, ORC], numO: [0.025, 0], neckTag: { s: 'Paul Brown', c: BK, font: 'script', at: 'inside' }, word: { img: 'CIN_word_name@#FC5A10', h: 0.019, style: 'embroidered' }, sleeve: { pattern: { t: 'tiger', c: BK } }, swoosh: ORC },
+        { id: 'orange', name: 'Orange', tag: 'Alternate', numStyle: 'twill', swooshUp: 0.14, base: ORC, num: [W, BK], numO: [0.02, 0], neckTag: { s: 'Paul Brown', c: BK, font: 'script', at: 'inside' }, word: { img: 'CIN_word_name@#0B0B0B', h: 0.019, style: 'embroidered' }, sleeve: { pattern: { t: 'tiger', c: BK } }, swoosh: W },
       ],
       pants: [
         { id: 'white', name: 'White (Orange Stripes)', base: W, pattern: { t: 'tiger', c: ORC, o: BK }, swoosh: BK },
