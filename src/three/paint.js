@@ -293,15 +293,43 @@ export function paintLogo(logo, facing, size = 512) {
 
   switch (logo.t) {
     case 'football': {
-      // an American football with laces and lettering across it
+      // an American football with pointed ends, laces along the top and lettering across it.
+      // tall: true: the middle letter fills the ball from laces to bottom, edged in `stroke`, with the first and
+      // last letters small beside it, leaning with the ball's ends (Bears "GHS")
       ctx.save();
       ctx.translate(cx, cy);
-      const fb = (g) => { g.ellipse(0, 0, S * 0.46, S * 0.27, 0, 0, Math.PI * 2); };
-      fillStroke(ctx, fb, logo.fill, logo.stroke || logo.text, S * 0.03);
-      ctx.fillStyle = logo.text;
-      for (const x of [-0.3, 0.3]) ctx.fillRect(x * S - S * 0.012, -S * 0.2, S * 0.024, S * 0.4);
+      const RX = S * 0.46, RY = S * 0.29, edge = logo.stroke || logo.text;
+      const fb = (g) => {
+        g.moveTo(-RX, 0);
+        g.bezierCurveTo(-RX * 0.82, -RY * 0.5, -RX * 0.52, -RY, 0, -RY); g.bezierCurveTo(RX * 0.52, -RY, RX * 0.82, -RY * 0.5, RX, 0);
+        g.bezierCurveTo(RX * 0.82, RY * 0.5, RX * 0.52, RY, 0, RY); g.bezierCurveTo(-RX * 0.52, RY, -RX * 0.82, RY * 0.5, -RX, 0); g.closePath();
+      };
+      fillStroke(ctx, fb, logo.fill, edge, S * 0.03);
+      ctx.strokeStyle = logo.text; ctx.lineWidth = S * 0.009;
+      const lw = logo.tall ? 0.1 : 0.13, ly = -RY * 0.86;
+      ctx.beginPath(); ctx.moveTo(-lw * S, ly + S * 0.012); ctx.quadraticCurveTo(0, ly - S * 0.004, lw * S, ly + S * 0.012); ctx.stroke();
+      for (let i = 0; i < 6; i++) { const x = (-lw + (i * 2 + 1) * (lw / 6)) * S; ctx.beginPath(); ctx.moveTo(x, ly - S * 0.012); ctx.lineTo(x, ly + S * 0.03); ctx.stroke(); }
       ctx.restore();
-      drawLettering(ctx, logo.s, cx, cy, S * 0.2, 0.9, [logo.text], 'plate');
+      const f = logo.font || 'block';
+      if (logo.tall && logo.s.length === 3) {
+        drawLettering(ctx, logo.s[1], cx, cy + RY * 0.06, RY * 1.5, 1.05, [logo.text, edge], f, S * 0.014);
+        for (const [i, k] of [[0, -1], [2, 1]]) {
+          // the letter's height follows the ball: tall next to the centre, short toward the point
+          ctx.save();
+          ctx.translate(cx + k * RX * 0.6, cy + RY * 0.02);
+          ctx.transform(1, 0, 0, 1, 0, 0);
+          const c2 = makeCanvas(Math.round(RX * 0.5), Math.round(RY * 1.1)), q = c2.getContext('2d');
+          drawLettering(q, logo.s[i], c2.width / 2, c2.height / 2, RY * 0.84, 0.95, [logo.text], f);
+          for (let x = 0; x < c2.width; x += 2) {
+            const t = (x / c2.width - 0.5) * k, h = 1 - (t + 0.5) * 0.42;
+            ctx.drawImage(c2, x, 0, 2, c2.height, x - c2.width / 2, (-c2.height / 2) * h, 2.3, c2.height * h);
+          }
+          ctx.restore();
+        }
+      } else {
+        const n = logo.s.length;
+        drawLettering(ctx, logo.s, cx, cy + RY * 0.1, RY * (n > 2 ? 0.92 : 1.1), n > 2 ? 0.92 : 1.05, [logo.text], f, 0, 0, 0.04);
+      }
       break;
     }
     case 'azflag': {
@@ -324,29 +352,31 @@ export function paintLogo(logo, facing, size = 512) {
       break;
     }
     case 'mdshield': {
-      // Ravens sleeve shield: Maryland flag quarters under a purple band
+      // Ravens sleeve shield: Maryland flag quarters under a purple band. Recoloured versions take
+      // band, edge, text, a (dark of the quarters), b (light of the bars), c (cross), d (cross field)
+      const { band: mdBand = '#241773', edge: mdEdge = '#FFFFFF', text: mdText = '#FFFFFF', a: mdA = '#000', b: mdB = '#FFC72C', c: mdC = '#C8102E', d: mdD = '#FFFFFF' } = logo;
       ctx.save();
       ctx.translate(cx, cy);
       const shield = (g) => {
         g.moveTo(-0.34 * S, -0.42 * S); g.lineTo(0.34 * S, -0.42 * S); g.lineTo(0.34 * S, 0.02 * S);
         g.quadraticCurveTo(0.32 * S, 0.3 * S, 0, 0.46 * S); g.quadraticCurveTo(-0.32 * S, 0.3 * S, -0.34 * S, 0.02 * S); g.closePath();
       };
-      fillStroke(ctx, shield, '#241773', '#FFFFFF', S * 0.05);
+      fillStroke(ctx, shield, mdBand, mdEdge, S * 0.05);
       ctx.save(); ctx.beginPath(); shield(ctx); ctx.clip();
       const cal = (x, y, w, h) => {
         // Calvert: gold and black vertical bars with a counterchanged diagonal
-        for (let i = 0; i < 6; i++) { ctx.fillStyle = i % 2 ? '#000' : '#FFC72C'; ctx.fillRect(x + (i * w) / 6, y, w / 6 + 1, h); }
-        ctx.save(); ctx.globalCompositeOperation = 'difference'; ctx.fillStyle = '#FFC72C';
-        ctx.beginPath(); ctx.moveTo(x, y); ctx.lineTo(x + w, y + h); ctx.lineTo(x + w, y); ctx.fill(); ctx.restore();
+        const bars = (o) => { for (let i = 0; i < 6; i++) { ctx.fillStyle = (i + o) % 2 ? mdA : mdB; ctx.fillRect(x + (i * w) / 6, y, w / 6 + 1, h); } };
+        bars(0);
+        ctx.save(); ctx.beginPath(); ctx.moveTo(x, y); ctx.lineTo(x + w, y + h); ctx.lineTo(x + w, y); ctx.clip(); bars(1); ctx.restore();
       };
       const cro = (x, y, w, h) => {
-        ctx.fillStyle = '#FFFFFF'; ctx.fillRect(x, y, w, h);
-        ctx.fillStyle = '#C8102E'; ctx.fillRect(x, y + h * 0.4, w, h * 0.2); ctx.fillRect(x + w * 0.4, y, w * 0.2, h);
+        ctx.fillStyle = mdD; ctx.fillRect(x, y, w, h);
+        ctx.fillStyle = mdC; ctx.fillRect(x, y + h * 0.4, w, h * 0.2); ctx.fillRect(x + w * 0.4, y, w * 0.2, h);
       };
       const top = -0.12 * S, q = 0.34 * S;
       cal(-q, top, q, 0.3 * S); cro(0, top, q, 0.3 * S); cro(-q, top + 0.3 * S, q, 0.3 * S); cal(0, top + 0.3 * S, q, 0.3 * S);
       ctx.restore();
-      drawLettering(ctx, 'RAVENS', 0, -0.27 * S, S * 0.1, 1, ['#FFFFFF'], 'roman', 0, 0, 0.05);
+      drawLettering(ctx, 'RAVENS', 0, -0.27 * S, S * 0.1, 1, [mdText], 'roman', 0, 0, 0.05);
       ctx.restore();
       break;
     }
@@ -684,7 +714,8 @@ export function paintLogo(logo, facing, size = 512) {
             g.closePath();
           }
         };
-        fillStroke(ctx, shape, bg.fill, bg.stroke, S * 0.035);
+        // bg.rim: a dark edge outside the outline ring
+        fillStroke(ctx, shape, bg.fill, bg.stroke, S * 0.035, bg.rim, S * 0.025);
         ctx.restore();
       }
       if (logo.streak) {
