@@ -206,7 +206,7 @@ def _pose(rig):
     for b, k in (('spine05', 0.35), ('spine04', 0.4), ('spine03', 0.25)):
         turn(b, Y, -3.2 * k); turn(b, Z, 4 * k)
     # chest up and proud: extend through the upper spine, then level the neck and head again
-    turn('spine03', X, -2.5); turn('spine02', X, -3.5)
+    turn('spine03', X, -1.5); turn('spine02', X, -3.0)
     turn('neck01', X, 3.0); turn('head', X, 3.0)
     # shoulders set back
     for s, sx in (('L', 1), ('R', -1)):
@@ -218,7 +218,7 @@ def _pose(rig):
     ank0 = {s: pbs[f'foot.{s}'].head.copy() for s in 'LR'}
     legs = {   # ankle x, ankle y offset, toe-out in degrees, knee bend slack (m the ankle comes up toward the hip)
         'R': dict(x=-0.185, y=0.022, toe=11, up=0.004),
-        'L': dict(x=0.215, y=-0.045, toe=19, up=0.004),
+        'L': dict(x=0.202, y=-0.045, toe=19, up=0.004),
     }
     zmin = min(rest_foot[s][1].z for s in 'LR')
     # the highest ankle height both legs can reach with a soft knee in the free leg

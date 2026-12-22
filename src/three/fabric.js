@@ -274,12 +274,42 @@ function neutralZoneTex() {
 
 // ─── the material ─────────────────────────────────────────────────────
 
+// Baked occlusion (vertex colour, red): folds, under the arms, under the hem.
+// It dims the ambient light fully and direct light a little, as contact shadows do.
+const FRAG_AO = /* glsl */`
+#include <aomap_fragment>
+	reflectedLight.indirectDiffuse *= vPart.r;
+	reflectedLight.indirectSpecular *= vPart.r;
+	reflectedLight.directDiffuse *= mix( 1.0, vPart.r, 0.4 );
+	reflectedLight.directSpecular *= mix( 1.0, vPart.r, 0.5 );
+#ifdef USE_SHEEN
+	sheenSpecularIndirect *= vPart.r;
+	sheenSpecularDirect *= mix( 1.0, vPart.r, 0.4 );
+#endif
+`;
+
+// Adds the per-vertex part data (occlusion, masks) every player mesh carries
+// to a material's shader; `pattern` also brings in the flat pattern UVs.
+export function partShader(shader, pattern = false) {
+  const decl = 'varying vec3 vPart;' + (pattern ? '\nvarying vec2 vPattern;' : '');
+  shader.vertexShader = shader.vertexShader
+    .replace('#include <common>', `#include <common>\nattribute vec4 color;\n${pattern ? '#ifndef USE_UV1\nattribute vec2 uv1;\n#endif\n' : ''}${decl}`)
+    .replace('#include <begin_vertex>', `#include <begin_vertex>\nvPart = color.rgb;${pattern ? '\nvPattern = uv1;' : ''}`);
+  shader.fragmentShader = shader.fragmentShader
+    .replace('#include <common>', `#include <common>\n${pattern ? '#define CLOTH_PATTERN\n' : ''}${decl}`)
+    .replace('#include <aomap_fragment>', FRAG_AO);
+}
+
 const FRAG_MAPS = /* glsl */`
 #ifdef USE_NORMALMAP_TANGENTSPACE
 	vec3 mapN = texture2D( normalMap, vNormalMapUv ).xyz * 2.0 - 1.0;
 	mapN.xy *= normalScale;
 	vec4 fzone = texture2D( uZone, vNormalMapUv );
+#ifdef CLOTH_PATTERN
+	vec2 fcm = vPattern * uCm;
+#else
 	vec2 fcm = vNormalMapUv * uCm;
+#endif
 	vec4 fmA = texture2D( uMicroA, fcm / uTile.x );
 	vec4 fmB = texture2D( uMicroB, fcm / uTile.y );
 	vec4 fm = mix( fmA, fmB, fzone.r );
@@ -298,6 +328,7 @@ const FRAG_MAPS = /* glsl */`
  * A cloth material. Options:
  *   micro: [keyA, keyB]   micro weaves (MICRO_DEFS keys); B is used where zone.r = 1
  *   cm: [u, v]            real size of the UV square in cm (sets the weave scale)
+ *   pattern: metres       draw the weave in the flat sewing pattern (uv1, a square this size) instead
  *   macro: texture        UV-space normal map (or null for flat)
  *   zone: texture         UV-space zone map (or null)
  *   microStrength, cavity, ao, smooth, smoothGloss, perfRough
@@ -305,7 +336,7 @@ const FRAG_MAPS = /* glsl */`
  */
 export function fabricMaterial({
   micro = ['knit', 'perf'], cm = [100, 70], macro = null, zone = null, macroScale = 1,
-  microStrength = 0.6, cavity = 0.5, ao = 1, smooth = 0.6, smoothGloss = 0.08, perfRough = 0.06, aniso = 8,
+  microStrength = 0.6, cavity = 0.5, ao = 1, smooth = 0.6, smoothGloss = 0.08, perfRough = 0.06, aniso = 8, pattern = 0,
   ...params
 } = {}) {
   const mat = new THREE.MeshPhysicalMaterial({
@@ -317,13 +348,14 @@ export function fabricMaterial({
   const A = microTexture(micro[0], aniso), B = microTexture(micro[1] || micro[0], aniso);
   const U = {
     uMicroA: { value: A }, uMicroB: { value: B }, uZone: { value: zone || neutralZoneTex() },
-    uCm: { value: new THREE.Vector2(...cm) }, uTile: { value: new THREE.Vector2(A.userData.cm, B.userData.cm) },
+    uCm: { value: pattern ? new THREE.Vector2(pattern * 100, pattern * 100) : new THREE.Vector2(...cm) }, uTile: { value: new THREE.Vector2(A.userData.cm, B.userData.cm) },
     uMicro: { value: microStrength }, uCavity: { value: cavity }, uAO: { value: ao },
     uSmooth: { value: smooth }, uSmoothGloss: { value: smoothGloss }, uPerfRough: { value: perfRough },
   };
   mat.userData.fabric = U;
   mat.onBeforeCompile = (shader) => {
     Object.assign(shader.uniforms, U);
+    partShader(shader, !!pattern);
     shader.fragmentShader = shader.fragmentShader
       .replace('#include <normalmap_pars_fragment>', `#include <normalmap_pars_fragment>
 uniform sampler2D uMicroA; uniform sampler2D uMicroB; uniform sampler2D uZone;
@@ -331,7 +363,7 @@ uniform vec2 uCm; uniform vec2 uTile;
 uniform float uMicro; uniform float uCavity; uniform float uAO; uniform float uSmooth; uniform float uSmoothGloss; uniform float uPerfRough;`)
       .replace('#include <normal_fragment_maps>', FRAG_MAPS);
   };
-  mat.customProgramCacheKey = () => 'fabric1';
+  mat.customProgramCacheKey = () => (pattern ? 'fabric2p' : 'fabric2');
   return mat;
 }
 
@@ -430,19 +462,19 @@ function zoneTex(c, aniso) {
 
 // Torso panel layout shared by the macro, zone and colour maps.
 //
-// Modelled on the Nike Vapor F.U.S.E. game jersey: a V-shaped chest yoke
-// running from high on each armhole down to just under the collar point (the
-// NFL shield sits on it); a centre front panel bounded by two long seams to
-// the hem; a back yoke across the shoulder blades that carries the
-// nameplate, with the centre back panel's seams running down from its
-// corners; side panels with a dart across the lower ribs; the armhole join.
-// Returns canvas-space polylines for a W×H map (row = (1 - v) * H).
+// The jersey is cut like the Nike game jersey: a clean one-piece front and
+// back, stretch side panels under the arms whose seams curve down from the
+// armholes to the hem, set-in sleeves, a small mesh insert at the point of the
+// collar. The uv columns are the pattern's own threads, so the armhole is the
+// straight line u = 0.5 +- armU (front) / +- armU round 0 (back).
+// Returns canvas-space polylines for a W x H map (row = (1 - v) * H).
 export function torsoLayout(meta, W, H) {
   const R = meta.regions.jersey;
   const gs = meta.ground_shift || 0, z0 = meta.jersey.z0 + gs, z1 = meta.jersey.z1 + gs;
   const V = (z) => (z - z0) / (z1 - z0);
   const sh = meta.joints['upperarm01.L'];
-  const top = V(meta.constants.neck_z - 0.03), bot = V(sh[2] - 0.09);
+  const armU = 22 / 120;                               // JerseyPattern in tools/player_garments.py
+  const armpit = V(sh[2] - 0.112);
   const P = (u, v) => [u * W, (1 - v) * H];
   const du = (cm, v) => cm / (circAt(R, v) * 100);
   const line = (pts, n = 24) => {
@@ -459,49 +491,24 @@ export function torsoLayout(meta, W, H) {
     return out;
   };
   const vV = meta.collar?.front_uv ? Math.min(...meta.collar.front_uv.map(([, v]) => v)) : 0.82;
-
-  // the armhole join (raglan-like, from the collar to the armpit)
-  const raglans = [];
-  for (const [ua, ub] of [[0.572, 0.672], [0.885, 0.8]]) {
-    for (const m of [false, true]) {
-      const f = (u) => (m ? 1 - u : u);
-      raglans.push(curve(P(f(ua), top), P(f((ua + ub) / 2 + (ub - ua) * 0.08), (top + bot) / 2), P(f(ub), bot)));
-    }
-  }
-  // bottom of the armhole (the sleeve covers the torso above it)
-  const armpit = V(sh[2] - 0.2);
-  const yokeV = vV - 0.05, yokeOuter = Math.min(top - 0.02, vV + 0.03);
-  const seams = [];          // [polyline, rows]
-  const fu = (v) => du(12, v), hemU = du(10, 0.05);
+  const seams = [];          // [polyline, stitch rows]
+  const sides = [];          // side panels as [front seam, back seam]
   for (const s of [-1, 1]) {
-    // chest yoke: armhole → under the collar point
-    seams.push([line([P(0.5 + s * 0.15, yokeOuter), P(0.5 + s * 0.08, (yokeOuter + yokeV) / 2 - 0.004), P(0.5, yokeV)]), 2]);
-    // front panel seams: from the yoke to the hem, drifting in toward the waist
-    const vy = yokeV + (yokeOuter - yokeV) * (fu(0.75) / 0.15);
-    seams.push([line([P(0.5 + s * fu(0.75), vy), P(0.5 + s * fu(0.5) * 0.97, 0.45), P(0.5 + s * hemU, 0.02)]), 2]);
-    // back panel seams: from the corners of the back yoke to the hem
-    const bu = (u) => (s < 0 ? u : 1 - u);
-    seams.push([line([P(bu(fu(0.7)), 0.7), P(bu(fu(0.45) * 0.97), 0.45), P(bu(hemU), 0.02)]), 2]);
-    // darts across the lower ribs, side seam → panel seam
-    seams.push([line([P(0.5 + s * 0.25, 0.44), P(0.5 + s * (fu(0.4) + 0.05), 0.4), P(0.5 + s * fu(0.37), 0.37)]), 1]);
-    seams.push([line([P(bu(0.25), 0.44), P(bu(fu(0.4) + 0.05), 0.4), P(bu(fu(0.37)), 0.37)]), 1]);
-    // side seams under the arms
-    seams.push([line([P(0.5 + s * 0.25, armpit), P(0.5 + s * 0.25, 0.02)]), 1]);
+    // the sleeve set into the armhole, front and back
+    const fu = 0.5 + s * armU, bu = s < 0 ? armU : 1 - armU;
+    seams.push([[P(fu, armpit - 0.004), P(fu, 1)], 1], [[P(bu, armpit - 0.004), P(bu, 1)], 1]);
+    // side panel seams: out of the armhole, round toward the side at the waist
+    const side = 0.5 + s * 0.25;
+    const f = line([P(fu, armpit + 0.03), P(fu + s * 0.006, armpit - 0.08), P(side - s * du(7.2, 0.3), 0.36), P(side - s * du(6.4, 0.05), 0)]);
+    const b = line([P(bu, armpit + 0.03), P(bu + (s < 0 ? 0.006 : -0.006), armpit - 0.08), P(side + s * du(7.2, 0.3), 0.36), P(side + s * du(6.4, 0.05), 0)]);
+    seams.push([f, 2], [b, 2]);
+    sides.push([f, b]);
   }
-  // back yoke (nameplate panel): bottom edge across the shoulder blades and
-  // its sides up to the shoulders; drawn either side of the u = 0/1 wrap
-  const yb = 0.7, yu = fu(0.7);
-  const backYoke = [];
-  for (const off of [0, 1]) {
-    backYoke.push(line([P(off - yu, Math.min(top, 0.9)), P(off - yu, yb), P(off + yu, yb), P(off + yu, Math.min(top, 0.9))], 2));
-  }
-  for (const b of backYoke) seams.push([b, 2]);
-  for (const r of raglans) seams.push([r, 2]);
-  // vent panels: perforated strips down the side seams
-  const sides = [0.25, 0.75].map((u) => ({ u, half: 0.034, top: armpit }));
-  // the mesh insert under the collar point
-  const insert = [P(0.5 - 0.042, vV + 0.012), P(0.5, yokeV + 0.004), P(0.5 + 0.042, vV + 0.012)];
-  return { V, top, bot, armpit, raglans, sides, seams, backYoke: { u: yu, v: yb }, insert, yokeV, P };
+  // the mesh insert under the collar point: a small V between the collar's edges
+  const f = meta.collar?.front_uv, mid = f ? (f.length - 1) / 2 : 0;
+  const q = f ? [f[mid - 1], f[mid + 1]] : [[0.47, vV + 0.03], [0.53, vV + 0.03]];
+  const insert = [P(q[0][0], q[0][1]), P(0.5, vV - 0.028), P(q[1][0], q[1][1]), P(0.5, vV)];
+  return { V, armU, armpit, seams, sides, insert, vV, P };
 }
 
 export function torsoDetail(meta, aniso = 8) {
@@ -519,15 +526,10 @@ export function torsoDetail(meta, aniso = 8) {
     ctx.strokeStyle = 'rgba(0,0,0,0.6)'; ctx.lineWidth = 0.08 * pxPerCm;
     ctx.beginPath(); ctx.moveTo(0, H - cm * pxPerCm); ctx.lineTo(W, H - cm * pxPerCm); ctx.stroke(); ctx.restore();
   }
-  // neckline: the collar is sewn on with a cover stitch just below it
-  if (meta.collar?.front_uv) {
-    const pts = meta.collar.front_uv.map(([u, v]) => [u * W, (1 - v) * H + 0.9 * pxPerCm]);
-    seam(ctx, polyPath(pts), pxPerCm, { rows: 1, ridge: 0.6 });
-  }
   // mesh insert under the collar point: a slightly sunken panel
   ctx.fillStyle = 'rgba(0,0,0,0.18)';
   ctx.beginPath(); L.insert.forEach((p, i) => (i ? ctx.lineTo(...p) : ctx.moveTo(...p))); ctx.closePath(); ctx.fill();
-  return finish(hc, W, H, 3.0, aniso, 1, (h) => torsoWrinkles(h, W, H, meta, L));
+  return finish(hc, W, H, 2.4, aniso, 1);
 }
 
 // Thread and panel colour on the jersey's colour map: the cover stitching
@@ -553,7 +555,7 @@ export function paintTorsoConstruction(ctx, meta, W, H, base, shadeFn, lum) {
   ctx.restore();
   // stitching
   ctx.save();
-  ctx.strokeStyle = thread; ctx.globalAlpha = 0.55;
+  ctx.strokeStyle = thread; ctx.globalAlpha = 0.4;
   ctx.lineWidth = Math.max(1, 0.07 * pxPerCm);
   ctx.setLineDash([0.3 * pxPerCm, 0.14 * pxPerCm]);
   for (const [pts, rows] of L.seams) {
@@ -564,41 +566,6 @@ export function paintTorsoConstruction(ctx, meta, W, H, base, shadeFn, lum) {
   }
   ctx.restore();
 }
-// Soft folds where a game jersey really creases: ripples round the waist
-// where it is tucked and belted, and drape folds fanning down from under
-// the arms. Heights in the same units as the seam map.
-function torsoWrinkles(h, W, H, meta, L) {
-  const R = meta.regions.jersey;
-  const Lcm = R.length * 100;
-  const cells = 24;
-  for (let y = 0; y < H; y++) {
-    const v = 1 - y / H, vcm = v * Lcm;
-    const circ = circAt(R, v) * 100;
-    for (let x = 0; x < W; x++) {
-      const u = x / W;
-      let z = 0;
-      // waist: soft, irregular ripples where the jersey is tucked and belted
-      if (v < 0.24) {
-        const env = smooth((0.24 - v) / 0.12) * (0.2 + 0.8 * noise(u * cells, v * 5, cells, 11) ** 2);
-        const ph = noise(u * cells * 0.5, v * 3, cells / 2, 12) * 7;
-        z += env * 0.55 * Math.sin((vcm / (2.4 + noise(u * cells, 1.7, cells, 14) * 1.6)) * Math.PI * 2 + ph);
-      }
-      // under the arms: folds fanning down and out from the bottom of the armhole
-      for (const su of [0.265, 0.735]) {
-        let du = u - su;
-        du = du - Math.round(du);
-        const dx = du * circ, dy = vcm - L.armpit * Lcm;
-        const r = Math.hypot(dx, dy);
-        if (r > 24 || dy > 1) continue;
-        const ang = Math.atan2(dy, dx);
-        const env = smooth(r / 4) * Math.exp(-r / 9) * smooth((24 - r) / 8) * smooth((1 - dy) / 3);
-        z += env * 0.9 * Math.sin(ang * 6 + noise(r * 0.25, ang * 2, 64, 13) * 2.5);
-      }
-      h[y * W + x] += z;
-    }
-  }
-}
-
 export function torsoZones(meta, aniso = 8) {
   const W = 1024, H = 512;
   const R = meta.regions.jersey;
@@ -608,32 +575,17 @@ export function torsoZones(meta, aniso = 8) {
   const ctx = c.getContext('2d');
   ctx.fillStyle = 'rgb(0,255,0)';
   ctx.fillRect(0, 0, W, H);
-  // R: perforated vent panels at the sides and the lower back
+  // R: perforated side panels
   ctx.globalCompositeOperation = 'lighter';
   ctx.fillStyle = 'rgb(255,0,0)';
-  for (const s of L.sides) {
-    for (let y = Math.floor((1 - s.top) * H); y < H; y += 2) {
-      const v = 1 - y / H;
-      const k = circAt(R, 0.45) / circAt(R, v);
-      const x0 = (s.u - s.half * k) * W, x1 = (s.u + s.half * k) * W;
-      ctx.fillRect(x0, y, x1 - x0, 2);
-    }
-  }
-  // the mesh insert under the collar point
-  ctx.beginPath(); L.insert.forEach((p, i) => (i ? ctx.lineTo(...p) : ctx.moveTo(...p))); ctx.closePath(); ctx.fill();
-  // B: smooth stretch over the shoulders (between the armhole joins) and the
-  // back yoke that carries the nameplate
-  ctx.fillStyle = 'rgb(0,0,255)';
-  for (const m of [0, 1]) {
-    const f = m ? L.raglans[1] : L.raglans[0];
-    const b = m ? L.raglans[3] : L.raglans[2];
+  for (const [f, b] of L.sides) {
     ctx.beginPath();
     f.forEach(([x, y], i) => (i ? ctx.lineTo(x, y) : ctx.moveTo(x, y)));
     [...b].reverse().forEach(([x, y]) => ctx.lineTo(x, y));
-    ctx.closePath();
-    ctx.fill();
+    ctx.closePath(); ctx.fill();
   }
-  for (const off of [0, 1]) ctx.fillRect((off - L.backYoke.u) * W, 0, 2 * L.backYoke.u * W, (1 - L.backYoke.v) * H);
+  // the mesh insert under the collar point
+  ctx.beginPath(); L.insert.forEach((p, i) => (i ? ctx.lineTo(...p) : ctx.moveTo(...p))); ctx.closePath(); ctx.fill();
   ctx.globalCompositeOperation = 'source-over';
   // G: occlusion along seams and under the collar
   ctx.globalCompositeOperation = 'multiply';
@@ -646,14 +598,6 @@ export function torsoZones(meta, aniso = 8) {
     ctx.beginPath();
     meta.collar.front_uv.forEach(([u, v], i) => (i ? ctx.lineTo(u * W, (1 - v) * H) : ctx.moveTo(u * W, (1 - v) * H)));
     ctx.stroke();
-  }
-  // under the arms
-  ctx.fillStyle = 'rgb(255,215,255)';
-  for (const u of [0.25, 0.75]) {
-    const g = ctx.createRadialGradient(u * W, (1 - L.armpit) * H, 0, u * W, (1 - L.armpit) * H, 0.08 * W);
-    g.addColorStop(0, 'rgb(255,190,255)'); g.addColorStop(1, 'rgb(255,255,255)');
-    ctx.fillStyle = g;
-    ctx.fillRect(u * W - 0.08 * W, (1 - L.armpit) * H - 0.08 * W, 0.16 * W, 0.16 * W);
   }
   ctx.globalCompositeOperation = 'source-over';
   return zoneTex(c, aniso);
@@ -729,48 +673,9 @@ export function pantsDetail(meta, aniso = 8, loops = [0.3, 0.7]) {
   ctx.strokeStyle = 'rgba(0,0,0,0.6)'; ctx.lineWidth = 0.08 * pxPerCm;
   for (const cm of [1.8, 2.3]) { ctx.beginPath(); ctx.moveTo(0, H - cm * pxPerCm); ctx.lineTo(W, H - cm * pxPerCm); ctx.stroke(); }
   ctx.restore();
-  // u runs inseam (0) → front of the thigh (0.25) → outer side (0.5) → back (0.75) → inseam (1);
-  // y runs from the waist down to the knee hem.
-  // Pads under the stretch twill: the cloth is pulled taut over the moulded
-  // thigh and knee pads, so each reads as a soft plateau with a rounded edge.
-  // (added after the canvas pass: an 8-bit canvas cannot hold their height)
-  const Lcm = R.length * 100;
-  const pads = [
-    [0.25, Lcm * 0.5, 12, 18, 3.0],     // thigh pad, front of mid-thigh
-    [0.25, Lcm - 8.5, 10, 10, 3.0],     // knee pad, just above the hem
-  ].map(([u, yCm, wCm, hCm, a]) => ({ x: u * W, y: yCm * pxPerCm, rx: (wCm / 2) * pxX(1 - yCm / Lcm), ry: (hCm / 2) * pxPerCm, a }));
-  const addPads = (h) => {
-    for (const p of pads) {
-      for (let y = Math.max(0, Math.floor(p.y - p.ry)); y < Math.min(H, Math.ceil(p.y + p.ry)); y++) {
-        for (let x = Math.floor(p.x - p.rx); x < Math.ceil(p.x + p.rx); x++) {
-          const d = Math.hypot((x - p.x) / p.rx, (y - p.y) / p.ry);
-          if (d >= 1) continue;
-          const t = Math.min(1, (1 - d) / 0.4);
-          h[y * W + ((x % W) + W) % W] += p.a * t * t * (3 - 2 * t);
-        }
-      }
-    }
-  };
   // inseam (u = 0 / 1) and the outer side seam (u = 0.5, under the stripe)
   for (const u of [0, 0.5, 1]) seam(ctx, (g, off = 0) => { g.moveTo(u * W + off, 4 * pxPerCm); g.lineTo(u * W + off, H - 2.4 * pxPerCm); }, pxPerCm, { rows: 2, gap: 0.6 });
-  // tension wrinkles: soft horizontal folds behind the knee (and lighter on
-  // the inside of the knee), diagonal pulls from the crotch toward the hip
-  const fold = (x0, y0, x1, y1, wCm, a) => {
-    ctx.save(); ctx.globalAlpha = a; ctx.lineCap = 'round';
-    ctx.strokeStyle = '#fff'; ctx.lineWidth = wCm * pxPerCm; ctx.filter = `blur(${(wCm * 0.45 * pxPerCm).toFixed(1)}px)`;
-    ctx.beginPath(); ctx.moveTo(x0, y0); ctx.lineTo(x1, y1); ctx.stroke(); ctx.restore();
-  };
-  for (let i = 0; i < 5; i++) {
-    const y = H - (5.5 + i * 2) * pxPerCm, j = (i % 2 ? 0.02 : -0.015) * W;
-    fold(0.66 * W + j, y + 0.4 * pxPerCm, 0.84 * W + j, y - 0.3 * pxPerCm, 0.7, 0.22);
-    for (const cu of [0, 1]) fold(cu * W - 0.1 * W, y, cu * W + 0.1 * W, y, 0.6, 0.1);
-  }
-  for (let i = 0; i < 3; i++) {
-    const y = (Lcm * 0.22 + i * 2.6) * pxPerCm;
-    fold(0.02 * W, y + 3 * pxPerCm, 0.16 * W, y - 1.5 * pxPerCm, 0.6, 0.13);
-    fold(0.98 * W, y + 3 * pxPerCm, 0.84 * W, y - 1.5 * pxPerCm, 0.6, 0.13);
-  }
-  return finish(hc, W, H, 2.4, aniso, 1, addPads);
+  return finish(hc, W, H, 2.0, aniso, 1);
 }
 
 export function collarDetail(meta, aniso = 8) {

@@ -1,10 +1,11 @@
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
-import { DecalGeometry } from 'three/addons/geometries/DecalGeometry.js';
 import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
 import { paintFabricNormal, paintLogo, shade, luminance } from './paint.js';
 import { paintTorso, paintSleeveTex, paintPantsTex, paintSocksTex, paintCollar, letteringLayers, eyeCanvas, swooshCanvas, jockTagCanvas, wingCanvas } from './garments.js';
-import { fabricMaterial, setFabric, torsoDetail, torsoZones, sleeveDetail, sleeveZones, pantsDetail, collarDetail } from './fabric.js';
+import { fabricMaterial, setFabric, torsoDetail, torsoZones, sleeveDetail, sleeveZones, pantsDetail, collarDetail, partShader } from './fabric.js';
+import { castRay, patchNormal, projectDecal } from './project.js';
+import { partMaterial, skinMaterial, gloveMaterial, terryNormal, eyeblackAlpha } from './body.js';
 import { buildApplique, imageApplique } from './applique.js';
 import { Helmet } from './helmet.js';
 import { loadLogo } from './logos.js';
@@ -152,10 +153,7 @@ function repeatNormal(base, repeat) {
 
 // Optional gear modelled as separate meshes (by material name) and whether
 // each is shown by default. Toggle with player.setAccessory(name, on).
-// belt: off. NFL players tuck the jersey and blouse it over the waistband, so
-// the belt is hidden in game photos; with it off, the painted belt loops on
-// the pants are left out too (set before load, as they are in the texture).
-export const ACCESSORIES = { belt: false, towel: false, wristband: true, eyeblack: true, armsleeve: false };
+export const ACCESSORIES = { wristband: true, eyeblack: true };
 
 function tex(canvas, aniso) {
   const t = new THREE.CanvasTexture(canvas);
@@ -210,35 +208,6 @@ function loadModel() {
   return modelPromise;
 }
 
-// DecalGeometry keeps every triangle inside the projector box, including ones
-// that run edge-on to it, which smear the texture into streaks. Keep only
-// triangles that face the projector.
-function facing(geo, dir, minDot = 0.35) {
-  const pos = geo.attributes.position, nor = geo.attributes.normal, uv = geo.attributes.uv;
-  const keep = [];
-  const n = new THREE.Vector3();
-  for (let t = 0; t < pos.count; t += 3) {
-    n.set(0, 0, 0);
-    for (let k = 0; k < 3; k++) n.add(new THREE.Vector3().fromBufferAttribute(nor, t + k));
-    if (n.normalize().dot(dir) >= minDot) keep.push(t);
-  }
-  if (!keep.length) { geo.dispose(); return null; }
-  const out = new THREE.BufferGeometry();
-  const P = new Float32Array(keep.length * 9), N = new Float32Array(keep.length * 9), U = new Float32Array(keep.length * 6);
-  keep.forEach((t, i) => {
-    for (let k = 0; k < 3; k++) {
-      P.set([pos.getX(t + k), pos.getY(t + k), pos.getZ(t + k)], (i * 3 + k) * 3);
-      N.set([nor.getX(t + k), nor.getY(t + k), nor.getZ(t + k)], (i * 3 + k) * 3);
-      U.set([uv.getX(t + k), uv.getY(t + k)], (i * 3 + k) * 2);
-    }
-  });
-  out.setAttribute('position', new THREE.BufferAttribute(P, 3));
-  out.setAttribute('normal', new THREE.BufferAttribute(N, 3));
-  out.setAttribute('uv', new THREE.BufferAttribute(U, 2));
-  geo.dispose();
-  return out;
-}
-
 export class Player {
   constructor(renderer) {
     this.aniso = Math.min(8, renderer.capabilities.getMaxAnisotropy());
@@ -254,41 +223,35 @@ export class Player {
   install(root, meta) {
     this.meta = meta;
     const A = this.aniso;
-    const reg = meta.regions;
-    const cm = (r, k = 1) => [r.circumference.reduce((x, y) => Math.max(x, y), 0) * 100 * 0.85 * k, r.length * 100];
+    const pat = meta.pattern;
+    const knitN = (r) => repeatNormal(getFabricNormal(), r);
     this.mats = {
-      // Vapor body knit, perforated vent panels, smooth stretch shoulders
-      jersey: fabric({ micro: ['knit', 'perf'], cm: cm(reg.jersey), macro: torsoDetail(meta, A), zone: torsoZones(meta, A),
-        microStrength: 0.45, cavity: 0.6, roughness: 0.78, sheen: 0.45, aniso: A }),
-      collar: fabric({ micro: ['collarRib'], cm: [(meta.collar?.perimeter || 0.67) * 100, (meta.collar?.width || 0.03) * 100], macro: collarDetail(meta, A),
-        microStrength: 0.9, roughness: 0.85, sheen: 0.35, aniso: A }),
-      sleeve: fabric({ micro: ['stretch'], cm: cm(reg.sleeve, 1.4), macro: sleeveDetail(meta, A), zone: sleeveZones(meta, A),
-        microStrength: 0.8, smooth: 0.3, roughness: 0.66, sheen: 0.55, aniso: A }),
+      // Vapor body knit, perforated side panels, smooth stretch sleeves. The folds are in the mesh;
+      // the maps add only construction: seams, hems, panels
+      jersey: fabric({ micro: ['knit', 'perf'], pattern: pat.jersey, macro: torsoDetail(meta, A), zone: torsoZones(meta, A),
+        microStrength: 0.45, cavity: 0.55, roughness: 0.78, sheen: 0.45, aniso: A }),
+      collar: fabric({ micro: ['collarRib'], cm: [meta.collar.perimeter * 100, meta.collar.width * 100], macro: collarDetail(meta, A),
+        microStrength: 0.8, cavity: 0.5, roughness: 0.85, sheen: 0.35, aniso: A }),
+      sleeve: fabric({ micro: ['stretch'], pattern: pat.sleeve, macro: sleeveDetail(meta, A), zone: sleeveZones(meta, A),
+        microStrength: 0.8, smooth: 0.3, roughness: 0.7, sheen: 0.5, aniso: A }),
       // game pants: satin stretch twill (finish set per pants in setUniform)
-      pants: fabric({ micro: ['pantsTwill'], cm: cm(reg.pants), macro: pantsDetail(meta, A, ACCESSORIES.belt ? undefined : []), ...PANTS_FINISH.cloth, aniso: A }),
-      socks: fabric({ micro: ['rib'], cm: cm(reg.socks), microStrength: 0.9, cavity: 0.6, roughness: 0.9, sheen: 0.35, aniso: A }),
-      // matte skin with a fine pore/crease normal map so it doesn't read as plastic
-      skin: new THREE.MeshPhysicalMaterial({ roughness: 0.6, sheen: 0.25, sheenRoughness: 0.5, sheenColor: new THREE.Color(0.3, 0.18, 0.12), clearcoat: 0.06, clearcoatRoughness: 0.55, normalMap: skinNormal(), normalScale: new THREE.Vector2(0.22, 0.22) }),
+      pants: fabric({ micro: ['pantsTwill'], pattern: pat.pants, macro: pantsDetail(meta, A, []), ...PANTS_FINISH.cloth, aniso: A }),
+      socks: fabric({ micro: ['rib'], pattern: pat.socks, microStrength: 0.8, cavity: 0.5, roughness: 0.9, sheen: 0.35, aniso: A }),
+      skin: skinMaterial(skinNormal()),
       // synthetic knit upper: soft sheen rather than a patent-leather shine
-      cleat: new THREE.MeshPhysicalMaterial({ roughness: 0.55, clearcoat: 0.12, clearcoatRoughness: 0.5, sheen: 0.3, sheenRoughness: 0.5, normalMap: repeatNormal(getFabricNormal(), [1, 1]), normalScale: new THREE.Vector2(0.45, 0.45) }),
-      sole: new THREE.MeshPhysicalMaterial({ roughness: 0.38, metalness: 0.15, clearcoat: 0.3, clearcoatRoughness: 0.4 }),
+      cleat: partMaterial({ roughness: 0.5, clearcoat: 0.18, clearcoatRoughness: 0.45, sheen: 0.25, sheenRoughness: 0.5, normalMap: knitN([1, 1]), normalScale: new THREE.Vector2(0.35, 0.35) }),
+      sole: partMaterial({ roughness: 0.38, metalness: 0.15, clearcoat: 0.3, clearcoatRoughness: 0.4 }),
       // molded TPU studs: a little glossier than the plate
-      stud: new THREE.MeshPhysicalMaterial({ roughness: 0.3, clearcoat: 0.45, clearcoatRoughness: 0.3 }),
+      stud: partMaterial({ roughness: 0.3, clearcoat: 0.45, clearcoatRoughness: 0.3 }),
       // round laces and pull loops: matte braided cord
-      lace: new THREE.MeshPhysicalMaterial({ roughness: 0.88, sheen: 0.5, sheenRoughness: 0.6 }),
-      // knit sock collar of the cleat
-      // (sheen colour set per uniform from the cleat colour)
-      cleatknit: new THREE.MeshPhysicalMaterial({ roughness: 0.9, sheen: 0.5, sheenRoughness: 0.55, normalMap: repeatNormal(getFabricNormal(), [2, 1]), normalScale: new THREE.Vector2(0.8, 0.8) }),
-      glove: new THREE.MeshPhysicalMaterial({ roughness: 0.5, sheen: 0.4, sheenRoughness: 0.5 }),
+      lace: partMaterial({ roughness: 0.88, sheen: 0.5, sheenRoughness: 0.6 }),
+      // knit sock collar of the cleat (sheen colour set per uniform from the cleat colour)
+      cleatknit: partMaterial({ roughness: 0.9, sheen: 0.5, sheenRoughness: 0.55, normalMap: knitN([2, 1]), normalScale: new THREE.Vector2(0.8, 0.8) }),
+      glove: gloveMaterial(knitN([1, 1])),
       eye: new THREE.MeshPhysicalMaterial({ roughness: 0.08, clearcoat: 1, map: tex(eyeCanvas(), this.aniso) }),
-      // accessories (separate meshes, see ACCESSORIES)
-      belt: new THREE.MeshPhysicalMaterial({ color: '#1c1d20', roughness: 0.62, sheen: 0.4, sheenRoughness: 0.5, normalMap: repeatNormal(getFabricNormal(), [60, 2]), normalScale: new THREE.Vector2(0.3, 0.3) }),
-      towel: new THREE.MeshPhysicalMaterial({ color: '#f3f2ee', roughness: 0.96, sheen: 1, sheenRoughness: 0.8, sheenColor: new THREE.Color(1, 1, 1), normalMap: repeatNormal(getFabricNormal(), [10, 22]), normalScale: new THREE.Vector2(1.2, 1.2), side: THREE.DoubleSide }),
-      wristband: new THREE.MeshPhysicalMaterial({ color: '#f2f2f0', roughness: 0.95, sheen: 0.8, sheenRoughness: 0.7, sheenColor: new THREE.Color(1, 1, 1), normalMap: repeatNormal(getFabricNormal(), [3, 1]), normalScale: new THREE.Vector2(0.9, 0.9) }),
-      armsleeve: new THREE.MeshPhysicalMaterial({ color: '#161618', roughness: 0.7, sheen: 0.6, sheenRoughness: 0.45, sheenColor: new THREE.Color(0.35, 0.35, 0.35), normalMap: repeatNormal(getFabricNormal(), [6, 14]), normalScale: new THREE.Vector2(0.3, 0.3) }),
-      eyeblack: new THREE.MeshPhysicalMaterial({ color: '#0d0d0e', roughness: 0.9, polygonOffset: true, polygonOffsetFactor: -2 }),
+      wristband: partMaterial({ color: '#f2f2f0', roughness: 0.95, sheen: 0.8, sheenRoughness: 0.7, sheenColor: new THREE.Color(0.6, 0.6, 0.6), normalMap: repeatNormal(terryNormal(), [3, 1.6]), normalScale: new THREE.Vector2(1, 1) }),
+      eyeblack: new THREE.MeshPhysicalMaterial({ color: '#0b0b0c', roughness: 0.62, transparent: true, depthWrite: false, alphaMap: eyeblackAlpha(), polygonOffset: true, polygonOffsetFactor: -2 }),
     };
-    this.mats.beltloop = this.mats.pants;   // belt loops are pants fabric (UVs sit on the waistband)
     this.meshes = {};
     root.traverse((o) => {
       if (!o.isMesh) return;
@@ -311,17 +274,7 @@ export class Player {
   }
 
   setAccessory(name, on) {
-    for (const k of name === 'belt' ? ['belt', 'beltloop'] : [name]) {
-      for (const m of this.meshes?.[k] || []) m.visible = !!on;
-    }
-  }
-
-  // colours for the accessories that follow the uniform
-  dressAccessories(team, pants) {
-    const m = this.mats;
-    if (!m?.belt) return;
-    // a belt in the team's primary colour unless the pants say otherwise
-    m.belt.color.set(pants.belt || team.colors?.[0] || '#1c1d20');
+    for (const m of this.meshes?.[name] || []) m.visible = !!on;
   }
 
   disposeUniform() {
@@ -377,6 +330,10 @@ export class Player {
     m.skin.needsUpdate = true;
     const glove = player.gloves === 'white' ? '#F4F4F4' : player.gloves === 'black' ? '#141414' : jersey.base;
     m.glove.color.set(glove);
+    // contrast palm: black under light gloves, the team's light trim or grey under dark ones
+    const lightGlove = luminance(glove) > 0.35;
+    m.glove.userData.u.uPalm.value.set(lightGlove ? '#1b1c1e' : '#8d9096');
+    m.glove.userData.u.uTrim.value.set(lightGlove ? shade(glove, -0.55) : shade(glove, 0.35));
     const cleat = player.cleats === 'auto'
       ? (luminance(socks.base) > 0.5 ? '#F2F2F2' : '#151515')
       : player.cleats === 'white' ? '#F2F2F2' : player.cleats === 'black' ? '#151515' : team.colors[0];
@@ -392,17 +349,15 @@ export class Player {
       m[k].sheenColor.set(cleat).lerp(new THREE.Color(1, 1, 1), dark ? 0.06 : 0);
     }
 
-    this.dressAccessories(team, pants);
     this.placeDecals(team, jersey, pants, player, logos, cleat);
     this.helmet.set(helmet, { ...player, font: helmet.numFont || jersey.font || team.font });
   }
 
   // ─── decals ─────────────────────────────────────────────────────────
 
+  // everything here is in the group's own space, so placement doesn't depend on where the player stands
   raycast(meshes, origin, dir) {
-    const rc = new THREE.Raycaster(origin, dir.clone().normalize(), 0, 2);
-    const hits = rc.intersectObjects(meshes, false);
-    return hits[0] || null;
+    return castRay(meshes, this.group, origin, dir);
   }
 
   // Projects a decal onto the meshes at a hit. With `finish` (an appliqué
@@ -413,22 +368,18 @@ export class Player {
   // oriented along `axis` but kept on triangles facing the other way, and rendered back-side.
   decal(meshes, hit, width, height, texture, { up = new THREE.Vector3(0, 1, 0), depth = 0.1, rough = 0.6, minDot = 0.35, finish = null, normal = null, axis = null, order = 2, inside = false } = {}) {
     if (!hit || !texture) return;
-    const n = axis ? axis.clone().normalize() : hit.face.normal.clone().transformDirection(hit.object.matrixWorld);
-    const helper = new THREE.Object3D();
-    helper.position.copy(hit.point);
-    helper.up.copy(up);
-    helper.lookAt(hit.point.clone().add(n));
+    // aimed along the cloth's mean direction under the decal, not one fold's
+    const n = axis ? axis.clone().normalize() : patchNormal(meshes, this.group, hit, Math.max(0.02, Math.min(width, height) * 0.5));
+    const X = new THREE.Vector3().crossVectors(up, n).normalize(), Y = new THREE.Vector3().crossVectors(n, X);
     const F = FINISH[finish] || null;
     const common = { map: texture, color: F ? ALBEDO : '#ffffff', transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -4 };
     const mat = F
       ? fabricMaterial({ ...F, ...common, macro: normal, macroScale: 1, cm: [width * 100, height * 100], side: inside ? THREE.BackSide : THREE.FrontSide, aniso: this.aniso })
       : new THREE.MeshPhysicalMaterial({ ...common, roughness: rough, sheen: 0.2, side: inside ? THREE.BackSide : THREE.FrontSide });
-    const inv = new THREE.Matrix4().copy(this.group.matrixWorld).invert();
     let used = false;
     for (const mesh of meshes) {
-      const geo = facing(new DecalGeometry(mesh, hit.point, helper.rotation, new THREE.Vector3(width, height, depth)), inside ? n.clone().negate() : n, minDot);
+      const geo = projectDecal(mesh, this.group, hit.point, X, Y, n, new THREE.Vector3(width, height, depth), inside ? n.clone().negate() : n, minDot);
       if (!geo) continue;
-      geo.applyMatrix4(inv);   // DecalGeometry is in world space
       const d = new THREE.Mesh(geo, mat);
       used = true;
       d.renderOrder = order;

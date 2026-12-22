@@ -99,7 +99,7 @@ def shoulder_pads(R, noarm, body):
     f_lo, b_lo = SHZ - 0.165, SHZ - 0.175
     def foot(half, zlo):
         # superellipse corners at the bottom of the plate, open at the top
-        qx = np.clip(ax / half, 0, None)
+        qx = np.clip(ax / (half + 0.034 * ss(SHZ - 0.10, SHZ - 0.01, Z)), 0, None)
         qz = np.clip((SHZ - 0.03 - Z) / (SHZ - 0.03 - zlo), 0, None)
         q = (qx ** 5 + qz ** 5) ** 0.2
         return 1 - ss(0.955, 1.045, q)
@@ -107,29 +107,29 @@ def shoulder_pads(R, noarm, body):
     back = foot(0.172, b_lo) * (Y >= -0.02)
     t = 0.021 * front + 0.022 * back
     # over the shoulders the plates join in the deck
-    t = np.maximum(t, (0.022 + 0.006 * ss(0.12, 0.2, ax)) * ss(SHZ + 0.02, SHZ + 0.05, Z) * (1 - ss(0.235, 0.26, ax)))
-    # the neck opening: nothing round the neck or in the V at the front
-    r = np.sqrt((X / 1.0) ** 2 + ((Y + 0.004) / 0.95) ** 2)
-    t = t * (1 - (1 - ss(0.098, 0.135, r)) * ss(SHZ + 0.02, SHZ + 0.06, Z))
-    vee = 1 - ss(0.0, 0.03, ax - np.clip((Z - (SHZ + 0.005)) * 0.72, 0, None)) 
-    t = t * (1 - vee * (Y < -0.03) * ss(SHZ - 0.02, SHZ + 0.02, Z))
+    t = np.maximum(t, (0.016 + 0.017 * ss(0.13, 0.2, ax)) * ss(SHZ + 0.02, SHZ + 0.05, Z) * (1 - ss(0.225, 0.275, ax)))
+    # the plates thin out toward the neck opening, so the collar lies on a smooth slope
+    r = np.sqrt(X ** 2 + (Y + 0.004) ** 2)
+    n = (1 - ss(0.085, 0.165, r)) * ss(SHZ + 0.0, SHZ + 0.05, Z)
+    vee = (1 - ss(0.0, 0.055, ax - np.clip((Z - (SHZ + 0.0)) * 0.6, 0, None))) * (Y < -0.03) * ss(SHZ - 0.03, SHZ + 0.03, Z)
+    t = t * (1 - 0.62 * np.maximum(n, vee))
     plate = base.d - t - 0.001
     # epaulet caps: a flattened shell over the deltoid, tilted down and out
     cap = None
     for s in (1, -1):
-        c = np.array([s * (SHX + 0.004), -0.016, SHZ + 0.007])
+        c = np.array([s * (SHX + 0.004), -0.016, SHZ + 0.003])
         tilt = math.radians(16) * s
         dx, dy, dz = X - c[0], Y - c[1], Z - c[2]
         lx = dx * math.cos(tilt) - dz * math.sin(tilt)       # along the deck
         lz = dx * math.sin(tilt) + dz * math.cos(tilt)       # up from it
         out = lx * s
-        rx = np.where(out > 0, 0.093, 0.10)
-        ry = np.where(dy < 0, 0.108, 0.104)
+        rx = np.where(out > 0, 0.088, 0.10)
+        ry = np.where(dy < 0, 0.100, 0.096)
         rz = np.where(lz > 0, 0.069, 0.066)
         q = (np.abs(lx / rx) ** 3.0 + np.abs(dy / ry) ** 2.8 + np.abs(lz / rz) ** 3.0) ** (1 / 3.0)
         d = pc.implicit_to_distance(q - 1, h)
         cap = d if cap is None else np.minimum(cap, d)
-    pads = smin(plate, cap, 0.03)
+    pads = smin(plate, cap, 0.06)
     return body.with_data(np.clip(pads, -0.2, 0.3))
 
 
@@ -199,6 +199,22 @@ class JerseyPattern:
                     p = (g[r, q], g[r, (q + 1) % m], g[r + 1, (q + 1) % m], g[r + 1, q])
                     F.append(p if s == 'R' else p[::-1]); Pn.append(2 if s == 'L' else 3)
         self.Q, self.panel = np.array(F), np.array(Pn)
+        U = []
+        for j in range(JA):
+            for i in range(NC):
+                U.append((i, i + 1, i + 1, i))
+        for j in range(JU):
+            for k in range(-H, H):
+                f = NC // 2 + k; U.append((f, f + 1, f + 1, f))
+                b0, b1 = (-k, -k - 1) if k < 0 else (NC - k, NC - k - 1); U.append((b1, b0, b0, b1))
+        U = [tuple(x / NC for x in u) for u in U]
+        for s in 'LR':
+            m = self.sleeve[s].shape[1]
+            for r in range(MS):
+                for q in range(m):
+                    u = (1 - q / m, 1 - (q + 1) / m, 1 - (q + 1) / m, 1 - q / m)
+                    U.append(u if s == 'R' else u[::-1])
+        self.U = np.array(U)                     # u of every face corner
         self.neck = np.concatenate([self.front[JU, H - KN:H + KN + 1], self.back[JU, H - KN + 1:H + KN]])
 
 
@@ -233,14 +249,16 @@ def neckline(R, field):
     """Half of the neckline (left side, x >= 0), from the point of the V to the centre back: the collar's
     inner edge, its outer edge (offset COLLAR_W over the cloth surface, mitred at the V) and directions."""
     Z = R.SHZ - 1.6118
-    ctl = np.array([[0.0, -0.200, 1.632], [0.030, -0.172, 1.672], [0.0585, -0.128, 1.708], [0.0815, -0.072, 1.737],
+    ctl = np.array([[0.0, -0.200, 1.632], [0.0325, -0.168, 1.671], [0.0625, -0.124, 1.708], [0.0835, -0.070, 1.738],
                     [0.0915, -0.022, 1.752], [0.0815, 0.024, 1.758], [0.050, 0.050, 1.757], [0.0, 0.058, 1.755]]) + [0, 0, Z]
     # mirror past both ends so the curve meets the centre line square at the back
     full = np.concatenate([ctl, (ctl * [-1, 1, 1])[-2:-3:-1]])
     c = catmull_rom(full, 40)[:40 * 7 + 1]
     # settle on the cloth surface, keeping x and the plan shape smooth
     for _ in range(6):
-        c = to_surface(c, field, 0.0065, 12)
+        for _ in range(12):                              # settle without moving sideways, so the V keeps its lines
+            d, g = field.grad(c); g = g * [0.15, 1, 1]
+            c = c - g * ((d - 0.0065) / np.maximum((g * g).sum(1), 0.2))[:, None] * 0.7
         c[0, 0] = 0; c[-1, 0] = 0
         s = c.copy()
         for _ in range(25):
@@ -262,7 +280,7 @@ def surf_dirs(c, field):
 
 
 # ─── jersey ───────────────────────────────────────────────────────────
-SLEEVE_LEN = 0.108               # shoulder joint -> sleeve hem along the arm
+SLEEVE_LEN = 0.094               # shoulder joint -> sleeve hem along the arm
 
 def lerp(a, b, t):
     return a + (b - a) * t
@@ -291,9 +309,8 @@ def jersey_embed(R, P, hull, waist_z, hem_drop, offset):
         tgt[k1:] = np.linspace(L[k1], L[NC], NC - k1, endpoint=False)
         V[P.low[j]] = np.stack([np.interp(tgt, L, q[:, k]) for k in range(3)], 1)
     # neckline
-    c, _ = neckline(R, hull)
-    o, n, _t = surf_dirs(c, hull)
-    outer = collar_outer(c, o, hull)
+    CF = collar_frame(R, hull)
+    outer = collar_outer(CF)
     oL, Lo = resample(outer, 400)
     # shoulder ridge from the collar to the armhole
     i_sh = int(np.argmax(oL[:, 0]))                          # the widest point of the neckline: the shoulder seam
@@ -341,7 +358,7 @@ def jersey_embed(R, P, hull, waist_z, hem_drop, offset):
             lim = lerp(Ra, 0.07, min(1, 1.5 * t))
             rr = np.where(inn > 0.2, np.minimum(rr, lerp(0.2, lim, ss(0.2, 0.55, inn))), rr)
             V[g[r]] = C + d * rr[:, None]
-    return V, c, o, outer
+    return V, outer
 
 
 def _ray(field, o, d, off, rmax, cap_x=None, n=90, last=False):
@@ -360,26 +377,43 @@ def _ray(field, o, d, off, rmax, cap_x=None, n=90, last=False):
     return r[i - 1] + (r[i] - r[i - 1]) * f
 
 
-def collar_outer(c, o, field):
-    """the collar's outer edge: offset by the band width across the surface, mitred on x = 0 at the V"""
-    P = c + o * COLLAR_W
-    P = to_surface(P, field, 0.005, 12)
-    # keep the true offset distance after settling
-    for _ in range(3):
-        d = P - c; P = c + d * (COLLAR_W / np.linalg.norm(d, axis=1))[:, None]
-    # the part of the offset curve that crossed the centre line is cut off by the mitre
-    k = np.argmax(P[:, 0] > 0)
-    f = -P[k - 1, 0] / (P[k, 0] - P[k - 1, 0]) if k else 0
-    P = np.concatenate([[P[k - 1] + (P[k] - P[k - 1]) * f], P[k:]]) if k else P
-    P[0, 0] = 0; P[-1, 0] = 0
-    s = P.copy()
-    for _ in range(20):
-        q = s.copy()
-        q[1:-1] = (s[:-2] + 2 * s[1:-1] + s[2:]) / 4
-        q[-1, 1:] = q[-2, 1:]
-        w = ss(4, 14, np.arange(len(s)))[:, None]            # keep the point of the V sharp
-        s = s + (q - s) * w
-    return s
+def collar_frame(R, field):
+    """the collar band as a ruled strip: stations along the left half of the neckline from the V to the
+    centre back. Negative stations carry the outer edge on past the V so the two halves meet in a mitre."""
+    c, L = neckline(R, field)
+    o, n, t = surf_dirs(c, field)
+    o[0] = unit(o[0]); T0 = unit(c[6] - c[0])
+    o[-1] = unit(o[-1] * [0, 1, 1])
+    s_ext = o[0, 0] * COLLAR_W / T0[0]                  # how far the outer edge runs on to the centre line
+    return dict(c=c, o=o, n=n, T0=T0, L=L, s_ext=s_ext, field=field)
+
+
+def collar_points(C, s, t, h):
+    """points at arc length s (< 0: the mitre), across t (0 neck edge .. 1 outer edge), height h over the cloth"""
+    L = C['L']; ss_ = np.linspace(0, L, len(C['c']))
+    sc = np.clip(s, 0, L)
+    c = np.stack([np.interp(sc, ss_, C['c'][:, k]) for k in range(3)], 1)
+    o = np.stack([np.interp(sc, ss_, C['o'][:, k]) for k in range(3)], 1); o /= np.linalg.norm(o, axis=1, keepdims=True)
+    p = c + np.minimum(s, 0)[:, None] * C['T0'] + o * (t * COLLAR_W)[:, None]
+    x0 = p[:, 0].copy()
+    q = to_surface(p, C['field'], 0.005, 14)
+    # blend: the neck edge keeps the smooth curve, the outer edge lies on the cloth
+    w = ss(0.0, 0.8, t)[:, None]
+    q = p + (q - p) * w
+    _, n = C['field'].grad(q)
+    q = q + n * np.reshape(h, (-1, 1))
+    q[:, 0] = np.where((s <= 0) & (x0 < 1e-6), 0, np.maximum(q[:, 0], 0))
+    q[s >= L - 1e-9, 0] = 0
+    return q
+
+
+def collar_outer(C):
+    s = np.concatenate([np.linspace(-C['s_ext'], 0, 24, endpoint=False), np.linspace(0, C['L'], 240)])
+    P = collar_points(C, s, np.ones(len(s)), 0 * s)
+    P[0, 0] = 0
+    return P
+
+
 
 
 class Waist:
@@ -393,8 +427,8 @@ class Waist:
         return self.z0 + self.sx * x + self.sy * (y - YC)
 
 
-def jersey_drape(R, P, hull, col, body, waist, log=print):
-    V, c, o, outer = jersey_embed(R, P, hull, waist.z0, 0.075, 0.004)
+def jersey_drape(R, P, hull, col, body, waist, pants_field, log=print):
+    V, outer = jersey_embed(R, P, hull, waist.z0, 0.048, 0.004)
     NC = P.NC
     kind_low = np.zeros(P.n, bool); kind_low[P.low.ravel()] = True
     rowof = -np.ones(P.n, int); rowof[P.low.ravel()] = np.repeat(np.arange(P.JA + 1), NC)
@@ -407,9 +441,16 @@ def jersey_drape(R, P, hull, col, body, waist, log=print):
     pins0 = np.concatenate([P.neck, P.low[0]])
     hems = np.concatenate([P.sleeve['L'][-1], P.sleeve['R'][-1]])
     W = pc.shrinkwrap(V, P.Q, hull, 0.004, iters=220, fixed=np.concatenate([pins0, hems]), edge_w=ew)
+    # the sleeve hem stands off the arm like the pad edge above it, except where it passes under the arm
+    for s, sg in SG.items():
+        g = P.sleeve[s]; ax_ = R.ARM[s]; c0 = W[g[-1]].mean(0)
+        for r in range(P.MS // 2, P.MS + 1):
+            k = ss(P.MS / 2, P.MS, r) * 0.013
+            q = W[g[r]] - (c0 + ax_ * ((W[g[r]] - c0) @ ax_).mean()); q -= np.outer(q @ ax_, ax_); q /= np.linalg.norm(q, axis=1, keepdims=True)
+            W[g[r]] += q * (k * ss(-0.6, 0.3, q[:, 0] * sg))[:, None]
     # pants ledge the jersey blouses over
     X, Y, Z = col.coords()
-    ledge = body.with_data(np.maximum(body.blur(0.006).d - 0.0105, Z - (waist.z0 + waist.sx * X + waist.sy * (Y - YC))))
+    ledge = body.with_data(np.maximum(pants_field.d - 0.0015, Z - (waist.z0 + waist.sx * X + waist.sy * (Y - YC))))
     # the hem ends at the waistband, just inside the pants
     hem = W[P.low[0]].copy()
     d = hem - [0, YC, 0]; d[:, 2] = 0; d /= np.linalg.norm(d, axis=1, keepdims=True)
@@ -437,13 +478,13 @@ def jersey_drape(R, P, hull, col, body, waist, log=print):
     nn = (_mask(P.n, P.neck)[par] == 0).all(1).sum()
     tgt = np.concatenate([W[P.neck], hem]); full = np.zeros((P.n, 3)); full[np.concatenate([P.neck, P.low[0]])] = tgt
     pt = full[par].mean(1)[pf]
-    idx2, rest2, k2, kind2 = pc.cloth_constraints(NQ, W2, bend=0.012)
+    idx2, rest2, k2, kind2 = pc.cloth_constraints(NQ, W2, bend=0.03)
     rest2 = rest2 * _ease(W2, idx2, slv[par].sum(1), R, z_pl, 0.014)
     X2[pf] = pt
     log('  jersey fine drape')
     X3 = pc.drape(X2, idx2, rest2, k2, kind2, col, CLOTH, pins=pf, steps=170, iters=26, dt=1 / 120, gravity=2.5, damp=0.05,
                   friction=0.25, second=(ledge, 0.002, _mask(len(X2), pf)), squash=0.85)
-    return dict(W=W, X1=X1, NQ=NQ, par=par, X3=X3, W2=W2, c=c, o=o, outer=outer, ledge=ledge, hem=hem, slv=slv, z_pl=z_pl)
+    return dict(W=W, X1=X1, NQ=NQ, par=par, X3=X3, W2=W2, outer=outer, ledge=ledge, hem=hem, slv=slv, z_pl=z_pl)
 
 
 def _ease(W, idx, sl, R, z_pl, extra=0.0):
@@ -528,6 +569,18 @@ class PantsPattern:
                     fr = i < NO // 2 or i >= NO + NI // 2
                     Pn.append((0 if s == 'L' else 2) + (not fr))
         self.Q, self.panel = np.array(F), np.array(Pn)
+        U = []
+        for s in 'LR':
+            M = NO + NI
+            uu = lambda i: 0.5 + (NO / 2 - i) / M
+            for j in range(JC):
+                for i in range(NO):
+                    q = (uu(i), uu(i), uu(i + 1), uu(i + 1)); U.append(q if s == 'L' else q[::-1])
+            for j in range(JL):
+                for i in range(M):
+                    o = 1.0 if i >= NO + NI // 2 else 0.0
+                    q = (uu(i) + o, uu(i) + o, uu(i + 1) + o, uu(i + 1) + o); U.append(q if s == 'L' else q[::-1])
+        self.U = np.array(U)
         self.waist = np.concatenate([self.up['L'][0], self.up['R'][0][1:-1]])
 
 
@@ -556,7 +609,8 @@ def pants_embed(R, P, hull, waist, offset):
                 zl = zf + (zb - zf) * (np.abs(th) / np.pi) + 0.045 * np.sin(np.abs(th))
                 o[:, 2] = zw + (zl - zw) * t
                 r = _ray(hull, o, d, offset, 0.32); p = o + d * r[:, None]
-            V[P.up[s][j]] = resample(p, NO + 1)[0]
+            k = len(th) // 2
+            V[P.up[s][j]] = np.concatenate([resample(p[:k + 1], NO // 2 + 1)[0], resample(p[k:], NO // 2 + 1)[0][1:]])
     f, b = V[P.cf[-1]], V[P.cb[-1]]
     u = np.linspace(0, 1, NI + 1)[1:-1]
     br = lerp(f, b, u[:, None]); br[:, 2] = zc - 0.000 + 0.03 * np.abs(2 * u - 1) ** 3; br[:, 0] = 0
@@ -594,6 +648,8 @@ def pants_drape(R, P, hull, col, waist, log=print):
     hems = np.concatenate([P.leg['L'][-1], P.leg['R'][-1]])
     fix = np.concatenate([P.waist, hems])
     W = pc.shrinkwrap(V, P.Q, hull, 0.0032, iters=160, fixed=fix)
+    for s in 'LR':
+        g = P.leg[s][-1]; c = W[g].mean(0); W[g] += 0.0018 * (W[g] - c) / np.linalg.norm(W[g] - c, axis=1, keepdims=True)
     NQ, par = pc.subdivide(P.Q, P.n)
     W2 = pc.smooth(W[par].mean(1), NQ, 1, 0.5)
     isf = _mask(P.n, fix); pf = np.where((isf[par] == 0).all(1))[0]
@@ -619,6 +675,6 @@ def pants_drape(R, P, hull, col, waist, log=print):
     eh = -0.004 + 0.035 * inner
     rest = rest * (1 + ev * f + eh * (1 - f))
     log('  pants drape')
-    X = pc.drape(W2, idx, rest, k, kind, col, 0.003, pins=pf, steps=150, iters=24, dt=1 / 120, gravity=0.35, damp=0.05,
+    X = pc.drape(W2, idx, rest, k, kind, col, 0.003 + 0.0018 * (1 - ss(-0.03, 0.03, W2[:, 2] - np.where(W2[:, 0] > 0, R.KNEE['L'][2], R.KNEE['R'][2]))), pins=pf, steps=150, iters=24, dt=1 / 120, gravity=0.35, damp=0.05,
                  friction=0.45, squash=0.9)
     return dict(W=W, V0=V, X=X, NQ=NQ, par=par, W2=W2, zc=zc)

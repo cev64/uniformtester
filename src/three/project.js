@@ -1,0 +1,130 @@
+import * as THREE from 'three';
+
+// Decals that ride on the cloth. A decal is cut out of the garment's own mesh
+// (every triangle inside the projector box, clipped to it), so it follows each
+// fold exactly and keeps the cloth's normals and baked occlusion. Everything
+// works in the player group's local space, whatever the group's transform is.
+
+const cache = new WeakMap();
+
+// positions, normals, occlusion and triangles of a mesh in the space of `root`
+function meshData(mesh, root) {
+  let d = cache.get(mesh);
+  if (d) return d;
+  const g = mesh.geometry, n = g.attributes.position.count;
+  const M = new THREE.Matrix4();
+  for (let o = mesh; o && o !== root; o = o.parent) { o.updateMatrix(); M.premultiply(o.matrix); }
+  const NM = new THREE.Matrix3().getNormalMatrix(M);
+  const P = new Float32Array(n * 3), N = new Float32Array(n * 3), C = new Float32Array(n * 3);
+  const v = new THREE.Vector3(), a = g.attributes;
+  for (let i = 0; i < n; i++) {
+    v.fromBufferAttribute(a.position, i).applyMatrix4(M).toArray(P, i * 3);
+    v.fromBufferAttribute(a.normal, i).applyMatrix3(NM).normalize().toArray(N, i * 3);
+    if (a.color) v.fromBufferAttribute(a.color, i).toArray(C, i * 3); else C.fill(1, i * 3, i * 3 + 3);
+  }
+  const I = g.index ? Uint32Array.from(g.index.array) : Uint32Array.from({ length: n }, (_, i) => i);
+  d = { P, N, C, I, n };
+  cache.set(mesh, d);
+  return d;
+}
+
+// Nearest hit of a ray with the meshes: { point, normal } (normal faces the ray's origin).
+export function castRay(meshes, root, origin, dir) {
+  const [ox, oy, oz] = origin.toArray(), D = dir.clone().normalize(), dx = D.x, dy = D.y, dz = D.z;
+  let best = Infinity, hit = null;
+  for (const mesh of meshes) {
+    const { P, I } = meshData(mesh, root);
+    for (let t = 0; t < I.length; t += 3) {
+      const a = I[t] * 3, b = I[t + 1] * 3, c = I[t + 2] * 3;
+      const e1x = P[b] - P[a], e1y = P[b + 1] - P[a + 1], e1z = P[b + 2] - P[a + 2];
+      const e2x = P[c] - P[a], e2y = P[c + 1] - P[a + 1], e2z = P[c + 2] - P[a + 2];
+      const px = dy * e2z - dz * e2y, py = dz * e2x - dx * e2z, pz = dx * e2y - dy * e2x;
+      const det = e1x * px + e1y * py + e1z * pz;
+      if (det > -1e-14 && det < 1e-14) continue;
+      const tx = ox - P[a], ty = oy - P[a + 1], tz = oz - P[a + 2];
+      const u = (tx * px + ty * py + tz * pz) / det;
+      if (u < 0 || u > 1) continue;
+      const qx = ty * e1z - tz * e1y, qy = tz * e1x - tx * e1z, qz = tx * e1y - ty * e1x;
+      const w = (dx * qx + dy * qy + dz * qz) / det;
+      if (w < 0 || u + w > 1) continue;
+      const s = (e2x * qx + e2y * qy + e2z * qz) / det;
+      if (s > 0 && s < best) {
+        best = s;
+        hit = new THREE.Vector3(e1y * e2z - e1z * e2y, e1z * e2x - e1x * e2z, e1x * e2y - e1y * e2x).normalize();
+      }
+    }
+  }
+  if (!hit) return null;
+  if (hit.dot(D) > 0) hit.negate();
+  return { point: origin.clone().addScaledVector(D, best), normal: hit };
+}
+
+// The cloth's mean direction over a patch of radius r round a hit: a decal is
+// aimed by the shape under it, not by the one fold its centre happens to land on.
+export function patchNormal(meshes, root, hit, r) {
+  const { x, y, z } = hit.point, nx = hit.normal.x, ny = hit.normal.y, nz = hit.normal.z, r2 = r * r;
+  const s = new THREE.Vector3();
+  for (const mesh of meshes) {
+    const { P, N, n } = meshData(mesh, root);
+    for (let i = 0; i < n * 3; i += 3) {
+      const dx = P[i] - x, dy = P[i + 1] - y, dz = P[i + 2] - z, d = dx * dx + dy * dy + dz * dz;
+      if (d > r2 || N[i] * nx + N[i + 1] * ny + N[i + 2] * nz < 0.4) continue;
+      const w = 1 - d / r2;
+      s.x += N[i] * w; s.y += N[i + 1] * w; s.z += N[i + 2] * w;
+    }
+  }
+  return s.lengthSq() > 1e-6 ? s.normalize() : hit.normal.clone();
+}
+
+// The part of `mesh` inside a box (centre, axes X right / Y up / Z out, size w × h × depth) facing `face`,
+// as a geometry with uv across the box and the cloth's own normals and occlusion. Null when empty.
+export function projectDecal(mesh, root, centre, X, Y, Z, size, face, minDot = 0.35) {
+  const { P, N, C, I, n } = meshData(mesh, root);
+  const hx = size.x / 2, hy = size.y / 2, hz = size.z / 2;
+  const L = new Float32Array(n * 3), out = new Uint8Array(n);
+  for (let i = 0, k = 0; i < n; i++, k += 3) {
+    const x = P[k] - centre.x, y = P[k + 1] - centre.y, z = P[k + 2] - centre.z;
+    const a = L[k] = x * X.x + y * X.y + z * X.z, b = L[k + 1] = x * Y.x + y * Y.y + z * Y.z, c = L[k + 2] = x * Z.x + y * Z.y + z * Z.z;
+    out[i] = (a < -hx ? 1 : 0) | (a > hx ? 2 : 0) | (b < -hy ? 4 : 0) | (b > hy ? 8 : 0) | (c < -hz ? 16 : 0) | (c > hz ? 32 : 0);
+  }
+  // vertex: position, normal, colour, local x y
+  const pos = [], nor = [], col = [], uv = [], idx = [], remap = new Map();
+  const push = (p) => {
+    pos.push(p[0], p[1], p[2]); nor.push(p[3], p[4], p[5]); col.push(p[6], p[7], p[8]);
+    uv.push(p[9] / size.x + 0.5, p[10] / size.y + 0.5);
+    return pos.length / 3 - 1;
+  };
+  const vert = (i) => [P[i * 3], P[i * 3 + 1], P[i * 3 + 2], N[i * 3], N[i * 3 + 1], N[i * 3 + 2], C[i * 3], C[i * 3 + 1], C[i * 3 + 2], L[i * 3], L[i * 3 + 1]];
+  const shared = (i) => { let k = remap.get(i); if (k === undefined) remap.set(i, (k = push(vert(i)))); return k; };
+  for (let t = 0; t < I.length; t += 3) {
+    const a = I[t], b = I[t + 1], c = I[t + 2];
+    if (out[a] & out[b] & out[c]) continue;
+    const o = out[a] | out[b] | out[c];
+    if (o & 48 && (out[a] & 48 || out[b] & 48 || out[c] & 48)) continue;       // straddles the depth limits
+    const sx = N[a * 3] + N[b * 3] + N[c * 3], sy = N[a * 3 + 1] + N[b * 3 + 1] + N[c * 3 + 1], sz = N[a * 3 + 2] + N[b * 3 + 2] + N[c * 3 + 2];
+    if ((sx * face.x + sy * face.y + sz * face.z) / (Math.hypot(sx, sy, sz) || 1) < minDot) continue;
+    if (!o) { idx.push(shared(a), shared(b), shared(c)); continue; }
+    let poly = [vert(a), vert(b), vert(c)];
+    for (const [k, h, s] of [[9, hx, 1], [9, hx, -1], [10, hy, 1], [10, hy, -1]]) {
+      const next = [];
+      for (let i = 0; i < poly.length; i++) {
+        const p = poly[i], q = poly[(i + 1) % poly.length], dp = h - p[k] * s, dq = h - q[k] * s;
+        if (dp >= 0) next.push(p);
+        if (dp >= 0 !== dq >= 0) { const f = dp / (dp - dq); next.push(p.map((v, j) => v + (q[j] - v) * f)); }
+      }
+      poly = next;
+      if (poly.length < 3) break;
+    }
+    if (poly.length < 3) continue;
+    const base = poly.map(push);
+    for (let i = 1; i + 1 < base.length; i++) idx.push(base[0], base[i], base[i + 1]);
+  }
+  if (!idx.length) return null;
+  const g = new THREE.BufferGeometry();
+  g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+  g.setAttribute('normal', new THREE.Float32BufferAttribute(nor, 3));
+  g.setAttribute('color', new THREE.Float32BufferAttribute(col, 3));
+  g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2));
+  g.setIndex(idx);
+  return g;
+}
