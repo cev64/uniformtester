@@ -214,7 +214,7 @@ export function hornBand(ctx, W, H, pos, f, { bands, from = 4.5, line }) {
 // match: Surface.matchLeft, which lines the right half of the torso up with the shared sleeve.
 export function wingBand(ctx, W, H, pos, f, [band, accent], match = null) {
   const B = hex(band), A = accent ? hex(accent) : null, cm = 0.01, soft = 0.05 * cm;
-  const yT = f.yV + 0.052, w0 = 0.055, w1 = 0.05, y0 = yT - w0 / 2, y1 = f.yh + 0.052;   // centre heights on the chest and at the outer sleeve
+  const yT = f.yV + 0.052, w0 = 0.042, w1 = 0.05, y0 = yT - w0 / 2, y1 = f.yh + 0.052;   // centre heights on the chest and at the outer sleeve
   const xa = f.arm[0] - 0.05, span = f.xo - xa, ease = (t) => t * t * (3 - 2 * t);
   const line = (x, front) => {
     const t = clamp01((x - xa) / span);

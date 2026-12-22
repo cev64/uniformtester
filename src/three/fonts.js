@@ -67,7 +67,7 @@ const LETTERS = {
   bears: 'bearsPlate', lions: 'lionsPlate', packers: 'packersPlate', vikings: 'vikingsPlate',
   falcons: 'falconsPlate', panthers: 'panthersPlate', saints: 'saintsPlate', bucs: 'bucsPlate',
   cardinals: 'cardinalsPlate', rams: 'ramsPlate', niners: 'ninersPlate', seahawks: 'seahawksPlate',
-  vikingsRiv: 'vikingsPlate',
+  vikingsRiv: 'vikingsPlate', seahawks90s: 'squareSans', niners94: 'ninersPlate', ninersFaithful: 'ninersPlate', browns46: 'brownsPlate',
   bills: 'billsPlate', jetsClassic: 'jetsBlockPlate', dolphinsTb: 'blockPlate', patPatriot: 'blockPlate', steelersRush: 'blockPlate',
 };
 export function letterFont(style) {
