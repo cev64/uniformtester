@@ -11,6 +11,7 @@
 //     The style is drawn as tall as the box and centred on it, at its own width, so a wrong width or stem shows.
 //   --set '{"W":0.5,"tv":0.2}'  try changes to the style without editing numerals.js; --glyphs file.json: { "0": "M...", ... }
 //     path data (1 unit = digit height, origin bottom left, y up, even-odd holes), merged into the style's glyphs
+//   --plate billsPlate,... in place of --style: a nameplate letter set (letters.js), A-Z or --text NAME; --track / --maxw as in plateLayers
 //   --px 400  digit height; --url http://localhost:5173/  use a running Vite (otherwise one is started). In a worktree
 //             under .claude/ Vite doesn't watch files: restart it after editing, or leave --url out.
 //
@@ -46,20 +47,23 @@ try {
   const ref = args.ref ? `data:image;base64,${fs.readFileSync(args.ref).toString('base64')}` : null;
   const glyphs = args.glyphs ? JSON.parse(fs.readFileSync(args.glyphs, 'utf8')) : null;
   const png = await page.evaluate(async ({ a, ref, glyphs, base }) => {
+    const { plateLayers, LETTER_STYLES } = await import(new URL('src/three/letters.js', base).href);
     const { numeralLayers, NUMERAL_STYLES } = await import(new URL('src/three/numerals.js', base).href);
     const px = Number(a.px || 400);
     const canvas = (w, h, bg = '#fff') => { const c = document.createElement('canvas'); c.width = w; c.height = h; const g = c.getContext('2d'); g.fillStyle = bg; g.fillRect(0, 0, w, h); return [c, g]; };
     const colors = String(a.colors || '000').split(',').map((c) => '#' + c.replace('#', ''));
     const rows = [];
-    for (const key of String(a.style || 'block').split(',')) {
-      if (!NUMERAL_STYLES[key]) throw new Error('no style ' + key);
+    const SETS = a.plate ? LETTER_STYLES : NUMERAL_STYLES;
+    for (const key of String(a.plate || a.style || 'block').split(',')) {
+      if (!SETS[key]) throw new Error('no style ' + key);
       let tmp = key;
       if (a.set || glyphs) {
-        tmp = '__try'; const s = NUMERAL_STYLES[key];
-        NUMERAL_STYLES[tmp] = { ...s, ...(a.set ? JSON.parse(a.set) : {}), glyphs: { ...s.glyphs, ...glyphs } };
+        tmp = '__try'; const s = SETS[key];
+        SETS[tmp] = { ...s, ...(a.set ? JSON.parse(a.set) : {}), glyphs: { ...s.glyphs, ...glyphs } };
       }
       const num = (n) => (a[n] == null ? undefined : Number(a[n]));
-      const L = numeralLayers(a.text ? String(a.text) : '0123456789', colors, tmp, { px, o1: num('o1'), o2: num('o2') });
+      const L = a.plate ? plateLayers(a.text ? String(a.text) : "ABCDEFGHIJKLMNOPQRSTUVWXYZ-.'", colors, tmp, { px, o1: num('o1'), o2: num('o2'), tracking: num('track'), maxW: num('maxw') })
+        : numeralLayers(a.text ? String(a.text) : '0123456789', colors, tmp, { px, o1: num('o1'), o2: num('o2') });
       const [c, g] = canvas(L.W, L.H);
       for (const l of L.layers) {
         const [t, q] = canvas(L.W, L.H); q.clearRect(0, 0, L.W, L.H);

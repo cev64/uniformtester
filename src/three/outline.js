@@ -43,7 +43,7 @@ export function trace(a, W, H) {
     const pts = [];
     let e = s;
     while (next[e] >= 0) { pts.push(point(e)); const n = next[e]; next[e] = -1; e = n; }
-    if (pts.length > 7) loops.push(sharpen(simplify(pts, 0.3)));
+    if (pts.length > 7) loops.push(sharpen(simplify(pts, 0.12)));
   }
   return loops;
 }

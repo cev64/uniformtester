@@ -218,6 +218,7 @@
 //   star (colour) with starAt: [front, down, radius] (mark units; default centred, 0.08).
 // Helmet stripe entries may take a third value, [colour, cm, grout]: the stripe is tiled with
 //   grout lines of that colour across it every 1.25 cm (Texans Rivalries street tiles).
+import { applyNameplates } from './nameplates.js';
 
 const W = '#FFFFFF';
 const K = '#0E0F11';
@@ -1883,6 +1884,8 @@ export const TEAMS = [
     };
   })(),
 ];
+
+applyNameplates(TEAMS); // names on the backs: src/data/nameplates.js
 
 export const TEAM_BY_ID = Object.fromEntries(TEAMS.map((t) => [t.id, t]));
 
