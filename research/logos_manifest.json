@@ -1696,6 +1696,306 @@
   "what": "Steelers bold wordmark",
   "worn": "not worn on the 2026 jersey; helmet/sleeve alt use"
  },
+ "SB_50": {
+  "colors": "#E4E4E4 #0C0C0C #CCCCCC",
+  "file": "SB_50.webp",
+  "license": "Fair use (non-free)",
+  "render": "svg",
+  "size": [
+   1000,
+   909
+  ],
+  "source_title": "Super Bowl 50 Logo.svg",
+  "source_url": "https://en.wikipedia.org/wiki/File:Super_Bowl_50_Logo.svg",
+  "team": "NFL",
+  "what": "Super Bowl 50 logo",
+  "worn": "chest patch (moulded chrome)"
+ },
+ "SB_LI": {
+  "colors": "#3C3C3C #B4B4B4 #CCCCCC",
+  "file": "SB_LI.webp",
+  "license": "Fair use (non-free)",
+  "render": "svg",
+  "size": [
+   976,
+   1000
+  ],
+  "source_title": "Super Bowl LI logo.svg",
+  "source_url": "https://en.wikipedia.org/wiki/File:Super_Bowl_LI_logo.svg",
+  "team": "NFL",
+  "what": "Super Bowl LI logo",
+  "worn": "chest patch (moulded chrome)"
+ },
+ "SB_LII": {
+  "colors": "#E4E4E4 #B4B4B4 #9C9C9C",
+  "file": "SB_LII.webp",
+  "license": "Fair use (non-free)",
+  "render": "svg",
+  "size": [
+   1000,
+   812
+  ],
+  "source_title": "Super Bowl LII logo.svg",
+  "source_url": "https://en.wikipedia.org/wiki/File:Super_Bowl_LII_logo.svg",
+  "team": "NFL",
+  "what": "Super Bowl LII logo",
+  "worn": "chest patch (moulded chrome)"
+ },
+ "SB_LIII": {
+  "colors": "#CCCCCC #B4B4B4 #9C9C9C",
+  "file": "SB_LIII.webp",
+  "license": "Fair use (non-free)",
+  "render": "svg",
+  "size": [
+   1000,
+   687
+  ],
+  "source_title": "Super Bowl LIII Logo.svg",
+  "source_url": "https://en.wikipedia.org/wiki/File:Super_Bowl_LIII_Logo.svg",
+  "team": "NFL",
+  "what": "Super Bowl LIII logo",
+  "worn": "chest patch (moulded chrome)"
+ },
+ "SB_LIV": {
+  "colors": "#E4E4E4 #CCCCCC #B4B4B4",
+  "file": "SB_LIV.webp",
+  "license": "Fair use (non-free)",
+  "render": "svg",
+  "size": [
+   1000,
+   784
+  ],
+  "source_title": "Super Bowl LIV.svg",
+  "source_url": "https://en.wikipedia.org/wiki/File:Super_Bowl_LIV.svg",
+  "team": "NFL",
+  "what": "Super Bowl LIV logo",
+  "worn": "chest patch (moulded chrome)"
+ },
+ "SB_LIX": {
+  "colors": "#9C0C3C #FC240C #6C243C",
+  "file": "SB_LIX.webp",
+  "license": "Fair use (non-free)",
+  "render": "svg",
+  "size": [
+   1000,
+   818
+  ],
+  "source_title": "Super Bowl LIX Logo.svg",
+  "source_url": "https://en.wikipedia.org/wiki/File:Super_Bowl_LIX_Logo.svg",
+  "team": "NFL",
+  "what": "Super Bowl LIX logo",
+  "worn": "chest patch (moulded chrome)"
+ },
+ "SB_LV": {
+  "colors": "#E4E4E4 #CCCCCC #9C9C9C",
+  "file": "SB_LV.webp",
+  "license": "Fair use (non-free)",
+  "render": "svg",
+  "size": [
+   1000,
+   792
+  ],
+  "source_title": "Super Bowl LV Logo.svg",
+  "source_url": "https://en.wikipedia.org/wiki/File:Super_Bowl_LV_Logo.svg",
+  "team": "NFL",
+  "what": "Super Bowl LV logo",
+  "worn": "chest patch (moulded chrome)"
+ },
+ "SB_LVI": {
+  "colors": "#546C84 #E43C3C #9CB4CC",
+  "file": "SB_LVI.webp",
+  "license": "Fair use (non-free)",
+  "render": "svg",
+  "size": [
+   1000,
+   765
+  ],
+  "source_title": "Super Bowl LVI Logo.svg",
+  "source_url": "https://en.wikipedia.org/wiki/File:Super_Bowl_LVI_Logo.svg",
+  "team": "NFL",
+  "what": "Super Bowl LVI logo",
+  "worn": "chest patch (moulded chrome)"
+ },
+ "SB_LVII": {
+  "colors": "#3C9C9C #6CCCB4 #54B49C",
+  "file": "SB_LVII.webp",
+  "license": "Fair use (non-free)",
+  "render": "svg",
+  "size": [
+   1000,
+   702
+  ],
+  "source_title": "Super Bowl LVII.svg",
+  "source_url": "https://en.wikipedia.org/wiki/File:Super_Bowl_LVII.svg",
+  "team": "NFL",
+  "what": "Super Bowl LVII logo",
+  "worn": "chest patch (moulded chrome)"
+ },
+ "SB_LVIII": {
+  "colors": "#6C549C #0C0C54 #CCCCCC",
+  "file": "SB_LVIII.webp",
+  "license": "Fair use (non-free)",
+  "render": "svg",
+  "size": [
+   1000,
+   740
+  ],
+  "source_title": "Super Bowl LVIII logo.svg",
+  "source_url": "https://en.wikipedia.org/wiki/File:Super_Bowl_LVIII_logo.svg",
+  "team": "NFL",
+  "what": "Super Bowl LVIII logo",
+  "worn": "chest patch (moulded chrome)"
+ },
+ "SB_LX": {
+  "colors": "#FCFCFC #FC0CCC #CCCCCC",
+  "file": "SB_LX.webp",
+  "license": "Fair use (non-free)",
+  "render": "svg",
+  "size": [
+   1000,
+   660
+  ],
+  "source_title": "Super Bowl LX Logo.svg",
+  "source_url": "https://en.wikipedia.org/wiki/File:Super_Bowl_LX_Logo.svg",
+  "team": "NFL",
+  "what": "Super Bowl LX logo",
+  "worn": "chest patch (moulded chrome)"
+ },
+ "SB_LXI": {
+  "colors": "#24B4B4 #0C2424 #FCFCFC",
+  "file": "SB_LXI.webp",
+  "license": "Fair use (non-free)",
+  "render": "svg",
+  "size": [
+   1000,
+   782
+  ],
+  "source_title": "Super Bowl LXI Logo.svg",
+  "source_url": "https://en.wikipedia.org/wiki/File:Super_Bowl_LXI_Logo.svg",
+  "team": "NFL",
+  "what": "Super Bowl LXI logo",
+  "worn": "chest patch (moulded chrome)"
+ },
+ "SB_XLII": {
+  "colors": "#840C3C #0CB4E4 #FCFCFC",
+  "file": "SB_XLII.webp",
+  "license": "Fair use (non-free)",
+  "render": "svg",
+  "size": [
+   1000,
+   813
+  ],
+  "source_title": "Super Bowl XLII Logo.svg",
+  "source_url": "https://en.wikipedia.org/wiki/File:Super_Bowl_XLII_Logo.svg",
+  "team": "NFL",
+  "what": "Super Bowl XLII logo",
+  "worn": "chest patch (embroidered)"
+ },
+ "SB_XLIII": {
+  "colors": "#0C3C6C #3CB43C #0C3C84",
+  "file": "SB_XLIII.webp",
+  "license": "Fair use (non-free)",
+  "render": "svg",
+  "size": [
+   1000,
+   574
+  ],
+  "source_title": "Super Bowl XLIII logo.svg",
+  "source_url": "https://en.wikipedia.org/wiki/File:Super_Bowl_XLIII_logo.svg",
+  "team": "NFL",
+  "what": "Super Bowl XLIII logo",
+  "worn": "chest patch (embroidered)"
+ },
+ "SB_XLIX": {
+  "colors": "#E4E4E4 #CCCCCC #242424",
+  "file": "SB_XLIX.webp",
+  "license": "Fair use (non-free)",
+  "render": "raster",
+  "size": [
+   264,
+   291
+  ],
+  "source_title": "Super Bowl XLIX Logo.png",
+  "source_url": "https://en.wikipedia.org/wiki/File:Super_Bowl_XLIX_Logo.png",
+  "team": "NFL",
+  "what": "Super Bowl XLIX logo",
+  "worn": "chest patch (moulded chrome)"
+ },
+ "SB_XLV": {
+  "colors": "#E4E4E4 #CCCCCC #B4B4B4",
+  "file": "SB_XLV.webp",
+  "license": "Fair use (non-free)",
+  "render": "svg",
+  "size": [
+   750,
+   1000
+  ],
+  "source_title": "Super Bowl XLV Logo.svg",
+  "source_url": "https://en.wikipedia.org/wiki/File:Super_Bowl_XLV_Logo.svg",
+  "team": "NFL",
+  "what": "Super Bowl XLV logo",
+  "worn": "chest patch (moulded chrome)"
+ },
+ "SB_XLVI": {
+  "colors": "#FCFCFC #CCCCCC #3C5454",
+  "file": "SB_XLVI.webp",
+  "license": "Fair use (non-free)",
+  "render": "svg",
+  "size": [
+   884,
+   1000
+  ],
+  "source_title": "Super Bowl XLVI Logo.svg",
+  "source_url": "https://en.wikipedia.org/wiki/File:Super_Bowl_XLVI_Logo.svg",
+  "team": "NFL",
+  "what": "Super Bowl XLVI logo",
+  "worn": "chest patch (moulded chrome)"
+ },
+ "SB_XLVII": {
+  "colors": "#FCFCFC #E4E4E4 #3C546C",
+  "file": "SB_XLVII.webp",
+  "license": "Fair use (non-free)",
+  "render": "svg",
+  "size": [
+   1000,
+   992
+  ],
+  "source_title": "Super Bowl XLVII logo.svg",
+  "source_url": "https://en.wikipedia.org/wiki/File:Super_Bowl_XLVII_logo.svg",
+  "team": "NFL",
+  "what": "Super Bowl XLVII logo",
+  "worn": "chest patch (moulded chrome)"
+ },
+ "SB_XLVIII": {
+  "colors": "#3C5454 #E4E4E4 #CCCCE4",
+  "file": "SB_XLVIII.webp",
+  "license": "Fair use (non-free)",
+  "render": "svg",
+  "size": [
+   1000,
+   920
+  ],
+  "source_title": "Super Bowl XLVIII logo.svg",
+  "source_url": "https://en.wikipedia.org/wiki/File:Super_Bowl_XLVIII_logo.svg",
+  "team": "NFL",
+  "what": "Super Bowl XLVIII logo",
+  "worn": "chest patch (moulded chrome)"
+ },
+ "SB_XXXIX": {
+  "colors": "#243C6C #FCFCFC #84B4E4",
+  "file": "SB_XXXIX.webp",
+  "license": "Fair use (non-free)",
+  "render": "svg",
+  "size": [
+   1000,
+   696
+  ],
+  "source_title": "Super Bowl XXXIX Logo.svg",
+  "source_url": "https://en.wikipedia.org/wiki/File:Super_Bowl_XXXIX_Logo.svg",
+  "team": "NFL",
+  "what": "Super Bowl XXXIX logo",
+  "worn": "chest patch (embroidered)"
+ },
  "SEA": {
   "colors": "#0C243C #FCFCFC #9CB4B4",
   "file": "SEA.png",
