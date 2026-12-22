@@ -1613,7 +1613,7 @@ export const TEAMS = [
 
   // ───────────────────────────── NFC WEST ─────────────────────────────
   (() => {
-    const R = '#981B30', BK = '#101010', SAND = '#F1E2CE', OR = '#E8702A', GR = '#A5ACAF', SV = '#CBCDD0';
+    const R = '#9B1A28', BK = '#101010', SAND = '#F1E2CE', OR = '#E8702A', GR = '#A5ACAF', SV = '#CBCDD0';
     // Rivalries inks: a brighter red with a copper drop shadow
     const RR = '#A81430';
     const logo = { img: 'ARI', faces: 'right', size: 0.155, at: [0.42, 0.22] };
@@ -1623,7 +1623,7 @@ export const TEAMS = [
     const side = (mid) => sym([R, 0.7], [null, 0.8], [mid, 2.3]);
     // names: tall, chamfered athletic block in one colour, on a sewn bar under the cardinal head
     const name = { plateFont: 'cardinalsPlate', plateBar: true };
-    const spots = { t: 'speckle', c: '#8A7560' };   // sandstorm splatter: fine brown specks
+    const spots = { t: 'speckle', c: '#806B55', per: 5.5 };   // sandstorm splatter: fine brown specks
     return {
       id: 'ARI', city: 'Arizona', name: 'Cardinals', conf: 'NFC', div: 'West',
       colors: [R, BK, W], font: 'cardinals',
@@ -1639,7 +1639,7 @@ export const TEAMS = [
         { id: 'black', name: 'Black', tag: 'Alternate', base: BK, num: [R, '#DADCDE'], numO: [0.03, 0], numStyle: 'twill', swoosh: W, ...name, neckTag: [{ img: 'ARI@#000000>#0E0F11,#FFB612>#97233F,#FFFFFF>#0E0F11/#97233F:0.012', w: 0.036 }, { s: 'BIRD GANG', c: R, at: 'inside' }], sleeve: cuff('#DADCDE', BK) },
         // Rivalries: sandstorm-speckled jersey, red numbers with a copper shadow down and to the left, a state-shaped Arizona flag in the jersey's inks on the sleeves (Sep 20 2026 photos)
         { id: 'desert', name: 'Desert Rivalries', tag: 'Rivalries', base: SAND, num: [RR], numShadow: { color: OR, dx: -0.034, dy: 0.024 }, numStyle: 'twill', swoosh: RR, ...name,
-          word: { img: 'ARI_word_city@#A81430', h: 0.0145 }, pattern: spots, sleevePatch: { t: 'azflag', sky: '#8E1526', ray: OR, ground: '#1E1715', star: OR, state: OR }, neckTag: { img: 'ARI@#97233F>#A81430,#000000>#EADCC6,#FFB612>#E8702A,#FFFFFF>#A81430/#A81430:0.012', w: 0.036 } },
+          word: { img: 'ARI_word_city@#A81430', h: 0.0145 }, pattern: spots, sleevePatch: { t: 'azflag', sky: '#8E1526', ray: OR, ground: '#1E1715', star: OR, state: OR }, sleevePatchAt: 7, neckTag: { img: 'ARI@#97233F>#A81430,#000000>#EADCC6,#FFB612>#E8702A,#FFFFFF>#A81430/#A81430:0.012', w: 0.036 } },
       ],
       pants: [
         { id: 'red', name: 'Red', base: R, swoosh: W },
