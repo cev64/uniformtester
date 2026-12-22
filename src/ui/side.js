@@ -53,7 +53,8 @@ export function createSide(i, act) {
       const p = side.player;
       setText(value, key === 'look' ? st.name
         : key === 'player' ? [p.number && `#${p.number}`, p.name].filter(Boolean).join(' ') || 'No number'
-          : pieceOf(team, key, side.sel[key]).name);
+          : key === 'sb' ? (p.patch.on ? `Super Bowl ${p.patch.id}` : 'None')
+            : pieceOf(team, key, side.sel[key]).name);
       const on = active && state.slot === key;
       row.classList.toggle('on', on);
       pick.setAttribute('aria-pressed', String(on));

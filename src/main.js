@@ -1,10 +1,11 @@
 import { TEAMS, TEAM_BY_ID } from './data/teams.js';
+import { SUPER_BOWLS } from './data/superbowls.js';
 import { comboStatus, findLook } from './data/status.js';
 import { Stage } from './three/stage.js';
 import { fontsReady } from './three/fonts.js';
 import { $, h, icon, setText } from './ui/dom.js';
 import { applyPalette } from './ui/color.js';
-import { SLOTS, SLOT, loadState, saveState, encode, decode, lookFor, selOf, pieceOf } from './ui/state.js';
+import { SLOTS, SLOT, loadState, saveState, encode, decode, lookFor, selOf, wearing } from './ui/state.js';
 import { createSide, nameWidth } from './ui/side.js';
 import { createDock, VIEW_LIST } from './ui/dock.js';
 import { createPicker } from './ui/picker.js';
@@ -64,7 +65,7 @@ function dress(i, delay = 0) {
       const st = ensureStage(k);
       const team = teamOf(k);
       st?.setBackdrop?.({ primary: team.colors[0], secondary: team.colors[1] });
-      st?.setUniform(team, state.sides[k].sel, state.sides[k].player);
+      st?.setUniform(team, state.sides[k].sel, wearing(team, state.sides[k]));
     }
     dirty.clear();
   }), delay);
@@ -177,6 +178,12 @@ const act = {
     if (key === 'player') return;
     const moved = state.slot !== key || state.active !== i;
     if (moved) act.openSlot(i, key);
+    if (key === 'sb') {
+      const { patch } = state.sides[i].player, k = SUPER_BOWLS.findIndex((s) => s.id === patch.id);
+      // the first step puts on the patch that was picked last
+      act.patch({ on: true, id: patch.on ? SUPER_BOWLS[wrap(k + d, SUPER_BOWLS.length)].id : patch.id }, 90);
+      return;
+    }
     const team = teamOf(i), side = state.sides[i], list = team[SLOT[key].list];
     const at = key === 'look' ? list.indexOf(findLook(team, side.sel)) : list.findIndex((x) => x.id === side.sel[key]);
     const item = list[at < 0 ? (d > 0 ? 0 : list.length - 1) : wrap(at + d, list.length)];
@@ -189,6 +196,14 @@ const act = {
     const item = teamOf(i)[SLOT[key].list][k];
     side.sel = key === 'look' ? selOf(item) : { ...side.sel, [key]: item.id };
     dressed(i);
+  },
+
+  patch(change, delay = 0) {
+    const i = state.active, p = state.sides[i].player;
+    p.patch = { ...p.patch, ...change };
+    dress(i, delay);
+    render();
+    announce(i, p.patch.on ? `Super Bowl ${p.patch.id} patch on` : 'Super Bowl patch off');
   },
 
   player(change, typing) {

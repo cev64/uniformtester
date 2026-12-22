@@ -92,7 +92,7 @@ export function thumb(canvas, team, kind, item) {
 
 // Say what is on screen: everything for this team, the open slot first
 export function want(team, kind) {
-  const order = [kind, 'look', ...KINDS].filter((k, i, a) => k !== 'player' && a.indexOf(k) === i);
+  const order = [kind, 'look', ...KINDS].filter((k, i, a) => k !== 'player' && k !== 'sb' && a.indexOf(k) === i);
   wanted = order.flatMap((k) => listOf(team, k).map((item) => ({ key: keyOf(team, k, item), team, kind: k, item })));
   for (const key of waiting.keys()) if (!wanted.some((w) => w.key === key)) waiting.delete(key);
   loadSheet(team).then(pump);

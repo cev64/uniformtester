@@ -9,6 +9,6 @@ const OWN = {
 };
 
 // Where the camera goes for each slot when there is one team on screen
-export const SLOT_VIEW = { look: 'three', h: 'helmet', j: 'jersey', p: 'legs', s: 'feet', player: 'three' };
+export const SLOT_VIEW = { look: 'three', h: 'helmet', j: 'jersey', p: 'legs', s: 'feet', sb: 'jersey', player: 'three' };
 
 export const viewFor = (name) => VIEWS[name] || OWN[name] || VIEWS.three;

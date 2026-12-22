@@ -1,6 +1,8 @@
 // Application state: what is on screen, saved between visits and shareable as a link.
 import { TEAMS, TEAM_BY_ID } from '../data/teams.js';
 import { lookStatus, findLook } from '../data/status.js';
+import { SUPER_BOWLS, SUPER_BOWL_BY_ID } from '../data/superbowls.js';
+import { patchClash } from '../three/patch.js';
 
 const STORE = 'uniform-lab:v2';
 const STORE_V1 = 'uniform-lab:v1';
@@ -11,12 +13,14 @@ export const SLOTS = [
   { key: 'j', list: 'jerseys', label: 'Jersey', word: 'jersey' },
   { key: 'p', list: 'pants', label: 'Pants', word: 'pants' },
   { key: 's', list: 'socks', label: 'Socks', word: 'socks' },
+  { key: 'sb', list: null, label: 'Patch', tab: 'Super Bowl', word: 'Super Bowl patch' },
   { key: 'player', list: null, label: 'Player', word: 'player' },
 ];
 export const SLOT = Object.fromEntries(SLOTS.map((s) => [s.key, s]));
 
 export const GLOVES = [['jersey', 'Match jersey'], ['white', 'White'], ['black', 'Black']];
 export const CLEATS = [['auto', 'Match socks'], ['white', 'White'], ['black', 'Black'], ['team', 'Team']];
+export const CHEST = [['right', 'Right chest'], ['left', 'Left chest']];     // the player's own right and left, as seen from the front
 const SKINS = 4;
 
 export const pieceOf = (team, key, id) => team[SLOT[key].list].find((x) => x.id === id);
@@ -28,6 +32,24 @@ export function lookFor(team, prefer) {
   const re = prefer === 'road' ? /^road/i : /^home/i;
   return selOf(team.looks.find((x) => re.test(x.name) && lookStatus(x) === 'worn') || team.looks[0]);
 }
+
+// The Super Bowl patch: { on, id, side }. Until a side is picked (null) it goes where the jersey has room.
+const cleanPatch = (p) => ({
+  on: Boolean(p?.on && SUPER_BOWL_BY_ID[p.id]),
+  id: SUPER_BOWL_BY_ID[p?.id] ? p.id : SUPER_BOWLS[0].id,
+  side: p?.side === 'left' || p?.side === 'right' ? p.side : null,
+});
+export function patchSide(team, side) {
+  const { patch } = side.player;
+  if (patch.side) return patch.side;
+  const taken = patchClash(pieceOf(team, 'j', side.sel.j));
+  return taken.left && !taken.right ? 'right' : 'left';
+}
+// the player as the stage wants him
+export const wearing = (team, side) => {
+  const { patch, ...p } = side.player;
+  return { ...p, patch: patch.on ? { id: patch.id, side: patchSide(team, side) } : null };
+};
 
 const cleanNumber = (n) => String(n ?? '').replace(/\D/g, '').slice(0, 2);
 const cleanName = (n) => String(n ?? '').replace(/[^\p{L}\p{N} .'’-]/gu, '').slice(0, 14);
@@ -41,6 +63,7 @@ function cleanPlayer(p = {}) {
     skin: Number.isInteger(p.skin) && p.skin >= 0 && p.skin < SKINS ? p.skin : 0,
     gloves: one(p.gloves, GLOVES, 'jersey'),
     cleats: one(p.cleats, CLEATS, 'auto'),
+    patch: cleanPatch(p.patch),
   };
 }
 
@@ -96,10 +119,11 @@ export function saveState(s) {
 
 // ─── links ────────────────────────────────────────────────────────────
 // #matchup/BUF:white.white.royal.white:12:ALLEN:0:jersey:auto/KC:…
+// with a Super Bowl patch, `:LX.left` follows (`:LX` when no side was picked)
 
 export function encode(s) {
   const side = ({ team, sel, player: p }) =>
-    [team, [sel.h, sel.j, sel.p, sel.s].map(encodeURIComponent).join('.'), p.number, encodeURIComponent(p.name), p.skin, p.gloves, p.cleats].join(':');
+    [team, [sel.h, sel.j, sel.p, sel.s].map(encodeURIComponent).join('.'), p.number, encodeURIComponent(p.name), p.skin, p.gloves, p.cleats, p.patch.on && [p.patch.id, p.patch.side].filter(Boolean).join('.')].filter((x) => x !== false).join(':');
   const sides = s.mode === 'matchup' ? s.sides : [s.sides[0]];
   return `#${s.mode === 'matchup' ? 'matchup' : 'team'}/${sides.map(side).join('/')}`;
 }
@@ -109,9 +133,10 @@ export function decode(hash) {
   if (!m) return null;
   try {
     const sides = m[2].split('/').map((part) => {
-      const [team, sel = '', number, name = '', skin, gloves, cleats] = part.split(':');
+      const [team, sel = '', number, name = '', skin, gloves, cleats, sb = ''] = part.split(':');
+      const [id, chest] = sb.split('.');
       const [h, j, p, s] = sel.split('.').map(decodeURIComponent);
-      return { team, sel: { h, j, p, s }, player: { number, name: decodeURIComponent(name), skin: Number(skin), gloves, cleats } };
+      return { team, sel: { h, j, p, s }, player: { number, name: decodeURIComponent(name), skin: Number(skin), gloves, cleats, patch: { on: Boolean(id), id, side: chest } } };
     });
     // a single-team link still needs an opponent waiting in the other slot
     if (sides.length < 2) sides.push({ team: TEAMS.find((t) => t.id !== sides[0].team).id, sel: {}, player: { number: '8', skin: 1 } });

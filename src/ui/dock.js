@@ -3,7 +3,9 @@
 import { h, icon, setText, $ } from './dom.js';
 import { applyPalette } from './color.js';
 import { thumb, want, itemId } from './thumbs.js';
-import { SLOTS, SLOT, GLOVES, CLEATS, clean, pieceOf } from './state.js';
+import { SLOTS, SLOT, GLOVES, CLEATS, CHEST, clean, pieceOf, patchSide } from './state.js';
+import { SUPER_BOWLS, SUPER_BOWL_BY_ID } from '../data/superbowls.js';
+import { asset } from '../assets.js';
 import { comboStatus, isUpcoming, lookStatus, fmtDate, findLook } from '../data/status.js';
 import { SKIN_TONES } from '../three/player.js';
 
@@ -30,10 +32,11 @@ export function createDock(act) {
     h('button', { class: 'step', type: 'button', 'aria-label': 'Random pieces', onclick: () => act.random() }, icon('shuffle')),
     h('button', { class: 'step', type: 'button', 'aria-label': 'Change camera angle', onclick: () => act.angle() }, icon('view')));
 
-  const tabs = h('div', { class: 'tabs', role: 'tablist', 'aria-label': 'Uniform pieces' }, SLOTS.map(({ key, label }) =>
-    h('button', { type: 'button', role: 'tab', id: `tab-${key}`, 'aria-controls': 'rail', 'data-slot': key, onclick: () => act.openSlot(null, key), text: label })));
+  const tabs = h('div', { class: 'tabs', role: 'tablist', 'aria-label': 'Uniform pieces' }, SLOTS.map(({ key, label, tab }) =>
+    h('button', { type: 'button', role: 'tab', id: `tab-${key}`, 'aria-controls': 'rail', 'data-slot': key, onclick: () => act.openSlot(null, key), text: tab || label })));
 
   const rail = h('div', { class: 'rail', id: 'rail' });
+  let strip = rail;      // the part of the rail that scrolls
   const mark = h('span', { class: 'dock-mark', 'aria-hidden': 'true' });
   const el = h('section', { class: 'dock', 'aria-label': 'Options' }, mark, h('div', { class: 'dock-head' }, head, quick, views), tabs, rail);
 
@@ -56,6 +59,7 @@ export function createDock(act) {
     rail.setAttribute('role', 'radiogroup');
     rail.setAttribute('aria-label', `${team.name} ${slot.label.toLowerCase()} options`);
     rail.replaceChildren(...tiles);
+    strip = rail;
     rail.scrollLeft = 0;
   }
 
@@ -81,6 +85,25 @@ export function createDock(act) {
     h('div', { class: 'attr plate' }, h('label', { class: 'attr-label', for: 'plate', text: 'Name' }), nameIn),
     skin.wrap, gloves.wrap, cleats.wrap,
   ];
+
+  // ── Super Bowl patch: on or off, which chest, which game ──
+  const onOff = h('button', { type: 'button', role: 'switch', class: 'switch', 'aria-label': 'Super Bowl patch', onclick: () => act.patch({ on: onOff.getAttribute('aria-checked') !== 'true' }) },
+    h('span', { class: 'switch-track', 'aria-hidden': 'true' }), h('span', { text: 'Super Bowl patch' }));
+  const chest = radios('Side', CHEST.map(([v, text]) => [v, text, { title: `The player's ${v}` }]), (v) => act.patch({ on: true, side: v }));
+  const games = h('div', { class: 'games', role: 'radiogroup', 'aria-label': 'Super Bowl' });
+  let gameTiles = null;
+  function buildPatch() {
+    gameTiles ??= SUPER_BOWLS.map((s) => h('button', { class: 'tile', type: 'button', role: 'radio', title: `${s.name}, ${s.year}`, 'data-id': s.id, onclick: () => act.patch({ on: true, id: s.id }) },
+      h('span', { class: 'shot' }, h('img', { src: asset(s.thumb), alt: '', loading: 'lazy', draggable: 'false' })),
+      h('span', { class: 'tile-name', text: s.id }), h('span', { class: 'tile-note', text: String(s.year) })));
+    tiles = gameTiles;
+    games.replaceChildren(...tiles);
+    rail.className = 'rail sb';
+    rail.setAttribute('role', 'group');
+    rail.setAttribute('aria-label', 'Super Bowl patch');
+    rail.replaceChildren(h('div', { class: 'sb-set' }, onOff, chest.wrap), games);
+    strip = games;
+  }
 
   const check = (group, value) => {
     for (const b of group.children) {
@@ -121,17 +144,29 @@ export function createDock(act) {
 
   // A mouse wheel scrolls the rail sideways
   rail.addEventListener('wheel', (e) => {
-    if (rail.scrollWidth <= rail.clientWidth || Math.abs(e.deltaX) > Math.abs(e.deltaY)) return;
+    if (strip.scrollWidth <= strip.clientWidth || Math.abs(e.deltaX) > Math.abs(e.deltaY)) return;
     e.preventDefault();
-    rail.scrollLeft += e.deltaY;
+    strip.scrollLeft += e.deltaY;
   }, { passive: false });
 
   // Scroll within the rail only; scrollIntoView would also move the page
   function reveal(tile, smooth) {
     const pad = 48;
-    const a = tile.offsetLeft - rail.offsetLeft, b = a + tile.offsetWidth;
-    const left = a - pad < rail.scrollLeft ? a - pad : b + pad > rail.scrollLeft + rail.clientWidth ? b + pad - rail.clientWidth : null;
-    if (left != null) rail.scrollTo({ left, behavior: smooth ? 'smooth' : 'auto' });
+    const a = tile.offsetLeft - strip.offsetLeft, b = a + tile.offsetWidth;
+    const left = a - pad < strip.scrollLeft ? a - pad : b + pad > strip.scrollLeft + strip.clientWidth ? b + pad - strip.clientWidth : null;
+    if (left != null) strip.scrollTo({ left, behavior: smooth ? 'smooth' : 'auto' });
+  }
+
+  function markTile(current, fresh) {
+    let hit = null;
+    for (const t of tiles) {
+      const on = t.dataset.id === current;
+      t.setAttribute('aria-checked', String(on));
+      t.tabIndex = on ? 0 : -1;
+      if (on) hit = t;
+    }
+    if (!hit && tiles[0]) tiles[0].tabIndex = 0;
+    if (hit) reveal(hit, !fresh);
   }
 
   function update(state, team) {
@@ -145,17 +180,19 @@ export function createDock(act) {
     const fresh = key !== shown;
     if (fresh) {
       shown = key;
-      if (slot.key === 'player') buildPlayer(); else buildOptions(team, slot);
+      if (slot.key === 'player') buildPlayer(); else if (slot.key === 'sb') buildPatch(); else buildOptions(team, slot);
       rail.classList.remove('enter');
       void rail.offsetWidth;
       rail.classList.add('enter');
-      want(team, slot.key);
+      if (slot.list) want(team, slot.key);
     }
 
     for (const t of tabs.children) {
       const on = t.dataset.slot === slot.key;
       t.setAttribute('aria-selected', String(on));
       t.tabIndex = on ? 0 : -1;
+      // phones: keep the open tab, and a bit of its neighbour, in sight
+      if (on && fresh && tabs.scrollWidth > tabs.clientWidth) tabs.scrollTo({ left: t.offsetLeft - tabs.offsetLeft - (tabs.clientWidth - t.offsetWidth) / 2, behavior: 'smooth' });
     }
     for (const b of views.querySelectorAll('[data-view]')) b.setAttribute('aria-pressed', String(b.dataset.view === state.view));
     $('.spin', views).setAttribute('aria-pressed', String(state.spin));
@@ -169,19 +206,19 @@ export function createDock(act) {
       check(cleats.group, p.cleats);
       setText(title, 'Player');
       setText(picked, [p.number && `#${p.number}`, p.name].filter(Boolean).join(' '));
+    } else if (slot.key === 'sb') {
+      const { patch } = side.player;
+      onOff.setAttribute('aria-checked', String(patch.on));
+      rail.classList.toggle('off', !patch.on);
+      check(chest.group, patchSide(team, side));
+      markTile(patch.id, fresh);
+      setText(title, 'Super Bowl patch');
+      setText(picked, patch.on ? SUPER_BOWL_BY_ID[patch.id].name : 'Off');
     } else {
       const look = findLook(team, side.sel);
       const st = comboStatus(team, side.sel);
       const current = slot.key === 'look' ? look?.name : side.sel[slot.key];
-      let hit = null;
-      for (const t of tiles) {
-        const on = t.dataset.id === current;
-        t.setAttribute('aria-checked', String(on));
-        t.tabIndex = on ? 0 : -1;
-        if (on) hit = t;
-      }
-      if (!hit && tiles[0]) tiles[0].tabIndex = 0;
-      if (hit) reveal(hit, !fresh);
+      markTile(current, fresh);
       setText(title, slot.label);
       setText(picked, slot.key === 'look' ? st.name : pieceOf(team, slot.key, current).name);
     }
