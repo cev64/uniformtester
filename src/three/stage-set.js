@@ -97,9 +97,9 @@ vec3 bank(vec2 p, float blur) {
   vec2 id = floor(g);
   vec2 f = (fract(g) - 0.5) * cell;
   float inside = step(0.0, id.x) * step(id.x, 5.0) * step(0.0, id.y) * step(id.y, 2.0);
-  float vary = 0.6 + 0.6 * fract(sin(dot(id, vec2(12.9898, 78.233))) * 43758.5453);
+  float vary = 0.5 + 0.65 * fract(sin(dot(id, vec2(12.9898, 78.233))) * 43758.5453);
   float r = length(f);
-  float disc = (smoothstep(0.165, 0.06, r) * 1.7 + exp(-r * r * 220.0) * 6.0);
+  float disc = (smoothstep(0.170, 0.035, r) * 1.5 + exp(-r * r * 260.0) * 5.0);
   float sharp = inside * disc * vary * vary * step(blur, 0.01);
   vec2 q = max(abs(p) - vec2(0.95, 0.40), 0.0);
   float d = length(q);
@@ -242,7 +242,7 @@ vec3 floorColor(vec3 p, vec3 s, vec3 rd, vec3 rds, float t) {
       tw += g;
     }
     acc /= tw;
-    acc *= smoothstep(1.15, 0.15, h);
+    acc *= smoothstep(0.62, 0.06, h);
     mir = mix(mir * occR, acc.rgb / max(acc.a, 1e-3), clamp(acc.a, 0.0, 1.0));
   } else mir *= occR;
   c += mir * kr;

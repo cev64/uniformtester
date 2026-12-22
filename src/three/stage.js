@@ -199,6 +199,9 @@ export class Stage {
     const far = Math.abs(turn) / Math.PI + Math.abs(Math.log(go.r / from.r)) * 0.35;
     this.tween = { from, turn, to: go, t: 0, time: 0.7 + 0.45 * Math.min(1, far) };
     this.bounds = null;
+    // no leftover spin from an earlier flick of the mouse
+    this.controls._sphericalDelta?.set(0, 0, 0);
+    this.controls._panOffset?.set(0, 0, 0);
     this.wake();
   }
 
@@ -217,6 +220,7 @@ export class Stage {
 
   // Tints the haze and ribbon boards behind the player with team colours.
   setBackdrop(colors) {
+    this.backdropSet = true;
     this.set.setBackdrop(colors, !this._running || !this.drawnOnce);
     for (const s of LIVE) s.wake();
   }
@@ -226,6 +230,7 @@ export class Stage {
     const look = [team.id, sel.h, sel.j, sel.p, sel.s].join('|');
     const changed = this.look && this.look !== look;
     this.look = look;
+    this.lookTeam = team;
     if (!this.backdropSet) this.set.setBackdrop({ primary: team.colors?.[0], secondary: team.colors?.[1] }, !this.drawnOnce);
     this.wake(900);
     const done = Promise.resolve(this.player.setUniform(team, sel, player)).then(() => {
@@ -507,6 +512,8 @@ export class Stage {
     this.insets = { ...this.insetsTo };
     this.controls.update();
     this.clampView();
+    const worn = this.player.pending?.[0];      // dressed directly by a script: tint for that team
+    if (worn?.colors && worn !== this.wornTeam) { this.wornTeam = worn; if (this.lookTeam !== worn) this.set.setBackdrop({ primary: worn.colors[0], secondary: worn.colors[1] }); }
     this.set.stepTint(0, true);
     this.outfit++;          // the outfit may have been changed behind our back
     this.draw({ still: true });
@@ -565,6 +572,9 @@ export class Stage {
     this.post.render(this.scene, this.camera, pw, ph, q);
     this.drawnOnce = true;
     this.stillDrawn = still;
+    // the neighbour draws part of this player's light, and opens or closes the seam between them
+    const t = this.set.tint.a, shared = [this.controls.getDistance(), this.camera.position.y, this.shear, t.r, t.g, t.b].map((x) => x.toFixed(3)).join();
+    if (shared !== this.shared) { this.shared = shared; this.peer?.wake(80); }
   }
 
   // Fades to the page colour. In a matchup the shared edge stays open unless
@@ -572,7 +582,7 @@ export class Stage {
   frameEdges() {
     const F = this.post.m.final.uniforms;
     let l = 0, r = 0;
-    const wl = 0.16, wr = 0.16;
+    const wl = 0.11, wr = 0.11;
     if (this.peer) {
       const a = this.camera.position, b = this.peer.camera.position;
       const da = this.controls.getDistance(), db = this.peer.controls.getDistance();
