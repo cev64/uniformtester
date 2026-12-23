@@ -60,7 +60,7 @@ Superseded from earlier rounds: the "accepted" helmet and player, the turf, the 
 
 **Artwork nobody could source** (never draw it: ask the user for a file, then add it to `public/logos`)
 - CLE 1946 orange end bands; TEN "WE" tag; IND "C".
-- `PHI_tb` is cut off at its right edge; BAL's sleeve crest is a drawn stand-in with a square top.
+- BAL's sleeve crest is a drawn stand-in with a square top.
 
 **Known gaps**
 - DEN "5280" on the pants stripe, GB ear-hole stitching, one-game and captain patches are not modelled.
