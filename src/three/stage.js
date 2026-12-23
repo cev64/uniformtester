@@ -101,7 +101,7 @@ export class Stage {
     controls.dampingFactor = 0.075;
     controls.rotateSpeed = 0.85;
     controls.minDistance = 0.5;
-    controls.maxDistance = 14;
+    controls.maxDistance = 24;      // a phone with the options pulled all the way up needs this much
     controls.maxPolarAngle = Math.PI * 0.55;
     controls.addEventListener('start', () => {
       this.tween = null;
@@ -334,7 +334,8 @@ export class Stage {
     if (!h) return (v.r * REF) / TAN;
     const f = this.free(this.insetsTo);
     const H = 2 * v.r * REF;
-    const W = v.w ?? H * 0.46;
+    // in a narrow column (a matchup on a phone) the player may come closer to its edges
+    const W = v.w === BODY.w && this.size.w < h * 0.45 ? 0.96 : v.w ?? H * 0.46;
     // with UI above and below there is no need for as much headroom
     const crowded = 1 - 0.07 * Math.min(1, (1 - f.h / h) * 4);
     return Math.max((H * crowded * h) / f.h, (W * h) / f.w) / (2 * TAN);

@@ -22,24 +22,52 @@ export function createDock(act) {
   const picked = h('span', { class: 'dock-picked' });
   const prev = h('button', { class: 'step', type: 'button', 'aria-label': 'Previous option', onclick: () => act.cycleOpen(-1) }, icon('prev'));
   const next = h('button', { class: 'step', type: 'button', 'aria-label': 'Next option', onclick: () => act.cycleOpen(1) }, icon('next'));
-  const head = h('div', { class: 'dock-now' }, prev, h('div', { class: 'dock-names' }, title, picked), next);
+  const note = h('span', { class: 'dock-note' });
+  const head = h('div', { class: 'dock-now' }, prev, h('div', { class: 'dock-names' }, title, picked, note), next);
 
   const views = h('div', { class: 'views', role: 'group', 'aria-label': 'Camera' },
     VIEW_LIST.map(([v, label]) => h('button', { type: 'button', 'data-view': v, onclick: () => act.view(v), text: label })),
     h('button', { type: 'button', class: 'spin', 'aria-label': 'Turntable', title: 'Turntable (S)', onclick: () => act.spin() }, icon('spin')));
 
-  // phones: the two commands worth a thumb
+  // phones and tablets: the two commands worth a thumb, floating over the stage
   const quick = h('div', { class: 'quick' },
     h('button', { class: 'step', type: 'button', 'aria-label': 'Random pieces', onclick: () => act.random() }, icon('shuffle')),
     h('button', { class: 'step', type: 'button', 'aria-label': 'Change camera angle', onclick: () => act.angle() }, icon('view')));
 
   const tabs = h('div', { class: 'tabs', role: 'tablist', 'aria-label': 'Uniform pieces' }, SLOTS.map(({ key, label }) =>
-    h('button', { type: 'button', role: 'tab', id: `tab-${key}`, 'aria-controls': 'rail', 'data-slot': key, onclick: () => act.openSlot(null, key), text: label })));
+    h('button', { type: 'button', role: 'tab', id: `tab-${key}`, 'aria-controls': 'rail', 'data-slot': key, onclick: () => { if (el.dataset.size === 'min') setSize('strip'); act.openSlot(null, key); }, text: label })));
 
   const rail = h('div', { class: 'rail', id: 'rail' });
   let strip = rail;      // the part of the rail that scrolls
   const mark = h('span', { class: 'dock-mark', 'aria-hidden': 'true' });
-  const el = h('section', { class: 'dock', 'aria-label': 'Options' }, mark, h('div', { class: 'dock-head' }, head, quick, views), tabs, rail);
+  const grip = h('button', { class: 'grip', type: 'button', 'aria-controls': 'rail', onclick: () => setSize(el.dataset.size === 'strip' ? 'all' : 'strip') });
+  const el = h('section', { class: 'dock', 'aria-label': 'Options' }, mark, quick, grip, h('div', { class: 'dock-head' }, head, views), tabs, rail);
+
+  // ── the tray on an upright phone or tablet: only the names, one row of pictures, or all of them ──
+  const SIZES = ['min', 'strip', 'all'];
+  function setSize(size) {
+    el.dataset.size = size;
+    grip.setAttribute('aria-expanded', String(size === 'all'));
+    grip.setAttribute('aria-label', size === 'min' ? 'Show options' : size === 'all' ? 'Show one row of options' : 'Show all options');
+    const on = tiles.find((t) => t.getAttribute('aria-checked') === 'true');
+    if (on) reveal(on);
+  }
+  // pulled up or down by its handle, its heading or its tabs
+  let from = null, pulled = false;
+  el.addEventListener('pointerdown', (e) => { pulled = false; from = e.target.closest('.grip, .dock-head, .tabs') && document.body.dataset.layout === 'sheet' ? [e.clientX, e.clientY] : null; });
+  const release = (e) => {
+    if (!from) return;
+    const dx = e.clientX - from[0], dy = e.clientY - from[1];
+    from = null;
+    if (Math.abs(dy) < 28 || Math.abs(dy) < Math.abs(dx) * 1.3) return;
+    pulled = true;
+    const k = SIZES.indexOf(el.dataset.size) + (dy < 0 ? 1 : -1);
+    if (SIZES[k]) setSize(SIZES[k]);
+  };
+  addEventListener('pointerup', release);
+  addEventListener('pointercancel', () => { from = null; });
+  // a pull is not a tap on whatever was under the finger
+  el.addEventListener('click', (e) => { if (pulled) { pulled = false; e.stopPropagation(); e.preventDefault(); } }, true);
 
   // ── rail of options ──
   let shown = '';
@@ -61,7 +89,7 @@ export function createDock(act) {
     rail.setAttribute('aria-label', `${team.name} ${slot.label.toLowerCase()} options`);
     rail.replaceChildren(...tiles);
     strip = rail;
-    rail.scrollLeft = 0;
+    rail.scrollLeft = rail.scrollTop = 0;
   }
 
   // ── player details ──
@@ -157,7 +185,10 @@ export function createDock(act) {
     const pad = 48;
     const a = tile.getBoundingClientRect().left - strip.getBoundingClientRect().left + strip.scrollLeft, b = a + tile.offsetWidth;
     const left = a - pad < strip.scrollLeft ? a - pad : b + pad > strip.scrollLeft + strip.clientWidth ? b + pad - strip.clientWidth : null;
-    if (left != null) strip.scrollTo({ left, behavior: smooth ? 'smooth' : 'auto' });
+    // where the options are a grid it scrolls up and down
+    const t = tile.getBoundingClientRect().top - strip.getBoundingClientRect().top + strip.scrollTop, u = t + tile.offsetHeight;
+    const top = u + 12 < strip.clientHeight ? 0 : t - 12 < strip.scrollTop ? t - 12 : u + 12 > strip.scrollTop + strip.clientHeight ? u + 12 - strip.clientHeight : null;
+    if (left != null || top != null) strip.scrollTo({ ...(left != null && { left }), ...(top != null && { top }), behavior: smooth ? 'smooth' : 'auto' });
   }
 
   function markTile(current, fresh) {
@@ -175,6 +206,8 @@ export function createDock(act) {
   function update(state, team) {
     const side = state.sides[state.active];
     const slot = SLOT[state.slot];
+    const worn = comboStatus(team, side.sel);
+    let about = `${worn.label}${worn.detail ? `. ${worn.detail}` : ''}`;
     applyPalette(el, team);
     el.dataset.side = state.active;
     el.dataset.slot = slot.key;
@@ -207,12 +240,14 @@ export function createDock(act) {
       check(skin.group, p.skin);
       check(gloves.group, p.gloves);
       check(cleats.group, p.cleats);
+      about = '';
       setText(title, 'Player');
       setText(picked, [p.number && `#${p.number}`, p.name].filter(Boolean).join(' '));
     } else if (slot.key === 'sb') {
       const { patch } = side.player;
       const kind = !patch.on ? 'off' : patch.id === THANKSGIVING.id ? 'tg' : 'sb', back = games.hidden && kind === 'sb';
       game = patch.game;
+      about = patch.on ? `${CHEST.find(([v]) => v === patchSide(team, side))[1]}` : 'Nothing on the chest';
       check(kinds.group, kind);
       check(chest.group, patchSide(team, side));
       rail.classList.toggle('off', !patch.on);
@@ -227,10 +262,15 @@ export function createDock(act) {
       const current = slot.key === 'look' ? look?.name : side.sel[slot.key];
       markTile(current, fresh);
       setText(title, slot.label);
-      setText(picked, slot.key === 'look' ? st.name : pieceOf(team, slot.key, current).name);
+      const piece = slot.key === 'look' ? null : pieceOf(team, slot.key, current);
+      setText(picked, piece ? piece.name : st.name);
+      if (piece?.tag || isUpcoming(piece)) about = [piece.tag, isUpcoming(piece) && `Debuts ${fmtDate(piece.debut)}`].filter(Boolean).join('. ');
     }
+    setText(note, about);
     head.classList.toggle('still', slot.key === 'player');
   }
+
+  setSize('strip');
 
   return { el, update, focusNumber: () => number.focus() };
 }

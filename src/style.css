@@ -177,7 +177,7 @@ button { background: none; border: 0; padding: 0; cursor: pointer; text-align: i
 [data-mode="matchup"] .dock-mark { width: 50%; }
 [data-mode="matchup"] .dock[data-side="1"] .dock-mark { transform: translateX(100%); }
 .dock-head { grid-column: 2; grid-row: 1; }
-.dock-now, .tabs, .quick { display: none; }
+.dock-now, .tabs, .quick, .grip { display: none; }
 .rail { grid-column: 1; grid-row: 1; min-width: 0; min-height: calc(var(--shot) + 58px); }
 
 .views { display: grid; grid-template-columns: auto auto; gap: 0 22px; justify-content: end; }
@@ -189,12 +189,10 @@ button { background: none; border: 0; padding: 0; cursor: pointer; text-align: i
 .views .spin .icon { width: 16px; height: 16px; }
 
 /* home side: the dock mirrors too */
-@media (min-width: 960px) and (min-height: 500px) {
-  .dock[data-side="1"] { grid-template-columns: auto minmax(0, 1fr); }
-  .dock[data-side="1"] .dock-head { grid-column: 1; }
-  .dock[data-side="1"] .rail { grid-column: 2; }
-  .dock[data-side="1"] .options::before { content: ""; margin-left: auto; }
-}
+[data-layout="wide"] .dock[data-side="1"] { grid-template-columns: auto minmax(0, 1fr); }
+[data-layout="wide"] .dock[data-side="1"] .dock-head { grid-column: 1; }
+[data-layout="wide"] .dock[data-side="1"] .rail { grid-column: 2; }
+[data-layout="wide"] .dock[data-side="1"] .options::before { content: ""; margin-left: auto; }
 
 .options { display: flex; align-items: flex-start; gap: 10px; overflow-x: auto; scrollbar-width: none; padding: 3px; margin: -3px; }
 .options::-webkit-scrollbar { display: none; }
@@ -372,77 +370,209 @@ dialog { color: inherit; border: 0; padding: 0; background: var(--bg); }
   .status { display: none; }
 }
 
-/* ── phones and small tablets ────────────────────────────────────────── */
+/* ── phones and tablets ──────────────────────────────────────────────
+   main.js puts .compact on the page, with data-layout="sheet" (upright: the
+   options are a tray that pulls up and down) or "panel" (on its side: they are
+   a panel on the right). The team is a chip in the top bar, so nothing but
+   two small buttons lies over the player. */
 
+.only-compact { display: none; }
+.compact .only-compact { display: flex; }
+.caret { display: none; }
+
+.compact {
+  --bar: calc(52px + env(safe-area-inset-top)); --m: 14px; --shot: 84px; --chip: 28px; --type: 26px;
+  --right: 0px;                                            /* what the panel covers */
+  --used: 300px;                                           /* what else is in the bar */
+}
+.compact .bar { padding: env(safe-area-inset-top) 2px 0 var(--m); grid-template-columns: 1fr auto auto; gap: 4px; }
+.compact[data-mode="single"] .wordmark { visibility: hidden; }
+.compact .wordmark { font-size: 15px; }
+.compact .modes { gap: 10px; }
+.compact .modes button { font-size: 14px; min-width: 40px; }
+.compact .modes button::after { bottom: 11px; }
+.compact .long { display: none; }
+.compact .more { display: grid; place-items: center; width: 42px; height: 44px; }
+.compact .tools { position: absolute; top: var(--bar); right: 0; display: none; flex-direction: column; gap: 0; margin: 0; background: #1c1f23; padding: 6px 0; min-width: 200px; }
+.compact .tools.open { display: flex; animation: fade 0.12s; }
+.compact .tool { width: 100%; height: 48px; justify-content: flex-start; padding: 0 18px; gap: 12px; font-size: 15px; color: var(--ink); }
+.compact .tool span { display: inline; }
+.compact .tool .icon { display: block; width: 19px; height: 19px; }
+
+.compact .field { right: var(--right); }
+.compact .half.half::after { background: linear-gradient(to bottom, rgb(10 11 13 / 0.8), rgb(10 11 13 / 0.5) calc(var(--bar) * 0.8), transparent calc(var(--bar) + 36px)); }
+
+[data-layout="sheet"][data-mode="matchup"] .half.half::after { background: linear-gradient(to bottom, rgb(10 11 13 / 0.86), rgb(10 11 13 / 0.72) calc(var(--bar) + 40px), transparent calc(var(--bar) + 90px)); }
+
+/* the team chip: crest, name, previous / next */
+.compact .side.side { top: env(safe-area-inset-top); left: var(--m); right: auto; width: auto; height: calc(var(--bar) - env(safe-area-inset-top)); padding: 0; display: flex; flex-direction: row; align-items: center; z-index: 2; }
+.compact .side .rows, .compact .side .status, .compact .side .text-btn, .compact .side .who { display: none; }
+.compact .side .ident { display: flex; align-items: center; gap: 8px; min-height: 44px; }
+.compact .side .crest { width: calc(var(--chip) * 1.2); height: var(--chip); margin: 0; object-position: center; }
+.compact .side .name { margin: 0; line-height: 1; font-size: min(var(--type), calc((100vw - var(--right) - var(--used)) / var(--len, 4.4))); }
+.compact .caret { display: block; width: 7px; height: 7px; margin: -4px 2px 0 -1px; border: solid var(--ink-2); border-width: 0 1.6px 1.6px 0; transform: rotate(45deg); }
+.compact .side .teams.teams { margin: 0; flex-direction: row; }
+.compact .side .teams .step { width: 32px; height: 44px; order: 0; }
+
+/* two teams: a chip over each half */
+.compact[data-mode="matchup"] .side.side { top: var(--bar); height: 40px; width: calc((100vw - var(--right)) / 2); left: 0; padding: 0 var(--m); --used: 0px; }
+.compact[data-mode="matchup"] .side[data-side="1"] { left: calc((100vw - var(--right)) / 2); flex-direction: row-reverse; }
+.compact[data-mode="matchup"] .side[data-side="1"] .ident { flex-direction: row-reverse; }
+.compact[data-mode="matchup"] .side .name { font-size: min(var(--type), calc(((100vw - var(--right)) / 2 - var(--chip) * 1.2 - 54px) / var(--len, 4.4))); }
+.compact[data-mode="matchup"] .side .teams { display: none; }
+.compact[data-mode="matchup"] .side::after { content: ""; position: absolute; left: var(--m); right: var(--m); bottom: 0; height: 2px; background: transparent; transition: background 0.2s; }
+.compact[data-mode="matchup"] .side.active::after { background: var(--fill); }
+
+/* the options */
+.compact .dock.dock { display: flex; flex-direction: column; align-items: stretch; column-gap: 0; padding: 0 0 env(safe-area-inset-bottom); }
+.compact .grip { display: block; position: relative; flex: none; height: 18px; width: 100%; touch-action: none; }
+.compact .grip::before { content: ""; position: absolute; inset: -10px 0 0; }       /* a taller target than it looks */
+.compact .grip::after { content: ""; position: absolute; left: 50%; top: 8px; width: 40px; height: 4px; margin-left: -20px; background: var(--ink-3); }
+.compact .dock-head { flex: none; padding: 0 4px; }
+.compact .dock-now { display: flex; align-items: center; touch-action: none; user-select: none; }
+.compact .dock-now .step { width: 44px; height: 44px; flex: none; }
+.compact .dock-now.still .step { visibility: hidden; }
+.compact .dock-names { flex: 1; min-width: 0; text-align: center; }
+.compact .dock-title { display: none; }
+.compact .dock-picked, .compact .dock-note { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.compact .dock-picked { font-size: 16px; line-height: 1.25; font-weight: 650; }
+.compact .dock-note { font-size: 12.5px; line-height: 1.3; color: var(--ink-2); }
+.compact .views { display: none; }
+.compact .tabs { display: flex; flex: none; overflow-x: auto; scrollbar-width: none; padding: 0 6px; border-bottom: 1px solid var(--line); touch-action: pan-x; }
+.compact .tabs::-webkit-scrollbar { display: none; }
+.compact .tabs button { flex: 1 0 auto; height: 42px; padding: 0 5px; text-align: center; font-size: 13.5px; letter-spacing: -0.01em; font-weight: 550; color: var(--ink-2); border-bottom: 3px solid transparent; }
+.compact .tabs button[aria-selected="true"] { color: var(--ink); border-color: var(--fill); }
+
+/* random pieces and camera angle, over the empty side of the stage */
+.compact .quick { position: absolute; right: 6px; bottom: calc(100% + 8px); display: flex; flex-direction: column; gap: 6px; }
+.compact .quick .step { width: 44px; height: 44px; color: var(--ink); background: rgb(10 11 13 / 0.5); }
+
+/* two teams: in the gap between the players */
+.compact[data-mode="matchup"] .quick.quick { right: auto; left: 50%; margin-left: -22px; }
+
+.compact .rail { min-height: 0; padding: 10px var(--m) 8px; margin: 0; }
+.compact .options { gap: 8px; scroll-snap-type: x proximity; }
+.compact .tile { scroll-snap-align: center; }
+.compact .looks .tile { width: max(78px, calc(var(--shot) * 0.88)); }
+.compact .one .tile { width: auto; min-width: var(--shot); }
+.compact .one .shot { width: var(--shot); }
+.compact .looks .shot { height: calc(var(--shot) * 1.14); }
+.compact .looks .shot canvas { object-fit: cover; }
+.compact .tile-name { margin-top: 5px; font-size: 12px; line-height: 1.2; }
+.compact .tile-note { font-size: 11.5px; }
+
+/* all of them: a grid that scrolls up and down */
+.compact .dock[data-size="all"] .options,
+.compact .dock[data-size="all"] .games:not(.one) {
+  display: grid; grid-template-columns: repeat(auto-fill, minmax(var(--shot), 1fr)); gap: 12px 8px; align-content: start;
+  overflow: hidden auto; overscroll-behavior: contain; scroll-snap-type: none;
+}
+.compact .dock[data-size="all"] .options { max-height: 46dvh; }
+.compact .dock[data-size="all"] .games { max-height: 34dvh; }
+.compact .dock[data-size="all"] .tile { width: auto; }
+.compact .dock[data-size="all"] .looks { grid-template-columns: repeat(auto-fill, minmax(max(78px, calc(var(--shot) * 0.88)), 1fr)); }
+
+/* the pictures come in above the switches, which therefore stay under the thumb */
+[data-layout="sheet"] .dock .patch { flex-direction: column-reverse; padding-top: 10px; padding-bottom: 2px; }
+
+/* pushed down: which piece it is, and the tabs */
+[data-layout="sheet"] .dock[data-size="min"] .rail { display: none; }
+[data-layout="sheet"] .dock[data-size="min"] .tabs { border-bottom: 0; }
+/* on a phone the picked tile already says its name */
+[data-layout="sheet"] .dock[data-size="strip"] .dock-head { display: none; }
+
+.compact .player { display: grid; grid-template-columns: 84px 1fr; gap: 2px 20px; }
+.compact .player .number, .compact .player .plate { width: auto; }
+.compact .player .attr:nth-child(n + 3) { grid-column: 1 / -1; display: flex; align-items: center; gap: 12px; min-height: 42px; }
+.compact .player .attr:nth-child(n + 3) .attr-label { width: 60px; margin: 0; flex: none; }
+.compact .player input { height: 42px; font-size: 34px; }
+.compact .attr-label { margin-bottom: 0; font-size: 13px; }
+.compact .choice { flex-wrap: nowrap; gap: 0 16px; overflow-x: auto; scrollbar-width: none; }
+.compact .choice button { height: 40px; min-width: 32px; }
+.compact .swatches { padding: 3px; }
+.compact .swatches button { width: 36px; height: 36px; margin-right: 4px; }
+
+.compact .patch { display: flex; flex-direction: column; gap: 6px; align-items: stretch; padding-top: 2px; }
+.compact .patch-set { gap: 0; }
+.compact .patch .attr { display: flex; align-items: center; gap: 12px; }
+.compact .patch .attr-label { display: block; width: 38px; margin: 0; flex: none; }
+.compact .games { flex: 0 1 auto; gap: 8px; margin: 0 calc(-1 * var(--m)); padding: 0 var(--m); }
+
+@media (max-width: 373px) { .compact .caret { display: none; } .compact .tabs button { padding: 0 3px; font-size: 13px; } }
+@media (max-width: 349px) { .compact { --used: 236px; } .compact .side .teams { display: none; } .compact .tabs { padding: 0 2px; } .compact .tabs button { padding: 0 1px; font-size: 12.5px; letter-spacing: -0.03em; } }
+@media (max-height: 700px) { [data-layout="sheet"] { --shot: 74px; } }
+
+/* on its side: a panel on the right, always the whole grid */
+[data-layout="panel"] { --right: calc(min(46vw, 400px) + env(safe-area-inset-right)); --bar: 48px; --used: 160px; }
+[data-layout="panel"] .tabs { padding: 0 4px; }
+[data-layout="panel"] .tabs button { padding: 0 2px; font-size: 13px; }
+[data-layout="panel"] .bar { z-index: 6; padding: 0 env(safe-area-inset-right) 0 calc(var(--m) + env(safe-area-inset-left)); }
+[data-layout="panel"] .side.side { top: 0; height: var(--bar); }
+[data-layout="panel"][data-mode="single"] .side.side { left: calc(var(--m) + env(safe-area-inset-left)); }
+[data-layout="panel"] .dock.dock { left: auto; top: 0; width: var(--right); border: 0; padding: var(--bar) env(safe-area-inset-right) 0 0; }
+[data-layout="panel"] .dock-mark, [data-layout="panel"] .grip { display: none; }
+[data-layout="panel"] .dock-head { order: 0; }
+[data-layout="panel"] .rail { flex: 1 1 0; padding-bottom: calc(12px + env(safe-area-inset-bottom)); overflow: hidden auto; overscroll-behavior: contain; }
+[data-layout="panel"] .options {
+  display: grid; grid-template-columns: repeat(auto-fill, minmax(var(--shot), 1fr)); gap: 12px 8px; align-content: start; scroll-snap-type: none;
+}
+[data-layout="panel"] .options .tile { width: auto; }
+[data-layout="panel"] .games { flex: none; }
+[data-layout="panel"] .quick { right: calc(100% + 6px); bottom: 10px; }
+
+/* the bar over the stage is free there, so both teams go in it */
+[data-layout="panel"][data-mode="matchup"] .wordmark { visibility: hidden; }
+[data-layout="panel"][data-mode="matchup"] .side.side.side { top: 0; height: var(--bar); }
+[data-layout="panel"] .side.side::after { bottom: 3px; }
+[data-layout="panel"][data-mode="matchup"] .quick.quick { left: calc((100vw - var(--right)) / -2); }
+[data-layout="panel"] .half.half::after { background: linear-gradient(to bottom, rgb(10 11 13 / 0.86), rgb(10 11 13 / 0.7) var(--bar), transparent calc(var(--bar) + 44px)); }
+
+/* tablets: the same, with room to spare */
+@media (min-width: 700px) and (min-height: 500px) {
+  .compact { --bar: calc(60px + env(safe-area-inset-top)); --m: 22px; --shot: 124px; --chip: 38px; --type: 34px; --used: 400px; }
+  .compact .bar { padding-right: 12px; gap: 14px; }
+  .compact .modes { gap: 20px; }
+  .compact .modes button { font-size: 15px; }
+  .compact .modes button::after { bottom: 14px; }
+  .compact .more, .compact .only-compact.only-compact { display: none; }
+  .compact .tools { position: static; display: flex; flex-direction: row; background: none; padding: 0; min-width: 0; }
+  .compact .tool { width: 40px; height: 44px; padding: 0; justify-content: center; color: var(--ink-2); }
+  .compact .tool span { display: none; }
+  .compact .side .ident { gap: 12px; }
+  .compact .side .teams .step { width: 44px; }
+  .compact[data-mode="matchup"] .side.side { height: 56px; }
+  .compact .tabs { padding: 0 calc(var(--m) - 12px); }
+  .compact .tabs button { font-size: 16px; height: 50px; }
+  .compact .options, .compact .dock .options.options { gap: 14px 12px; }
+  .compact .tile-name { font-size: 13.5px; margin-top: 7px; }
+  .compact .tile-note { font-size: 13px; }
+  .compact .dock-picked { font-size: 19px; }
+  .compact .dock-note { font-size: 14px; }
+  .compact .quick { right: 14px; bottom: calc(100% + 14px); gap: 8px; }
+  .compact .quick .step { width: 50px; height: 50px; }
+  .compact .player { gap: 8px 28px; grid-template-columns: 110px minmax(0, 420px); }
+  .compact .player input { height: 52px; font-size: 44px; }
+  .compact .choice button { height: 44px; }
+  .compact .swatches button { width: 44px; }
+  .compact .attr-label { font-size: 14px; }
+  .compact .player .attr:nth-child(n + 3) .attr-label { width: 72px; }
+  .compact .rail { padding: 14px var(--m) 14px; }
+
+  [data-layout="panel"] { --right: clamp(350px, 35vw, 440px); --shot: 148px; --used: 210px; --bar: 60px; }
+  [data-layout="panel"] .dock-head { display: contents; }
+  [data-layout="panel"] .dock-now { flex: none; padding: 4px 8px 8px; }
+  [data-layout="panel"] .views { order: 5; display: flex; justify-content: space-between; gap: 0 6px; flex: none; margin: 0 var(--m); padding: 8px 0 calc(10px + env(safe-area-inset-bottom)); border-top: 1px solid var(--line); }
+  [data-layout="panel"] .views button { height: 44px; font-size: clamp(13px, 1.2vw, 14.5px); }
+  [data-layout="panel"] .views .spin::after { content: none; }
+  [data-layout="panel"] .views .spin .icon { width: 19px; height: 19px; }
+  [data-layout="panel"] .tabs button { font-size: clamp(13px, 1.25vw, 15px); padding: 0 2px; height: 46px; }
+  [data-layout="panel"] .tabs { padding: 0 8px; }
+  [data-layout="panel"] .quick .step:last-child { display: none; }       /* the angles are listed below the options */
+  [data-layout="panel"] .quick { right: calc(100% + 14px); bottom: 16px; }
+}
+
+/* team select and about, by width alone */
 @media (max-width: 959px), (max-height: 499px) {
-  :root { --bar: 48px; --m: 16px; --shot: 92px; }
-  .bar { padding-right: 4px; grid-template-columns: 1fr auto auto; gap: 18px; }
-  .wordmark { font-size: 15px; }
-  .modes { gap: 18px; }
-  .modes button { font-size: 14px; min-width: 44px; }
-  .modes button::after { bottom: 9px; }
-  .more { display: grid; place-items: center; width: 44px; height: 44px; }
-  .tools { position: absolute; top: var(--bar); right: 0; display: none; flex-direction: column; gap: 0; margin: 0; background: #1c1f23; padding: 6px 0; min-width: 200px; }
-  .tools.open { display: flex; animation: fade 0.12s; }
-  .tool { width: 100%; height: 48px; justify-content: flex-start; padding: 0 18px; gap: 12px; font-size: 15px; color: var(--ink); }
-  .tool span { display: inline; }
-  .tool .icon { display: block; }
-
-  .half::after, .half[data-side="1"]::after { background: linear-gradient(to bottom, rgb(10 11 13 / 0.85), rgb(10 11 13 / 0.55) calc(var(--bar) + 60px), transparent calc(var(--bar) + 130px)); }
-  .side { top: var(--bar); left: 0; right: 0; width: auto; padding: 4px var(--m) 0; display: grid; grid-template-columns: 1fr auto; }
-  .rows, .text-btn { display: none; }
-  .app[data-mode="single"] { --name: 60px; --reach: calc(100vw - 200px); }
-  .ident { display: grid; grid-template-columns: auto 1fr; column-gap: 14px; align-items: center; }
-  .crest { grid-row: 1 / 3; height: 54px; width: 62px; object-position: center; }
-  .who { margin: 0; align-self: end; font-size: 14px; }
-  .name { align-self: start; margin: 0; }
-  .teams { margin: 0 -10px 0 0; }
-  .teams .step { width: 44px; height: 44px; }
-  .status { grid-column: 1 / -1; margin-top: 6px; max-width: none; font-size: 13px; --lines: 2; }
-
-  [data-mode="matchup"] .side { width: 50%; right: auto; grid-template-columns: 1fr; --name: 44px; --reach: calc(50vw - 28px); }
-  [data-mode="matchup"] .side[data-side="1"] { left: 50%; }
-  [data-mode="matchup"] .ident { display: block; }
-  [data-mode="matchup"] .crest { height: 38px; width: 48px; }
-  [data-mode="matchup"] .who { margin-top: 6px; gap: 7px; font-size: 13px; }
-  [data-mode="matchup"] .teams, [data-mode="matchup"] .status span { display: none; }
-  [data-mode="matchup"] .status { margin-top: 4px; }
-  .side[data-side="1"] .status { justify-self: end; }
-
-  .dock { display: block; padding: 0 0 max(8px, env(safe-area-inset-bottom)); }
-  .dock-head { display: flex; align-items: center; padding: 6px 4px 0; }
-  .dock-now { flex: 1; min-width: 0; display: flex; align-items: center; touch-action: pan-y; user-select: none; }
-  .dock-now .step { width: 44px; height: 44px; flex: none; }
-  .dock-now.still .step { visibility: hidden; width: 12px; }
-  .dock-names { flex: 1; min-width: 0; text-align: center; }
-  .dock-title { display: none; }
-  .dock-picked { display: block; font-size: 16px; font-weight: 650; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-  .views { display: none; }
-  .quick { display: flex; }
-  .quick .step { width: 44px; height: 44px; }
-  .tabs { display: flex; overflow-x: auto; scrollbar-width: none; padding: 0 6px; border-bottom: 1px solid var(--line); }
-  .tabs::-webkit-scrollbar { display: none; }
-  .tabs button { flex: 1 0 auto; min-width: 44px; height: 44px; padding: 0 9px; text-align: center; font-size: 14px; font-weight: 550; color: var(--ink-2); border-bottom: 3px solid transparent; }
-  .tabs button[aria-selected="true"] { color: var(--ink); border-color: var(--fill); }
-  .rail { min-height: 0; padding: 12px var(--m) 4px; margin: 0; scroll-snap-type: x proximity; }
-  .tile { scroll-snap-align: center; }
-  .player { display: grid; grid-template-columns: 84px 1fr; gap: 10px 24px; }
-  .player .number, .player .plate { width: auto; }
-  .player .attr:nth-child(n + 3) { grid-column: 1 / -1; display: flex; align-items: center; gap: 16px; min-height: 44px; }
-  .player .attr:nth-child(n + 3) .attr-label { width: 64px; margin: 0; flex: none; }
-  .player input { height: 48px; font-size: 40px; }
-  /* the strip's height is kept while it is away, so that the choices don't move under the thumb */
-  .patch { flex-direction: column; gap: 8px; align-items: stretch; min-height: calc(var(--shot) + 152px); }
-  .patch-set { gap: 0; }
-  .patch .attr { display: flex; align-items: center; gap: 16px; }
-  .patch .attr-label { display: block; width: 40px; margin: 0; flex: none; }
-  .games { margin: 0 calc(-1 * var(--m)); padding: 0 var(--m); }
-  .attr-label { margin-bottom: 2px; }
-  .choice { flex-wrap: nowrap; gap: 0 18px; overflow-x: auto; scrollbar-width: none; }
-  .choice button { height: 44px; }
-  .swatches { padding: 3px; }
-  .swatches button { width: 38px; height: 38px; margin-right: 4px; }
-
   .picker-head { grid-template-columns: 1fr 44px; gap: 6px 12px; padding: 10px 8px 10px 16px; }
   .picker-head h2 { font-size: 34px; }
   .search { grid-column: 1 / -1; grid-row: 2; margin-right: 8px; }
@@ -464,44 +594,8 @@ dialog { color: inherit; border: 0; padding: 0; background: var(--bg); }
   .about header { padding: 12px 8px 0 20px; }
 }
 
-/* tablets in portrait: same layout, more size */
 @media (min-width: 700px) and (max-width: 959px) and (min-height: 700px) {
-  :root { --shot: 124px; --m: 24px; }
-  .app[data-mode="single"] { --name: 104px; }
-  [data-mode="matchup"] .side { --name: 76px; }
-  .crest, [data-mode="matchup"] .crest { height: 72px; width: 90px; }
-  .tabs button { font-size: 16px; height: 52px; }
   .board { display: grid; grid-template-columns: 1fr 1fr; gap: 0 32px; }
-}
-
-/* phones, two players: leave the height to them */
-@media (max-width: 699px) and (min-height: 500px) {
-  [data-mode="matchup"] .side .status { display: none; }
-}
-@media (max-width: 699px) and (min-height: 500px) and (max-height: 740px) {
-  [data-mode="matchup"] .crest { display: none; }
-  [data-mode="matchup"] .side { --name: 36px; }
-}
-
-/* phone on its side: the dock becomes a panel on the right */
-@media (max-height: 499px) {
-  :root { --panel: min(46vw, 400px); --free: calc(100vw - var(--panel)); --shot: 128px; }
-  .field { right: var(--panel); }
-  .dock { left: auto; top: 0; width: var(--panel); border: 0; padding: var(--bar) env(safe-area-inset-right) 0 0; overflow-y: auto; }
-  .dock-mark { display: none; }
-  .patch { min-height: 0; }
-  .bar { z-index: 6; }
-  .crest { height: 40px; width: 48px; }
-  .side .status { display: none; }
-  .app[data-mode="single"] { --name: 40px; --reach: 126px; }
-  [data-mode="single"] .side { right: auto; width: 150px; grid-template-columns: 1fr; padding-top: 10px; }
-  [data-mode="single"] .ident { display: block; }
-  [data-mode="single"] .crest { object-position: left center; margin-bottom: 8px; }
-  [data-mode="single"] .teams { justify-self: start; margin: 4px 0 0 -14px; }
-  [data-mode="matchup"] .side { width: calc(var(--free) / 2); --name: 30px; --reach: calc(var(--free) / 2 - 28px); }
-  [data-mode="matchup"] .side[data-side="1"] { left: calc(var(--free) / 2); }
-  [data-mode="matchup"] .crest { display: none; }
-  [data-mode="matchup"] .side.active .name { text-decoration: underline; text-decoration-color: var(--fill); text-decoration-thickness: 3px; text-underline-offset: 0.12em; }
 }
 
 @media (prefers-reduced-motion: reduce) {

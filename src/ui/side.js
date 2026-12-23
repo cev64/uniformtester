@@ -13,7 +13,7 @@ export function createSide(i, act) {
   const city = h('span', { class: 'city' });
   const name = h('span', { class: 'name' });
   const change = h('button', { class: 'ident', type: 'button', onclick: () => act.openTeams(i) },
-    logo, h('span', { class: 'who' }, role, city), name);
+    logo, h('span', { class: 'who' }, role, city), name, h('span', { class: 'caret' }));
 
   const step = (d) => h('button', { class: 'step', type: 'button', 'aria-label': `${i ? 'Home' : 'Away'} side: ${d < 0 ? 'previous' : 'next'} team`, onclick: () => act.cycleTeam(i, d) }, icon(d < 0 ? 'prev' : 'next'));
   const teams = h('div', { class: 'teams' }, step(-1), step(1),

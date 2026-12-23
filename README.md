@@ -60,6 +60,8 @@ Plain JavaScript + [three.js](https://threejs.org), bundled with Vite.
 | `src/three/logos.js` | Loads and recolours team marks |
 | `tools/`, `research/` | Model pipeline, screenshot script, logo and reference tooling (below) |
 
+The interface has three layouts, set by `main.js` as `data-layout` on the page: `wide` (computers: a column per team, options along the bottom), and for phones and tablets `sheet` (upright: a tray of options that pulls up and down) and `panel` (on its side: options on the right). In the last two the team is a small chip in the top bar.
+
 - **Player**: an athletic body built in Blender from
   [MakeHuman](https://github.com/makehumancommunity/makehuman) assets (CC0),
   with slim modern shoulder pads under a tucked jersey. The jersey's folds

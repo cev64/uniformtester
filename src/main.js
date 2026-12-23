@@ -18,7 +18,15 @@ import { SLOT_VIEW, viewFor } from './ui/views.js';
 import { setGate, hold } from './ui/thumbs.js';
 
 const debug = new URLSearchParams(location.search).has('debug');
-const compact = matchMedia('(max-width: 959px), (max-height: 499px)');
+// Three layouts: wide (a column per team, options along the bottom), and for phones and tablets
+// sheet (upright: options in a tray at the bottom) and panel (on its side: options in a panel on the right)
+const compact = matchMedia('(max-width: 959px), (max-height: 499px), (max-width: 1366px) and (pointer: coarse)');
+const lying = matchMedia('(orientation: landscape) and (min-width: 560px)');
+const setLayout = () => {
+  document.body.dataset.layout = !compact.matches ? 'wide' : lying.matches ? 'panel' : 'sheet';
+  document.body.classList.toggle('compact', compact.matches);
+};
+setLayout();
 const state = loadState(!compact.matches);
 const stages = [null, null];
 const teamOf = (i) => TEAM_BY_ID[state.sides[i].team];
@@ -89,7 +97,7 @@ function reframe() {
   const two = state.mode === 'matchup';
   const top = $('.bar').getBoundingClientRect().bottom;
   const dockBox = dock.el.getBoundingClientRect();
-  const beside = dockBox.left > 0;     // phone on its side: the dock is a right-hand panel
+  const beside = document.body.dataset.layout === 'panel';
   const right = beside ? dockBox.left : innerWidth;
   for (const i of [0, 1]) {
     const st = stages[i];
@@ -97,8 +105,7 @@ function reframe() {
     const half = $(`.half[data-side="${i}"]`).getBoundingClientRect();
     const side = sides[i].el.getBoundingClientRect();
     const inset = { top, bottom: beside ? 0 : innerHeight - dockBox.top, left: 0, right: Math.max(0, half.right - right) };
-    if (beside && !two) inset.left = side.right;
-    else if (compact.matches) inset.top = Math.max(top, side.bottom);
+    if (compact.matches) inset.top = Math.max(top, side.bottom);
     else if (i) inset.right = half.right - side.left;
     else if (two) inset.left = side.right - half.left;
     else inset.left = side.right * (innerWidth < 1280 ? 1 : 0.62);     // off centre, toward the open side
@@ -325,7 +332,7 @@ document.body.append(picker.el, about.el);
 
 $('.modes').addEventListener('click', (e) => { const m = e.target.closest('[data-mode]')?.dataset.mode; if (m) act.mode(m); });
 $('.tools').append(...[
-  ['swap', 'Swap sides', act.swap, 'only-matchup'], ['shuffle', 'Shuffle', act.random], ['save', 'Save image', act.save],
+  ['teams', 'All teams', () => act.openTeams(state.active), 'only-compact'], ['swap', 'Swap sides', act.swap, 'only-matchup'], ['shuffle', 'Shuffle', act.random], ['save', 'Save image', act.save],
   ['link', 'Share', act.share], ['info', 'About', () => about.open()],
 ].map(([ic, label, fn, cls]) => h('button', { type: 'button', class: `tool ${cls || ''}`, onclick: fn, title: label, 'aria-label': label }, icon(ic), h('span', { text: label }))));
 
@@ -343,12 +350,13 @@ swipe();
 // On a phone, a sideways flick on the item name goes to the next option
 function swipe() {
   let x = null;
-  const zone = $('.dock-now');
+  const zone = $('.dock-names');
   zone.addEventListener('pointerdown', (e) => { x = e.clientX; });
   zone.addEventListener('pointerup', (e) => { if (x != null && Math.abs(e.clientX - x) > 40) act.cycleOpen(e.clientX < x ? 1 : -1); x = null; });
 }
 
 new ResizeObserver(reframe).observe(dock.el);
+for (const q of [compact, lying]) q.addEventListener('change', () => { setLayout(); requestAnimationFrame(() => { stages.forEach((s) => s?.resize()); reframe(); }); });
 addEventListener('resize', () => requestAnimationFrame(reframe));
 addEventListener('hashchange', () => {
   const linked = decode(location.hash);
