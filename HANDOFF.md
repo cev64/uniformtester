@@ -43,6 +43,7 @@ Superseded from earlier rounds: the "accepted" helmet and player, the turf, the 
 - **Black or navy.** `GLSL_BLACK` in `fabric.js` pulls team blacks (#101820) to neutral but must leave navies
   alone (HOU #031825, CHI #0B162A); it separates them by colour strength, not brightness.
 - **Collar bands** run from the neck edge outward in the data.
+- **Shoulder numbers** read from the player's side, tops toward the neck: the first digit is in front on the left shoulder, the last on the right.
 - **LV shoulder numbers** are on the sleeves. The CHI Rivalries patch reads "GHS" with a tall centre H. Both are right.
 - **Directional sleeve logos** need `sleeveLogoFaces`, or one arm points backwards.
 - **Wordmarks from artwork** default to embroidery; twill stitching is too coarse for small letters.
@@ -58,8 +59,7 @@ Superseded from earlier rounds: the "accepted" helmet and player, the turf, the 
 ## 5. Open
 
 **Artwork nobody could source** (never draw it: ask the user for a file, then add it to `public/logos`)
-- NO 60th and SF 80th season patches; Thanksgiving patches (DAL, DET, PHI, LAR).
-- PHI half-kelly bird; HOU Rivalries "H"; JAX Prowler sleeve jaguar; CLE 1946 orange end bands; TEN "WE" tag; IND "C".
+- CLE 1946 orange end bands; TEN "WE" tag; IND "C".
 - `PHI_tb` is cut off at its right edge; BAL's sleeve crest is a drawn stand-in with a square top.
 
 **Known gaps**
