@@ -7,7 +7,7 @@ solid pixel (no dark/white halos, checked on dark and light backgrounds) and sav
 Where upload.wikimedia.org rate-limited the download of the original SVG, the MediaWiki-rendered PNG of the same SVG (`thumb.php`) was used (column "render").
 Stacked wordmarks (e.g. CINCINNATI / BENGALS) are also provided split into `_word_city` and `_word_name` lines (cropped from the same artwork).
 The app loads `public/logos/<KEY>.png`; `KEY@#hex` tints a mark one colour at runtime (use it on one-colour wordmarks).
-The Super Bowl logos (`SB_<id>.webp`, from superbowl_logos.py) are saved as WebP, with small pictures for the interface in `public/thumbs/sb`.
+The Super Bowl logos (`SB_<id>.webp`, from superbowl_logos.py) are saved as WebP, with small pictures for the interface in `public/thumbs/sb`. So is the Thanksgiving patch (`TG_patch.webp`), a picture supplied by the project owner.
 
 ## Licensing
 
@@ -234,6 +234,7 @@ The Super Bowl logos (`SB_<id>.webp`, from superbowl_logos.py) are saved as WebP
 | `SB_XXXVI.webp` | Super Bowl | Super Bowl XXXVI logo | chest patch (embroidered) | 1000x941 | svg | en:File:Super_Bowl_XXXVI_Logo.svg | Fair use (non-free) | #FCFCFC #B4CCCC #0C3C84 |
 | `SB_XXXVII.webp` | Super Bowl | Super Bowl XXXVII logo | chest patch (embroidered) | 1000x770 | svg | en:File:Super_Bowl_XXXVII_Logo.svg | Fair use (non-free) | #0C2454 #FCFCFC #FCCC0C |
 | `SB_XXXVIII.webp` | Super Bowl | Super Bowl XXXVIII logo | chest patch (embroidered) | 1000x897 | thumb.php | en:File:Super_Bowl_XXXVIII_Logo.svg | Fair use (non-free) | #0C243C #FCCC0C #FCFCFC |
+| `TG_patch.webp` | Thanksgiving | Thanksgiving patch | chest patch (embroidered), an option for every team | 1000x992 | cut out of the supplied picture |  | Fair use (non-free), picture supplied by the project owner, 2026-12-22 | #F39A14 #2A2426 |
 | `nike_swoosh.png` | NFL / Nike | Nike swoosh | jersey/pants (apparel mark) | 1024x365 | svg | commons:File:Logo_NIKE.svg | Public domain [trademarked] | #0C0C0C |
 
 ## Notes on specific files

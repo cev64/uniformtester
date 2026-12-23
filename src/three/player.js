@@ -345,7 +345,7 @@ export class Player {
     const logoKeys = [jersey.chestLogo, jersey.sleeveLogo, jersey.sleeve?.art?.img, jersey.centerLogo, jersey.shoulder?.img, jersey.seamArt?.img, jersey.word?.img, pants.hipLogo, 'NFL_shield',
       ...[jersey.neckTag, jersey.chestPatches].flat().map((q) => q?.img)].map(logoKey).filter(Boolean);
     const logos = Object.fromEntries(await Promise.all(logoKeys.map(async (k) => [k, await loadLogo(k)])));
-    // the chosen Super Bowl patch: { id, side: 'left' | 'right' } (the player's own side) or null
+    // the chosen patch (a Super Bowl's or the Thanksgiving one): { id, side: 'left' | 'right' } (the player's own side) or null
     const patchArt = player.patch ? await loadPatchArt(player.patch) : null;
     await skinTexture((SKIN[player.skin ?? 0] || SKIN[0]).tex, this.aniso).userData.ready;
     if (token !== this.token) return;
@@ -716,7 +716,7 @@ export class Player {
     const numY = jersey.numGap != null ? shieldFoot - jersey.numGap - numHalf
       : Math.min(neckY - (top ? 0.21 : 0.19) - frontH / 2, word ? shieldBot - 0.009 - wordH - 0.011 - numHalf : Infinity);
     const wordY = THREE.MathUtils.lerp(jersey.numGap != null ? shieldFoot : shieldBot, numY + numHalf, jersey.wordPos ?? 0.5);
-    // the Super Bowl patch: beside the shield, clear of the number below it. The jersey's own marks on that side
+    // the patch: beside the shield, clear of the number below it. The jersey's own marks on that side
     // make room for it: spot(key, x, y) is where a mark goes, or null when it is left off
     let patch = null;
     if (patchArt) {

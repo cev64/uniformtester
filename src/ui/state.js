@@ -2,6 +2,7 @@
 import { TEAMS, TEAM_BY_ID } from '../data/teams.js';
 import { lookStatus, findLook } from '../data/status.js';
 import { SUPER_BOWLS, SUPER_BOWL_BY_ID } from '../data/superbowls.js';
+import { PATCH_BY_ID } from '../data/patches.js';
 import { patchClash } from '../three/patch.js';
 
 const STORE = 'uniform-lab:v2';
@@ -13,7 +14,7 @@ export const SLOTS = [
   { key: 'j', list: 'jerseys', label: 'Jersey', word: 'jersey' },
   { key: 'p', list: 'pants', label: 'Pants', word: 'pants' },
   { key: 's', list: 'socks', label: 'Socks', word: 'socks' },
-  { key: 'sb', list: null, label: 'Patch', tab: 'Super Bowl', word: 'Super Bowl patch' },
+  { key: 'sb', list: null, label: 'Patch', word: 'patch' },
   { key: 'player', list: null, label: 'Player', word: 'player' },
 ];
 export const SLOT = Object.fromEntries(SLOTS.map((s) => [s.key, s]));
@@ -33,12 +34,17 @@ export function lookFor(team, prefer) {
   return selOf(team.looks.find((x) => re.test(x.name) && lookStatus(x) === 'worn') || team.looks[0]);
 }
 
-// The Super Bowl patch: { on, id, side }. Until a side is picked (null) it goes where the jersey has room.
-const cleanPatch = (p) => ({
-  on: Boolean(p?.on && SUPER_BOWL_BY_ID[p.id]),
-  id: SUPER_BOWL_BY_ID[p?.id] ? p.id : SUPER_BOWLS[0].id,
-  side: p?.side === 'left' || p?.side === 'right' ? p.side : null,
-});
+// The patch: { on, id, side, game }. `id` is a Super Bowl's, or 'TG' for the Thanksgiving patch; `game` is the Super
+// Bowl picked last, to come back to. Until a side is picked (null) it goes where the jersey has room.
+const cleanPatch = (p) => {
+  const id = PATCH_BY_ID[p?.id] ? p.id : SUPER_BOWLS[0].id;
+  return {
+    on: Boolean(p?.on && PATCH_BY_ID[p.id]),
+    id,
+    side: p?.side === 'left' || p?.side === 'right' ? p.side : null,
+    game: [id, p?.game].find((x) => SUPER_BOWL_BY_ID[x]) || SUPER_BOWLS[0].id,
+  };
+};
 export function patchSide(team, side) {
   const { patch } = side.player;
   if (patch.side) return patch.side;
@@ -119,7 +125,7 @@ export function saveState(s) {
 
 // ─── links ────────────────────────────────────────────────────────────
 // #matchup/BUF:white.white.royal.white:12:ALLEN:0:jersey:auto/KC:…
-// with a Super Bowl patch, `:LX.left` follows (`:LX` when no side was picked)
+// with a patch on, `:LX.left` follows (`:LX` when no side was picked), or `:TG.left` for the Thanksgiving patch
 
 export function encode(s) {
   const side = ({ team, sel, player: p }) =>

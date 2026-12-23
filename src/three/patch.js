@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { asset } from '../assets.js';
-import { SUPER_BOWL_BY_ID } from '../data/superbowls.js';
+import { PATCH_BY_ID } from '../data/patches.js';
+import { setFabric } from './fabric.js';
 import { patchNormal, projectDecal } from './project.js';
 import { alphaOf, cpuCanvas, signedDistance } from './sdf.js';
 
@@ -96,10 +97,10 @@ const picture = (sb) => {
 // Everything addPatch needs for one patch, null if there is no such picture: { sb, img, size: [w, h], relief }
 // (no relief when it is to be woven). The last few reliefs are kept.
 export async function loadPatchArt({ id, finish } = {}) {
-  const sb = SUPER_BOWL_BY_ID[id], img = sb && await picture(sb);
+  const sb = PATCH_BY_ID[id], img = sb && await picture(sb);
   if (!img) return null;
-  const size = patchSize(img.width / img.height);
-  if (finish === 'woven') return { sb, img, size };
+  const aspect = img.width / img.height, size = sb.w ? [sb.w, sb.w / aspect] : patchSize(aspect);
+  if ((sb.finish || finish) === 'woven') return { sb, img, size };
   const r = reliefs.get(id) || makeRelief(img, sb, size[0]);
   reliefs.delete(id); reliefs.set(id, r);
   if (reliefs.size > 3) reliefs.delete(reliefs.keys().next().value);
@@ -476,11 +477,17 @@ function room(renderer) {
  * which player.js disposes with the rest of the uniform.
  * art: what loadPatchArt gave; hit: where its centre lies on the cloth ({ point, normal }); meshes: the cloth it lies on.
  */
-export function addPatch(player, meshes, hit, { img, size, relief: R }) {
+export function addPatch(player, meshes, hit, { sb, img, size, relief: R }) {
   if (!hit) return;
   if (!R) {
-    // embroidered cloth, as they were until XLIV
+    const before = player.decals.length;
+    // embroidered cloth, as they were until XLIV, and as the Thanksgiving patch is
     player.image(meshes, hit, size[0], img.cloth ||= new THREE.Texture(img), { style: 'embroidered' });
+    // a dark ground of flat, dull thread: with the usual lustre it turned grey on the lit side of the chest
+    if (sb.dull) for (const { material } of player.decals.slice(before)) {
+      Object.assign(material, { roughness: 0.7, specularIntensity: 0.65, sheen: 0.5 });
+      setFabric(material, { microStrength: 1.3, cavity: 1 });
+    }
     return;
   }
   const W = R.W / R.ppm, H = R.H / R.ppm;

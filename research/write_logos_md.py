@@ -4,7 +4,7 @@ from PIL import Image
 HERE = os.path.dirname(os.path.abspath(__file__))
 man = json.load(open(os.path.join(HERE, 'logos_manifest.json')))
 D = os.path.join(HERE, '..', 'public', 'logos')
-EXT = {os.path.splitext(f)[0]: os.path.splitext(f)[1] for f in os.listdir(D) if f.endswith(('.png', '.webp'))}   # .webp: the Super Bowl logos
+EXT = {os.path.splitext(f)[0]: os.path.splitext(f)[1] for f in os.listdir(D) if f.endswith(('.png', '.webp'))}   # .webp: the chest patches
 files = sorted(EXT)
 NAMES = {'BUF': 'Bills', 'MIA': 'Dolphins', 'NE': 'Patriots', 'NYJ': 'Jets', 'BAL': 'Ravens', 'CIN': 'Bengals', 'CLE': 'Browns', 'PIT': 'Steelers', 'HOU': 'Texans', 'IND': 'Colts', 'JAX': 'Jaguars', 'TEN': 'Titans', 'DEN': 'Broncos', 'KC': 'Chiefs', 'LV': 'Raiders', 'LAC': 'Chargers', 'DAL': 'Cowboys', 'NYG': 'Giants', 'PHI': 'Eagles', 'WAS': 'Commanders', 'CHI': 'Bears', 'DET': 'Lions', 'GB': 'Packers', 'MIN': 'Vikings', 'ATL': 'Falcons', 'CAR': 'Panthers', 'NO': 'Saints', 'TB': 'Buccaneers', 'ARI': 'Cardinals', 'LAR': 'Rams', 'SF': '49ers', 'SEA': 'Seahawks'}
 
@@ -14,7 +14,7 @@ rows = []
 for f in files:
     m = man.get(f, {})
     team = f.split('_')[0]
-    team = NAMES.get(team, 'Super Bowl' if team == 'SB' else 'NFL / Nike' if f in ('NFL_shield', 'nike_swoosh') else team)
+    team = NAMES.get(team, 'Super Bowl' if team == 'SB' else 'Thanksgiving' if team == 'TG' else 'NFL / Nike' if f in ('NFL_shield', 'nike_swoosh') else team)
     im = Image.open(os.path.join(D, f + EXT[f]))
     rows.append((f, team, m.get('what', '(existing file, source not re-verified)'), m.get('worn', ''), m.get('source_url', ''), m.get('license', ''), m.get('colors', ''), f'{im.width}x{im.height}', m.get('render', '')))
 order = {n: i for i, n in enumerate(NAMES.values())}
@@ -28,7 +28,7 @@ out = ['# Logo and wordmark library (`public/logos`)', '',
  'Where upload.wikimedia.org rate-limited the download of the original SVG, the MediaWiki-rendered PNG of the same SVG (`thumb.php`) was used (column "render").',
  'Stacked wordmarks (e.g. CINCINNATI / BENGALS) are also provided split into `_word_city` and `_word_name` lines (cropped from the same artwork).',
  'The app loads `public/logos/<KEY>.png`; `KEY@#hex` tints a mark one colour at runtime (use it on one-colour wordmarks).',
- 'The Super Bowl logos (`SB_<id>.webp`, from superbowl_logos.py) are saved as WebP, with small pictures for the interface in `public/thumbs/sb`.', '',
+ 'The Super Bowl logos (`SB_<id>.webp`, from superbowl_logos.py) are saved as WebP, with small pictures for the interface in `public/thumbs/sb`. So is the Thanksgiving patch (`TG_patch.webp`), a picture supplied by the project owner.', '',
  '## Licensing', '',
  '- `Public domain [trademarked]` = Commons/Wikipedia tag PD-textlogo (below the threshold of originality). The marks remain trademarks of the NFL and its clubs.',
  '- `Fair use (non-free)` = the logo is hosted on en.wikipedia under a non-free-use rationale (not freely licensed). Used here for a non-commercial, educational uniform viewer.',

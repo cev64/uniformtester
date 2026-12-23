@@ -11,12 +11,14 @@ where they disagree with this file, this file wins.
 - The player, collars and shoulders look clean and real. **Pads stay slim**: bulky shoulders were
   called out as wrong for the modern NFL.
 - Team logos are never drawn or traced. Only sourced art, or files the user supplies
-  (`KC_LH.png`, the Chiefs' Lamar Hunt patch, is the user's own: keep it).
+  (`KC_LH.png`, the Chiefs' Lamar Hunt patch, and `TG_patch.webp`, the Thanksgiving patch, are the user's own: keep them).
 
 ## 2. State
 
 Latest round: digits, names, wordmarks, patches and collars of every team checked against photos; collars
 rebuilt as the real Vapor F.U.S.E. band; the Super Bowl patch; no loss of sharpness in motion.
+Then the Thanksgiving patch: the patch slot (`sb` in the state) is Off, Super Bowl or Thanksgiving, for every team, on either
+side. Its id is `TG`, in links too (`:TG.left`); `player.patch.game` remembers the last Super Bowl picked.
 Before that: the player, cloth, helmet, stage and interface. The README describes how each part works;
 the header of `src/data/teams.js` documents every data field, `src/three/helmet.js` the helmet's.
 
@@ -65,7 +67,7 @@ Superseded from earlier rounds: the "accepted" helmet and player, the turf, the 
 **Known gaps**
 - DEN "5280" on the pants stripe, GB ear-hole stitching, one-game and captain patches are not modelled.
 - MIN Winter Warrior wordmark and the script bumpers (JAX "Duuuval") use a similar font.
-- HOU Rivalries inside-collar text is all blue (really red and blue); the Texans mark under the back collar, the
+- HOU Rivalries inside-collar text is all blue (really red and blue); the
   Broncos label triangle, the Titans tag's star layout and the LAR Midnight stitch lines are missing or simplified.
 - The Super Bowl XLIX artwork is softer than the others.
 - PIT 1933 front number sits slightly high (height is set in `player.js`).

@@ -3077,6 +3077,21 @@
   "what": "TENNESSEE / TITANS wordmark",
   "worn": "chest above number"
  },
+ "TG_patch": {
+  "colors": "#F39A14 #2A2426",
+  "file": "TG_patch.webp",
+  "license": "Fair use (non-free), picture supplied by the project owner, 2026-12-22",
+  "render": "cut out of the supplied picture",
+  "size": [
+   1000,
+   992
+  ],
+  "source_title": "Thanksgiving patch",
+  "source_url": "",
+  "team": "NFL",
+  "what": "Thanksgiving patch",
+  "worn": "chest patch (embroidered), an option for every team"
+ },
  "WAS": {
   "colors": "#540C0C #FCB40C",
   "file": "WAS.png",

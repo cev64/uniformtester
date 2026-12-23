@@ -1,11 +1,12 @@
 import { TEAMS, TEAM_BY_ID } from './data/teams.js';
-import { SUPER_BOWLS } from './data/superbowls.js';
+import { PATCHES, PATCH_BY_ID } from './data/patches.js';
+import { SUPER_BOWL_BY_ID } from './data/superbowls.js';
 import { comboStatus, findLook } from './data/status.js';
 import { Stage } from './three/stage.js';
 import { fontsReady } from './three/fonts.js';
 import { $, h, icon, setText } from './ui/dom.js';
 import { applyPalette } from './ui/color.js';
-import { SLOTS, SLOT, loadState, saveState, encode, decode, lookFor, selOf, wearing } from './ui/state.js';
+import { SLOTS, SLOT, loadState, saveState, encode, decode, lookFor, selOf, wearing, patchSide } from './ui/state.js';
 import { createSide, nameWidth } from './ui/side.js';
 import { createDock, VIEW_LIST } from './ui/dock.js';
 import { createPicker } from './ui/picker.js';
@@ -179,9 +180,9 @@ const act = {
     const moved = state.slot !== key || state.active !== i;
     if (moved) act.openSlot(i, key);
     if (key === 'sb') {
-      const { patch } = state.sides[i].player, k = SUPER_BOWLS.findIndex((s) => s.id === patch.id);
+      const { patch } = state.sides[i].player, k = PATCHES.findIndex((s) => s.id === patch.id);
       // the first step puts on the patch that was picked last
-      act.patch({ on: true, id: patch.on ? SUPER_BOWLS[wrap(k + d, SUPER_BOWLS.length)].id : patch.id }, 90);
+      act.patch({ on: true, id: patch.on ? PATCHES[wrap(k + d, PATCHES.length)].id : patch.id }, 90);
       return;
     }
     const team = teamOf(i), side = state.sides[i], list = team[SLOT[key].list];
@@ -201,9 +202,10 @@ const act = {
   patch(change, delay = 0) {
     const i = state.active, p = state.sides[i].player;
     p.patch = { ...p.patch, ...change };
+    if (SUPER_BOWL_BY_ID[p.patch.id]) p.patch.game = p.patch.id;
     dress(i, delay);
     render();
-    announce(i, p.patch.on ? `Super Bowl ${p.patch.id} patch on` : 'Super Bowl patch off');
+    announce(i, p.patch.on ? `${PATCH_BY_ID[p.patch.id].name} patch on, ${patchSide(teamOf(i), state.sides[i])} chest` : 'Patch off');
   },
 
   player(change, typing) {

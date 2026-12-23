@@ -15,8 +15,9 @@ socks, on a player under stadium lights.
   shows a rendered picture of every option.
 - **Combo status**: *Worn* (with the games), *Announced* (flips by itself once
   the debut date passes) or *Fantasy* (real pieces, never worn together).
-- **Super Bowl patch**: switch it on, pick any of the 61 logos and the side of the
-  chest. Until a side is picked it goes where the jersey has room.
+- **Patch**: any team can wear the Thanksgiving patch or a Super Bowl patch (any of the
+  61 logos), one at a time, on the right or left chest. Until a side is picked it goes
+  where the jersey has room.
 - Own number and name, skin tone, glove and cleat colours, camera angles and a
   turntable. Drag to orbit, scroll or pinch to zoom.
 - Works with mouse, touch, keyboard and gamepad. *Save image* exports the
@@ -83,8 +84,9 @@ Plain JavaScript + [three.js](https://threejs.org), bundled with Vite.
   Names on the back have drawn letter sets per team as well.
 - **Super Bowl patch**: `src/three/patch.js` turns the logo artwork into moulded
   chrome on a clear plastic base (relief, sunk lettering, transparent inks over
-  metal, its own reflections); `src/data/superbowls.js` lists the games. Games
-  before XLV wear an embroidered patch.
+  metal, its own reflections); `src/data/superbowls.js` lists the games.
+- **Thanksgiving patch**: embroidered cloth, 72 mm wide, in the same place
+  (`src/data/patches.js` lists every patch the chest can wear).
 - **Uniforms**: stripes, collars, panels (yokes, raglan panels, V-bands,
   fins, sleeve text bands, knotwork, diamond plate) and numbers are painted
   per team at real sizes; logos, the NFL shield and swooshes are projected
@@ -175,7 +177,7 @@ node tools/shoot.mjs --team PIT --sel white,black,gold,black --number 7 --name S
 | `--skin` | Skin tone index 0 to 3 (default 0) |
 | `--url` | Use an already running dev server (for example `http://localhost:5173/`) |
 | `--bare 1` | Helmet off, to see collars |
-| `--patch` | `LX:left` (or `LVIII:right`, ...) puts on a Super Bowl patch. Anything else is JS run against `window.__teams` before dressing, to try data changes without editing files, e.g. `--patch "__teams.NYJ.jerseys[0].plateArch = 0.3"` |
+| `--patch` | `LX:left` (or `LVIII:right`, ...) puts on a Super Bowl patch, `TG:left` the Thanksgiving patch. Anything else is JS run against `window.__teams` before dressing, to try data changes without editing files, e.g. `--patch "__teams.NYJ.jerseys[0].plateArch = 0.3"` |
 | `--out` | Output folder (default `shots/`, git-ignored) |
 
 `--w`/`--h` (canvas size, default 900 x 1100) and `--settle` (ms to wait

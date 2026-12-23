@@ -54,9 +54,11 @@ const VIEWS = {
   towel: { theta: -0.35, phi: 1.5, r: 1.1, target: [-0.08, 0.88, 0] },
   // close-ups for cloth, stitching and branding detail
   numclose: { theta: 0.25, phi: 1.5, r: 0.9, target: [0.04, 1.32, 0] },
-  // the Super Bowl patch, by side (the player's)
-  patchL: { theta: 0.2, phi: 1.5, r: 0.36, target: [0.115, 1.5, 0.1] },
-  patchR: { theta: -0.2, phi: 1.5, r: 0.36, target: [-0.115, 1.5, 0.1] },
+  // the patch, by side (the player's)
+  patchL: { theta: 0.2, phi: 1.5, r: 0.42, target: [0.115, 1.54, 0.1] },
+  patchR: { theta: -0.2, phi: 1.5, r: 0.42, target: [-0.115, 1.54, 0.1] },
+  patchL34: { theta: 0.85, phi: 1.42, r: 0.5, target: [0.115, 1.54, 0.1] },
+  patchR34: { theta: -0.85, phi: 1.42, r: 0.5, target: [-0.115, 1.54, 0.1] },
   neck: { theta: 0.1, phi: 1.4, r: 0.75, target: [0, 1.56, 0] },
   sleeve: { theta: 1.15, phi: 1.45, r: 1.0, target: [0.25, 1.48, 0] },
   sleeveR: { theta: -1.15, phi: 1.45, r: 1.0, target: [-0.25, 1.48, 0] },
@@ -145,8 +147,9 @@ try {
 
   // --patch 'js': run against window.__teams before dressing, to try out data
   // changes without editing teams.js, e.g. --patch "__teams.NYJ.jerseys[0].plateArch = 0.3"
-  // --patch LX:left: the patch of that Super Bowl on the player's left (or right) chest (add ':woven' for cloth)
-  const [, sbId, sbSide, sbFinish] = String(args.patch || '').match(/^(50|[IVXL]+):(left|right)(?::(\w+))?$/) || [];
+  // --patch LX:left: the patch of that Super Bowl on the player's left (or right) chest (add ':woven' for cloth);
+  // TG:left: the Thanksgiving patch
+  const [, sbId, sbSide, sbFinish] = String(args.patch || '').match(/^(50|[IVXL]+|TG):(left|right)(?::(\w+))?$/) || [];
   const patch = sbId ? { id: sbId, side: sbSide, ...(sbFinish && { finish: sbFinish }) } : null;
   if (args.patch && !patch) await page.evaluate((code) => new Function(code)(), String(args.patch));
   const teams = String(args.team || 'BUF').split(',');

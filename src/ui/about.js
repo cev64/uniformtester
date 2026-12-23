@@ -1,7 +1,7 @@
 import { h, icon } from './dom.js';
 
 const KEYS = [
-  ['Up, Down', 'Move between uniform, helmet, jersey, pants, socks and player'],
+  ['Up, Down', 'Move between uniform, helmet, jersey, pants, socks, patch and player'],
   ['Left, Right', 'Previous or next option'],
   ['[ and ]', 'Previous or next team'],
   ['X', 'Edit the other side of the matchup'],

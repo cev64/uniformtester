@@ -4,6 +4,7 @@ import { h, icon, setText } from './dom.js';
 import { applyPalette } from './color.js';
 import { setLogo } from './logo.js';
 import { SLOTS, pieceOf } from './state.js';
+import { PATCH_BY_ID } from '../data/patches.js';
 import { comboStatus } from '../data/status.js';
 
 export function createSide(i, act) {
@@ -53,7 +54,7 @@ export function createSide(i, act) {
       const p = side.player;
       setText(value, key === 'look' ? st.name
         : key === 'player' ? [p.number && `#${p.number}`, p.name].filter(Boolean).join(' ') || 'No number'
-          : key === 'sb' ? (p.patch.on ? `Super Bowl ${p.patch.id}` : 'None')
+          : key === 'sb' ? (p.patch.on ? PATCH_BY_ID[p.patch.id].name : 'None')
             : pieceOf(team, key, side.sel[key]).name);
       const on = active && state.slot === key;
       row.classList.toggle('on', on);
