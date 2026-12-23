@@ -82,7 +82,7 @@
 //   sleeveLogoSize: sleeve logo width in metres (default 0.075).
 //   sleeveLogoFaces: 'left' | 'right', the way directional artwork points; it is then mirrored on one arm so it faces
 //                    forward on both. Leave off for lettering and symmetrical marks.
-//   tvAt: [outward, forward] in metres, moves the shoulder TV numbers from their default place
+//   tvAt: [outward, forward] in metres, moves the shoulder TV numbers (default [0, 0.02])
 //   sleeveLogoAt / sleevePatchAt: height of the mark's centre in cm above the sleeve hem (default: upper arm)
 //   neckTag: text on the back of the collar ({ s, c, bg, font, style, h, at }), or a logo tag
 //             { img: logo key, w: width in metres (default 0.05), style } (outside only).
@@ -665,7 +665,8 @@ export const TEAMS = [
         // chrome H-Town Blue mask; street-tile "H-TOWN" on the front bumper
         { id: 'riv', name: 'Rivalries White', tag: 'New 2026', debut: '2026-11-19', shell: W, finish: 'gloss', mask: LB, maskFinish: 'metallic',
           stripe: [[LB, 1, W], [W, 0.25], [RED, 2.8], [W, 0.25], [LB, 1, W]], nameplate: { bg: W, fg: LB, text: 'H-TOWN', rear: { bg: W, fg: LB, text: 'TEXANS', img: `HOU_word_name@${LB}` } }, rearLogo: { img: RIV, size: 0.045 },
-          logo: { ...H, fill: '#E9ECF0', stroke: LB, stroke2: RED } },
+          // old-English H with its star; not mirrored: the star is at the right of the H on both sides
+          logo: { img: 'HOU_H', size: 0.118, at: [0.46, 0.26] } },
       ],
       jerseys: [
         { id: 'navy', name: 'Deep Steel Blue', tag: 'Home', base: NAVY, ...memorial, ...WIDE, sleeveLogoFaces: 'right', sleeveLogoSize: 0.082, sleeveLogoAt: 7.5, num: [W, RED], numO: [0.027, 0], numStyle: 'twill', tv: 'shoulder', tvAt: [-0.018, 0.024], word: TXN('TEXANS', RED), neckTag: [{ s: 'HOUSTON', c: RED, font: 'squareBlock', h: 0.0095, on: 'collar' }, inTown], plateColor: RED, plateBar: true, plateH: 0.062,
@@ -674,7 +675,7 @@ export const TEAMS = [
         { id: 'white', name: 'Liberty White', tag: 'Road', base: W, ...memorial, ...WIDE, num: [NAVY, RED], numO: [0.027, 0], numPattern: DOT('#C4CAD2'), numStyle: 'twill', word: TXN('HOUSTON', RED), neckTag: [bull, inTown], plateH: 0.062, swoosh: NAVY, ...horn },
         { id: 'red', name: 'Battle Red', tag: 'Alternate', base: RED, ...memorial, ...WIDE, num: [NAVY, W], numO: [0.027, 0], numPattern: DOT('#8A1428'), numStyle: 'twill', word: TXN('TEXANS', W), neckTag: [bull, inTown], plateH: 0.062, swoosh: NAVY, ...horn },
         { id: 'htown', name: 'H-Town Navy', tag: 'Alternate', base: NAVY, ...memorial, ...WIDE, sleeveLogoFaces: 'right', sleeveLogoSize: 0.082, sleeveLogoAt: 7.5, num: [RED, LB], numO: [0.027, 0], numStyle: 'twill', word: TXN('H-TOWN', LB), plateH: 0.062, collar: { bands: [[RED, 3.7]], taper: { from: 5.9, full: 17 }, back: { w: [5, 5.9] }, rib: false, lining: RED, yoke: 0.6 }, neckTag: { s: 'HOUSTON', c: LB, font: 'squareBlock', at: 'inside' }, sleeveLogo: 'HOU@#021018>#031825,#FFFFFF>#0A79CF,#EA0028>#031825', swoosh: RED },
-        { id: 'riv', name: 'Rivalries White', tag: 'New 2026', debut: '2026-11-19', base: '#F5F6F7', ...WIDE, chestLogoSize: 0.076, chestPatches: [{ img: `HOU_25@#040E18>${LB}`, at: [-0.128, 0.132], size: 0.07 }], chestLogoAt: [0.128, 0.138], num: [LB, '#0A64AE'], numO: [0.028, 0], tvO: [0.03, 0], font: 'texansRiv', numStyle: 'pressed', tv: 'shoulder', tvAt: [-0.018, 0.024], word: { s: '' }, chestLogo: RIV, swoosh: LB, plateH: 0.062, neckTag: { s: 'HOUSTON', c: LB, font: 'squareBlock', at: 'inside' },
+        { id: 'riv', name: 'Rivalries White', tag: 'New 2026', debut: '2026-11-19', base: '#F5F6F7', ...WIDE, chestLogoSize: 0.076, chestPatches: [{ img: `HOU_25@#040E18>${LB}`, at: [-0.128, 0.132], size: 0.07 }], chestLogoAt: [0.128, 0.138], num: [LB, '#0A64AE'], numO: [0.028, 0], tvO: [0.03, 0], font: 'texansRiv', numStyle: 'pressed', tv: 'shoulder', tvAt: [-0.018, 0.024], word: { s: '' }, chestLogo: RIV, swoosh: LB, plateH: 0.062, plateAt: 0.062, neckTag: [{ s: 'HOUSTON', c: LB, font: 'squareBlock', at: 'inside' }, { img: 'HOU_H', w: 0.042 }],
           // wide red band between two street-tile blue strips (tiled like the helmet stripe)
           collar: { bands: [[LB, 0.75, { cell: 1.2, gap: W }], [RED, 2], [LB, 0.95, { cell: 1.2, gap: W }]], taper: { from: 5.9, full: 17 }, back: { w: [4.6, 5.2] }, rib: false }, sleeve: { stripes: [[LB, 1, W], [W, 0.2], [RED, 3.3], [W, 0.2], [LB, 1, W]], from: 1.6 } },
       ],
@@ -778,8 +779,7 @@ export const TEAMS = [
         { id: 'white', name: 'White', tag: 'Road', base: W, ...WIDE, chestLogoAt: [0.13, 0.142], chestLogoSize: 0.076, num: [BK], plateFont: 'roundSans', numStyle: 'twill', tv: 'shoulder', tvAt: [-0.018, 0.024], chestLogo: 'JAX', swoosh: T, ...sides(BK), sleeve: { stripes: [[BK, SLV]], from: 0 } },
         { id: 'black', name: 'Black', tag: 'Alternate', base: BK, ...WIDE, chestLogoAt: [0.13, 0.142], chestLogoSize: 0.076, num: [W], plateFont: 'roundSans', numStyle: 'twill', tv: 'shoulder', tvAt: [-0.018, 0.024], chestLogo: 'JAX', swoosh: T, ...sides(T), sleeve: { stripes: [[T, SLV]], from: 0 } },
         { id: 'prowler', name: 'Prowler Teal', tag: 'Throwback', base: T, ...WIDE, numGap: 0.04, num: [W, VEGAS, BK], numStyle: 'twill', numO: [0.022, 0.021], font: 'jagsClassic', plateFont: 'squareSans', plateOutline: [VEGAS, BK], tv: 'shoulder', tvAt: [-0.018, 0.024], collar: BK,
-          // the real sleeve also carries the full-body prowling jaguar above the band (no asset for it here; JAX_tb is the head)
-          sleeve: { stripes: [[BK, 1.8], [VEGAS, 2.1]], from: 0 } },
+          sleeveLogo: 'JAX_prowl', sleeveLogoFaces: 'left', sleeveLogoSize: 0.125, sleeveLogoAt: 7.4, sleeve: { stripes: [[BK, 1.8], [VEGAS, 2.1]], from: 0 } },
         { id: 'riv', name: 'Rivalries Alabaster', tag: 'New 2026', debut: '2026-11-01', base: ALB, ...WIDE, numGap: 0.085, wordPos: 0.55, num: [BK, VEGAS], numO: [0.014, 0], numShadow: { color: '#0A8A9C', dx: 0.045, dy: 0.04 }, numStyle: 'pressed', font: 'jagsRiv', plateFont: 'squareSans', plateColor: BK, plateOutline: [VEGAS], plateO: [0.03, 0], tv: null, numPattern: { t: 'spots', c: '#2A2C2A' }, word: { img: 'JAX_script@#101820/#D9C58A:0.014', w: 0.15, style: 'embroidered' }, swoosh: T, neckTag: [{ s: "Since '95", c: BK, font: 'script', h: 0.014, on: 'collar' }, { s: 'Bold City', c: BK, font: 'script', at: 'inside' }],
           // no TV numbers; the head faces right on both arms, just under the swoosh; a thin black cuff
           ...sides(BK, [T, 1.65]), sleeveLogo: 'JAX@#D7A22A>#F1ECE0,#9F792C>#C9C3B4,#006778>#0A8A9C/#FFFFFF:0.012', sleeveLogoSize: 0.082, sleeveLogoAt: 7.4, sleeve: { stripes: [[BK, 1.7]], from: 0 } },
@@ -1158,7 +1158,7 @@ export const TEAMS = [
           word: { img: 'PHI_word@#FFFFFF/#0B0B0B:0.022', h: 0.026 }, collar: BK, sleeve: { stripes: [[BK, 2.4]], from: 0 } },
         { id: 'black', name: 'Black', tag: 'Alternate', base: BK, numGap: 0.08, wordPos: 0.55, num: [W, GREY, '#00666E'], tvNum: [W, GREY, '#00666E'], numShadow: drop('#00666E'), ...eaglesJersey,
           word: { img: 'PHI_word@#FFFFFF', h: 0.021 }, collar: MG, sleeve: { stripes: [[MG, 2.4]], from: 0 } },
-        { id: 'kelly', name: 'Kelly Green', tag: 'Throwback', base: KG, num: [W, BK], numO: [0.035, 0], numStyle: 'twill', font: 'eaglesKelly', plateFont: 'condensed', tv: 'shoulder', sleeveLogo: 'PHI_tb', sleeveLogoFaces: 'left', sleeveLogoSize: 0.095, sleeveLogoAt: 7 },
+        { id: 'kelly', name: 'Kelly Green', tag: 'Throwback', base: KG, num: [W, BK], numO: [0.035, 0], numStyle: 'twill', font: 'eaglesKelly', plateFont: 'condensed', tv: 'shoulder', sleeveLogo: 'PHI_eagle', sleeveLogoFaces: 'left', sleeveLogoSize: 0.115, sleeveLogoAt: 6.5 },
       ],
       // back of the leg first: the black band always leads (front of the leg) except on the black pants, where white leads
       pants: [
@@ -1510,7 +1510,7 @@ export const TEAMS = [
     // on the real shell they flare apart into points on the back vents
     const pair = (...s) => [...s, [null, 1.6], ...[...s].reverse()];
     // band along the armhole: widest on the shoulder, narrowing to the underarm front and back
-    const loop = (c, edge) => ({ seam: { bands: [[edge, 0.9], [c, 3.3], [edge, 1.1]], taper: [[0, 1], [60, 0.85], [120, 0.45], [170, 0.12]] }, tvAt: [-0.081, 0], tvH: 0.053 });
+    const loop = (c, edge) => ({ seam: { bands: [[edge, 0.9], [c, 3.3], [edge, 1.1]], taper: [[0, 1], [60, 0.85], [120, 0.45], [170, 0.12]] }, tvAt: [-0.081, 0.02], tvH: 0.053 });
     // pants stripe: wide at the hip, narrowing to about half at the knee, thin edges
     const side = (c, edge) => ({ stripe: sym([edge, 0.8], [c, 6.2]), stripeTaper: [1.1, 0.55] });
     return {
@@ -1564,6 +1564,8 @@ export const TEAMS = [
     const fleurInk = 'NO@#D3BC8D>#101820';
     // names are straight, tightly condensed heavy letters with a thin edge in the number's outline colour (RATTLER, OLAVE, RUMPH II, Dec 2026)
     const saintsPlate = { plateFont: 'saintsPlate', plateBar: true };
+    // 60th season patch, worn on the left chest of every jersey in 2026
+    const sixty = { chestPatches: [{ img: 'NO_60', at: [0.108, 0.142], size: 0.049 }] };
     const bumper = { bg: W, fg: '#101820', text: 'SAINTS', img: 'NO_word@#101820', rear: { bg: W, fg: '#101820', text: 'NEW ORLEANS' } };
     return {
       id: 'NO', city: 'New Orleans', name: 'Saints', conf: 'NFC', div: 'South',
@@ -1577,12 +1579,12 @@ export const TEAMS = [
         { id: 'white', nameplate: bumper, name: 'White', tag: 'Color Rush', shell: W, finish: 'gloss', mask: '#A9843A', stripe: sym([BK, 0.9], [null, 0.35], ['#C9AC68', 3.3]), logo: { img: 'NO', size: 0.11, at: [0.5, 0.2] } },
       ],
       jerseys: [
-        { id: 'black', name: 'Black', tag: 'Home', base: BK, num: [CLOTH, W], numGap: 0.04, numO: [0.022, 0], numStyle: 'twill', tv: 'shoulder', collar: CLOTH, ...saintsPlate, plateOutline: [W], sleeveLogo: 'NO', sleeveLogoSize: 0.053, sleeveLogoAt: 7.8, swoosh: W },
-        { id: 'white', name: 'White', tag: 'Road', base: W, num: [BK, GOLD], numGap: 0.046, numO: [0.028, 0], numStyle: 'twill', tv: 'shoulder', collar: BK, ...saintsPlate, plateOutline: [GOLD], sleeveLogo: fleurInk, sleeveLogoSize: 0.053, sleeveLogoAt: 7.8, swoosh: BK },
-        { id: 'gold', name: 'Gold', tag: 'Alternate', base: CLOTH, numGap: 0.034, num: [BK, W], numO: [0.018, 0], numStyle: 'twill', tv: 'shoulder', collar: BK, ...saintsPlate, plateOutline: [W], sleeveLogo: fleurInk, sleeveLogoSize: 0.053, sleeveLogoAt: 7.8, swoosh: BK,
+        { id: 'black', name: 'Black', tag: 'Home', base: BK, num: [CLOTH, W], numGap: 0.04, numO: [0.022, 0], numStyle: 'twill', tv: 'shoulder', collar: CLOTH, ...saintsPlate, ...sixty, plateOutline: [W], sleeveLogo: 'NO', sleeveLogoSize: 0.053, sleeveLogoAt: 7.8, swoosh: W },
+        { id: 'white', name: 'White', tag: 'Road', base: W, num: [BK, GOLD], numGap: 0.046, numO: [0.028, 0], numStyle: 'twill', tv: 'shoulder', collar: BK, ...saintsPlate, ...sixty, plateOutline: [GOLD], sleeveLogo: fleurInk, sleeveLogoSize: 0.053, sleeveLogoAt: 7.8, swoosh: BK },
+        { id: 'gold', name: 'Gold', tag: 'Alternate', base: CLOTH, numGap: 0.034, num: [BK, W], numO: [0.018, 0], numStyle: 'twill', tv: 'shoulder', collar: BK, ...saintsPlate, ...sixty, plateOutline: [W], sleeveLogo: fleurInk, sleeveLogoSize: 0.053, sleeveLogoAt: 7.8, swoosh: BK,
           sleeve: { stripes: [[BK, 1.2]], from: 0 } },
         // Color Rush: gold numbers edged in black, five broad black / gold bars under the swoosh, plain white collar
-        { id: 'rush', name: 'Color Rush White', tag: 'Color Rush', base: W, num: [RG, BK], numGap: 0.05, numO: [0.045, 0], font: 'saintsRush', numStyle: 'twill', tv: 'shoulder', swoosh: BK, ...saintsPlate, plateColor: BK, plateOutline: [],
+        { id: 'rush', name: 'Color Rush White', tag: 'Color Rush', base: W, num: [RG, BK], numGap: 0.05, numO: [0.045, 0], font: 'saintsRush', numStyle: 'twill', tv: 'shoulder', swoosh: BK, ...saintsPlate, ...sixty, plateColor: BK, plateOutline: [],
           sleeve: { stripes: [[BK, 1.8], [RG, 1.8], [BK, 1.8], [RG, 1.8], [BK, 1.8]], from: 1 } },
       ].map(trueWidth),
       pants: [
@@ -1788,6 +1790,8 @@ export const TEAMS = [
     const name = { plateFont: 'ninersPlate', plateArch: 0, plateBar: true };
     // the chest 49ERS is a small ornate western serif, about a quarter of the number's width; the logo PNG is a different, outlined mark, so it is typeset
     const word = (c) => ({ img: `SF_word_name26@${c}`, w: 0.081, style: 'embroidered' });
+    // 80th season patch, worn on the left chest of every jersey in 2026
+    const eighty = { chestPatches: [{ img: 'SF_80', at: [0.12, 0.146], size: 0.068 }] };
     // 1994 numbers: thin black edge and a black drop shadow down and to the right
     const shadow = (c) => ({ num: [c, BK], numO: [0.02, 0], numShadow: { color: BK, dx: 0.045, dy: 0.03 }, numStyle: 'twill', font: 'niners94' });
     return {
@@ -1800,13 +1804,13 @@ export const TEAMS = [
         { id: 'tb94', nameplate: { ...bumper(SC), img: 'SF' }, name: '1994 Gold', tag: 'Throwback', shell: '#B8935A', finish: 'metallic', mask: '#A9AEB3', stripe: crown, logo: { ...logo, size: 0.15 } },
       ],
       jerseys: [
-        { id: 'scarlet', name: 'Scarlet', tag: 'Home', base: SC, numGap: 0.095, wordPos: 0.74, num: [W], ...name, numStyle: 'twill', tv: 'shoulder', word: word('#FFFFFF'), swoosh: W, sleeve: three(W) },
-        { id: 'white', name: 'White', tag: 'Road', base: W, num: [SC], numGap: 0.095, wordPos: 0.74, ...name, numStyle: 'twill', tv: 'shoulder', word: word(SC), swoosh: SC, sleeve: three(SC) },
+        { id: 'scarlet', name: 'Scarlet', tag: 'Home', base: SC, numGap: 0.095, wordPos: 0.74, num: [W], ...name, ...eighty, numStyle: 'twill', tv: 'shoulder', word: word('#FFFFFF'), swoosh: W, sleeve: three(W) },
+        { id: 'white', name: 'White', tag: 'Road', base: W, num: [SC], numGap: 0.095, wordPos: 0.74, ...name, ...eighty, numStyle: 'twill', tv: 'shoulder', word: word(SC), swoosh: SC, sleeve: three(SC) },
         // Rivalries: red western numerals edged in gold with a gold drop shadow, plain gold names
-        { id: 'faithful', name: 'Faithful (All Black)', tag: 'Rivalries', base: BK, num: [SC, GOLD], numGap: 0.11, wordPos: 0.7, numO: [0.02, 0], numShadow: { color: GOLD, dx: 0.045, dy: 0.045 }, font: 'ninersFaithful', ...name, plateColor: GOLD, plateOutline: [], numStyle: 'twill', tv: 'shoulder', word: { img: 'SF_faithful', w: 0.081, style: 'embroidered' },
+        { id: 'faithful', name: 'Faithful (All Black)', tag: 'Rivalries', base: BK, num: [SC, GOLD], numGap: 0.11, wordPos: 0.7, numO: [0.02, 0], numShadow: { color: GOLD, dx: 0.045, dy: 0.045 }, font: 'ninersFaithful', ...name, plateColor: GOLD, plateOutline: [], ...eighty, numStyle: 'twill', tv: 'shoulder', word: { img: 'SF_faithful', w: 0.081, style: 'embroidered' },
           neckTag: { s: 'FAITHFUL TO THE BAY', c: GOLD, at: 'inside' }, swoosh: GOLD, sleeve: three(SC) },
-        { id: 'tb94', name: '1994 Scarlet', tag: 'Throwback', base: SC, numGap: 0.045, ...shadow(W), ...name, plateOutline: [], swoosh: W, sleeve: three(W) },
-        { id: 'tb94w', name: '1994 White', tag: 'Throwback · New', debut: '2026-12-17', base: W, numGap: 0.045, ...shadow(SC), ...name, plateOutline: [], swoosh: SC, sleeve: three(SC) },
+        { id: 'tb94', name: '1994 Scarlet', tag: 'Throwback', base: SC, numGap: 0.045, ...shadow(W), ...name, ...eighty, plateOutline: [], swoosh: W, sleeve: three(W) },
+        { id: 'tb94w', name: '1994 White', tag: 'Throwback · New', debut: '2026-12-17', base: W, numGap: 0.045, ...shadow(SC), ...name, ...eighty, plateOutline: [], swoosh: SC, sleeve: three(SC) },
       ].map(trueWidth),
       pants: [
         { id: 'gold', name: 'Gold', base: CLOTH, finish: 'cloth', stripe: sym([SC, 1.15], [W, 2]), swoosh: W },
@@ -1834,7 +1838,7 @@ export const TEAMS = [
     const logo = { img: 'SEA', faces: 'right', size: 0.15, at: [0.44, 0.2] };
     // small SEAHAWKS wordmark on the wing panel over the player's left chest, one colour (about 8 cm wide in game photos);
     // the shoulder numbers sit on the plain cloth between the collar and the panel
-    const panelWord = (c) => ({ chestPatches: [{ img: `SEA_word_name@${c}`, at: [0.135, 0.095], size: 0.09 }], tvAt: [-0.043, 0], tvH: 0.076 });
+    const panelWord = (c) => ({ chestPatches: [{ img: `SEA_word_name@${c}`, at: [0.135, 0.095], size: 0.09 }], tvAt: [-0.043, 0.02], tvH: 0.076 });
     // a strip down each side of the collar from the shoulder to halfway to the V, with chevrons in the jersey colour cut out of it
     const feathered = (base, c) => ({ collar: { bands: [[base, 1], [c, 1.5]], stop: { v: 7.5, back: 20 }, rib: false, yoke: 2.8 }, collarFeathers: { c: base, n: 12 } });
     const tag12 = { s: '12', c: W, font: 'plate', bg: NAVY, border: G, at: 'inside' };

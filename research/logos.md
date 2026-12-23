@@ -63,6 +63,7 @@ The Super Bowl logos (`SB_<id>.webp`, from superbowl_logos.py) are saved as WebP
 | `PIT_word.png` | Steelers | Steelers bold wordmark | not worn on the 2026 jersey; helmet/sleeve alt use | 984x273 | thumb.php | commons:File:Pittsburgh_Steelers_Script.svg | Public domain [trademarked] | #0C0C0C |
 | `HOU.png` | Texans | primary logo | helmet; sleeve; pants hip | 1024x934 | svg | en:File:Houston_Texans_logo.svg | Fair use (non-free) | #0C0C24 #FCFCFC #E40C24 |
 | `HOU_25.png` | Texans | 25th season logo | chest patch (2026) | 649x532 | cut out of the announcement image | https://content.sportslogos.net/news/2026/03/houston-texans-25th-season-commemorative-logo-2026.jpg | Fair use (non-free) | #0C0C24 #F00028 #FCFCFC |
+| `HOU_H.png` | Texans | Rivalries old-English H with a star | helmet sides and back of the collar (Rivalries) | 876x900 | cut out of the supplied picture |  | Fair use (non-free), picture supplied by the project owner, 2026-12-22 | #FDFDFD #B3B8BD #E01B2C #1C80C2 |
 | `HOU_city26.png` | Texans | HOUSTON chest wordmark | chest | 1000x100 | cut from photo, flat colour, letters set level |  | Fair use (non-free) | #EB0028 |
 | `HOU_htown.png` | Texans | H-TOWN chest wordmark | chest | 1000x123 | cut from photo, flat colour, letters set level |  | Fair use (non-free) | #0A79CF |
 | `HOU_name26.png` | Texans | TEXANS chest wordmark | chest | 1000x124 | cut from photo, flat colour, letters set level |  | Fair use (non-free) | #EB0028 |
@@ -72,6 +73,7 @@ The Super Bowl logos (`SB_<id>.webp`, from superbowl_logos.py) are saved as WebP
 | `IND.png` | Colts | primary logo | helmet; sleeve | 1007x1059 | svg | commons:File:Indianapolis_Colts_logo.svg | Public domain [trademarked] | #0C3C6C #FCFCFC |
 | `IND_word.png` | Colts | COLTS wordmark (current) | chest / back collar | 1003x249 | thumb.php | commons:File:Indianapolis_Colts_new_wordmark.svg | Public domain [trademarked] | #0C3C6C |
 | `JAX.png` | Jaguars | primary logo | helmet; chest; sleeve | 1014x759 | svg | en:File:Jacksonville_Jaguars_logo.svg | Fair use (non-free) | #0C0C0C #FCFCFC #9C8424 #E49C24 |
+| `JAX_prowl.png` | Jaguars | prowling jaguar, whole body | sleeves (Prowler throwback) | 1400x526 | cut out of the supplied picture |  | Fair use (non-free), picture supplied by the project owner, 2026-12-22 | #0C0C0E #D2AF58 #E3E5E9 #AD904A |
 | `JAX_script.png` | Jaguars | Rivalries chest script | chest | 1000x302 | cut from photo, flat colour, letters set level |  | Fair use (non-free) | #101820 |
 | `JAX_tb.png` | Jaguars | 1995 Prowler jaguar | throwback helmet / sleeve | 291x236 | cut from uniform sheet | commons:File:Jacksonville_Jaguars_Uniforms_(2026).png | CC BY 4.0 (uniform sheet); mark itself trademarked | #CC9C3C #0C0C0C #FCFCFC #0C6C84 |
 | `JAX_word.png` | Jaguars | JACKSONVILLE / JAGUARS wordmark | chest above number | 1023x345 | svg | commons:File:Jacksonville_Jaguars_wordmark.svg | Public domain [trademarked] | #0C0C0C #9C8424 |
@@ -104,6 +106,7 @@ The Super Bowl logos (`SB_<id>.webp`, from superbowl_logos.py) are saved as WebP
 | `NYG_white.png` | Giants | primary logo, white fill (blue fill of NYG.png recoloured white, red outline kept) | blue helmet decal | 1014x787 | svg | commons:File:New_York_Giants_logo.svg | Public domain [trademarked] | #FFFFFF #B4243C |
 | `NYG_word.png` | Giants | GIANTS wordmark | chest above number (Giants wear it on the chest of alternates) | 1024x395 | thumb.php | commons:File:New_York_Giants_wordmark.svg | Public domain [trademarked] | #0C246C |
 | `PHI.png` | Eagles | primary logo | helmet; sleeve | 1016x700 | svg | en:File:Philadelphia_Eagles_logo.svg | Fair use (non-free) | #FCFCFC #0C0C0C #9CB4B4 |
+| `PHI_eagle.png` | Eagles | kelly green flying eagle with a football | sleeves (kelly green throwback) | 1200x776 | cut out of the supplied picture |  | Fair use (non-free), picture supplied by the project owner, 2026-12-22 | #FDFDFD #121212 #5E5E5E #A0A0A0 |
 | `PHI_tb.png` | Eagles | Kelly-green throwback eagle | throwback sleeve | 147x164 | recut from full-size uniform sheet | commons:File:Philadelphia_Eagles_Uniforms_(2026).png | CC BY 4.0 (uniform sheet); mark itself trademarked | #FCFCFC #0C0C0C |
 | `PHI_wing.png` | Eagles | eagle wing | helmet (midnight green, black) | 1536x564 | traced from uniform sheet, shaped for the helmet shell (research/trace_helmet_marks.py) | commons:File:Philadelphia_Eagles_Uniforms_(2026).png | CC BY 4.0 (uniform sheet); mark itself trademarked | #FFFFFF #B9C9D2 #161616 |
 | `PHI_wing_kelly.png` | Eagles | eagle wing, Kelly green throwback | throwback helmet | 1536x485 | traced from uniform sheet, shaped for the helmet shell (research/trace_helmet_marks.py) | commons:File:Philadelphia_Eagles_Uniforms_(2026).png | CC BY 4.0 (uniform sheet); mark itself trademarked | #FFFFFF #C9CCCE |
@@ -141,6 +144,7 @@ The Super Bowl logos (`SB_<id>.webp`, from superbowl_logos.py) are saved as WebP
 | `CAR_word_city.png` | Panthers | city line of the CAR wordmark | chest above number | 871x185 | thumb.php | commons:File:Carolina_Panthers_wordmark.svg | Public domain [trademarked] | #0C84CC |
 | `CAR_word_name.png` | Panthers | name line of the CAR wordmark | chest above number | 926x191 | thumb.php | commons:File:Carolina_Panthers_wordmark.svg | Public domain [trademarked] | #0C84CC |
 | `NO.png` | Saints | primary logo | helmet (fleur-de-lis); sleeve; pants hip | 1017x1240 | svg | commons:File:New_Orleans_Saints_logo.svg | Public domain [trademarked] | #0C0C0C #CCB484 #FCFCFC |
+| `NO_60.png` | Saints | 60, Est. 1967 patch | left chest of every jersey, 2026 | 737x1000 | cut out of the supplied picture |  | Fair use (non-free), picture supplied by the project owner, 2026-12-22 | #141414 #FDFDFD #DBC494 #C9AE7C |
 | `NO_word.png` | Saints | SAINTS wordmark | chest above number | 1014x236 | thumb.php | commons:File:New_Orleans_Saints_wordmark.svg | Public domain [trademarked] | #0C0C0C |
 | `TB.png` | Buccaneers | primary logo | helmet (flag); sleeve | 1017x905 | svg | en:File:Tampa_Bay_Buccaneers_logo.svg | Fair use (non-free) | #9C243C #0C0C0C #B4CCCC #FCFCFC |
 | `TB_ship.png` | Buccaneers | pirate ship, black sails | sleeves (red and white jerseys) | 688x900 | cut out of the supplied picture |  | Fair use (non-free), picture supplied by the project owner, 2026-12-22 | #000000 #A71930 #B1BABF #FFFFFF |
@@ -158,6 +162,7 @@ The Super Bowl logos (`SB_<id>.webp`, from superbowl_logos.py) are saved as WebP
 | `LAR_word.png` | Rams | LOS ANGELES / Rams script wordmark | chest above number | 1014x416 | thumb.php | commons:File:Los_Angeles_Rams_wordmark.svg | Public domain [trademarked] | #0C243C #FCFCFC #3C546C |
 | `LAR_word_alt.png` | Rams | LOS ANGELES / RAMS block wordmark | chest / sleeve | 1010x360 | thumb.php | commons:File:LA_Rams_wordmark.svg | Public domain [trademarked] | #0C3C9C |
 | `SF.png` | 49ers | primary logo | helmet (SF oval); sleeve | 1024x605 | svg | commons:File:San_Francisco_49ers_logo.svg | Public domain [trademarked] | #B40C0C #0C0C0C #FCFCFC #B49C54 |
+| `SF_80.png` | 49ers | 80 Years, Est. 1946 patch | left chest of every jersey, 2026 | 1100x913 | cut out of the supplied picture |  | Fair use (non-free), picture supplied by the project owner, 2026-12-22 | #F5F5F3 #151416 #A9925C #AD111F |
 | `SF_faithful.png` | 49ers | Faithful chest script | chest | 1000x345 | cut from photo, flat colour, letters set level |  | Fair use (non-free) | #B3995D |
 | `SF_word.png` | 49ers | 49ERS wordmark | chest above number | 1015x194 | thumb.php | commons:File:San_Francisco_49ers_wordmark.svg | Public domain [trademarked] | #B40C0C #0C0C0C #84543C |
 | `SF_word_name26.png` | 49ers | 49ERS chest wordmark | chest | 1000x415 | cut from photo, flat colour, letters set level |  | Fair use (non-free) | #FFFFFF |

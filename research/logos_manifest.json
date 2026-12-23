@@ -3151,5 +3151,80 @@
   "team": "nike",
   "what": "Nike swoosh",
   "worn": "jersey/pants (apparel mark)"
+ },
+ "PHI_eagle": {
+  "colors": "#FDFDFD #121212 #5E5E5E #A0A0A0",
+  "file": "PHI_eagle.png",
+  "license": "Fair use (non-free), picture supplied by the project owner, 2026-12-22",
+  "render": "cut out of the supplied picture",
+  "size": [
+   1200,
+   776
+  ],
+  "source_title": "kelly green flying eagle with a football",
+  "source_url": "",
+  "team": "PHI",
+  "what": "kelly green flying eagle with a football",
+  "worn": "sleeves (kelly green throwback)"
+ },
+ "HOU_H": {
+  "colors": "#FDFDFD #B3B8BD #E01B2C #1C80C2",
+  "file": "HOU_H.png",
+  "license": "Fair use (non-free), picture supplied by the project owner, 2026-12-22",
+  "render": "cut out of the supplied picture",
+  "size": [
+   876,
+   900
+  ],
+  "source_title": "Rivalries old-English H with a star",
+  "source_url": "",
+  "team": "HOU",
+  "what": "Rivalries old-English H with a star",
+  "worn": "helmet sides and back of the collar (Rivalries)"
+ },
+ "SF_80": {
+  "colors": "#F5F5F3 #151416 #A9925C #AD111F",
+  "file": "SF_80.png",
+  "license": "Fair use (non-free), picture supplied by the project owner, 2026-12-22",
+  "render": "cut out of the supplied picture",
+  "size": [
+   1100,
+   913
+  ],
+  "source_title": "80 Years, Est. 1946 patch",
+  "source_url": "",
+  "team": "SF",
+  "what": "80 Years, Est. 1946 patch",
+  "worn": "left chest of every jersey, 2026"
+ },
+ "NO_60": {
+  "colors": "#141414 #FDFDFD #DBC494 #C9AE7C",
+  "file": "NO_60.png",
+  "license": "Fair use (non-free), picture supplied by the project owner, 2026-12-22",
+  "render": "cut out of the supplied picture",
+  "size": [
+   737,
+   1000
+  ],
+  "source_title": "60, Est. 1967 patch",
+  "source_url": "",
+  "team": "NO",
+  "what": "60, Est. 1967 patch",
+  "worn": "left chest of every jersey, 2026"
+ },
+ "JAX_prowl": {
+  "colors": "#0C0C0E #D2AF58 #E3E5E9 #AD904A",
+  "file": "JAX_prowl.png",
+  "license": "Fair use (non-free), picture supplied by the project owner, 2026-12-22",
+  "render": "cut out of the supplied picture",
+  "size": [
+   1400,
+   526
+  ],
+  "source_title": "prowling jaguar, whole body",
+  "source_url": "",
+  "team": "JAX",
+  "what": "prowling jaguar, whole body",
+  "worn": "sleeves (Prowler throwback)"
  }
 }

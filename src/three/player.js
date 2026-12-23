@@ -892,7 +892,7 @@ export class Player {
 
     // TV numbers: on top of the shoulders, or on the outside of the sleeves
     // tvNum: their own [fill, outline, outer]; tvO: outline widths; tvPattern: fill pattern (false = plain);
-    // tvAt: [outward, forward] in metres from the default place on the shoulder (negative = toward the neck / back)
+    // tvAt: [outward, forward] in metres from the top of the shoulder, default [0, 0.02] (negative = toward the neck / back)
     // tvH: height (m); sleeve numbers: tvUp = cm of cloth between the hem and the foot of the figures
     const tvColors = jersey.tvNum || colors.slice(0, 2);
     const tvPat = jersey.tvPattern === undefined ? jersey.numPattern : jersey.tvPattern || null;
@@ -907,12 +907,14 @@ export class Player {
         return this.raycast(sleeves, new THREE.Vector3(p.x + sx * 0.4, p.y, p.z), new THREE.Vector3(-sx, 0, 0));
       };
       if (jersey.tv === 'shoulder') {
-        // on the crown of the pad cap, which slopes down and out from the neck: aim from above and outside
+        // on the crown of the pad cap, which slopes down and out from the neck: aim from above and outside.
+        // They read from the player's side, the tops of the figures toward the neck: the first digit is in
+        // front on the left shoulder and the last on the right
         const d = new THREE.Vector3(sx * 0.45, 1, 0).normalize();
-        const [tvOut, tvFwd] = jersey.tvAt || [0, 0];
+        const [tvOut, tvFwd] = jersey.tvAt || [0, 0.02];
         const crown = sh.clone().add(new THREE.Vector3(sx * (0.005 + tvOut), 0.07, tvFwd));
         const hit = this.raycast([...sleeves, ...torso], crown.clone().add(d.clone().multiplyScalar(0.6)), d.clone().negate());
-        this.lettering([...sleeves, ...torso], hit, num, jersey.tvH || 0.085, tvColors, font, { ...tvOpts, up: new THREE.Vector3(0, 0, -1), minDot: 0.2 });
+        this.lettering([...sleeves, ...torso], hit, num, jersey.tvH || 0.085, tvColors, font, { ...tvOpts, up: new THREE.Vector3(-sx, 0, 0), minDot: 0.2 });
       } else if (jersey.tv === 'sleeve') {
         // default: a finger's width above the cuff stripes, or 4 cm up a plain sleeve
         const h = jersey.tvH || 0.08, sl = jersey.sleeve;
