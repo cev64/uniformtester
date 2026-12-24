@@ -579,8 +579,8 @@ function finish(mat, key, { pars = '', start = '', normal = '', coat = '', light
 }
 
 const LOOKS = {
-  // Sprayed paint: flake in the base coat, orange peel and a slight sag in the clear, and the haze and
-  // hairline scratches of a helmet that has been worn and buffed. They only show inside a highlight.
+  // Sprayed paint: flake in the base coat, orange peel and a slight sag in the clear, and the haze
+  // of a helmet that has been worn and buffed. It only shows inside a highlight.
   paint: {
     pars: 'uniform float uFlake, uPeel, uWear;',
     normal: `
@@ -595,12 +595,7 @@ float hWear = 0.;
   float near = 1. - smoothstep(.0006, .0018, hPx), mid = 1. - smoothstep(.0020, .0060, hPx);
   vec3 soft = hNoise(vShell / .013);
   clearcoatNormal = normalize(clearcoatNormal + (hNoise(vShell / .0026) * .0065 * near + soft * .0075 * mid) * uPeel);
-  // scratches: thin curved sheets through the shell, let through in patches
-  vec3 way = hNoise(vShell / .021);
-  float a = abs(fract(dot(vShell, vec3(31., 17., -23.)) + way.x * .9) - .5) / 42., b = abs(fract(dot(vShell, vec3(-13., 38., 19.)) + way.y * .9) - .5) / 44.5;
-  float w = max(.00010, hPx * .6), thin = min(1., .00016 / w);
-  float line = (1. - smoothstep(0., w, a)) * smoothstep(.12, .2, way.z) + (1. - smoothstep(0., w, b)) * smoothstep(.12, .2, -way.z);
-  hWear = uWear * (line * thin * .30 * mid + max(0., hNoise(vShell / .055).x + soft.y * .35) * .16);
+  hWear = uWear * max(0., hNoise(vShell / .055).x + soft.y * .35) * .16;
 }
 #endif`,
     light: `

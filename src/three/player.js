@@ -349,7 +349,7 @@ export class Player {
     const lightShoe = luminance(cleat) > 0.5, darkShoe = luminance(cleat) < 0.03;
     m.cleat.color.set(cleat); m.cleat.sheenColor.set('#ffffff');
     // film overlays a shade off the knit; the swoosh in the team's colour on white shoes, white on the others
-    m.cleat.userData.u.uFilm.value.set(lightShoe ? '#D9DBDE' : darkShoe ? '#1C1D1F' : shade(cleat, -0.18));
+    m.cleat.userData.u.uFilm.value.set(lightShoe ? '#D9DBDE' : darkShoe ? '#141517' : shade(cleat, -0.18));
     const first = team.colors.find((c) => luminance(c) < 0.35);
     m.cleat.userData.u.uSwoosh.value.set(lightShoe ? first || '#161616' : '#F2F2F2');
     // light cleats get a silver plate (as Nike's white Vapors), dark ones a near-black plate

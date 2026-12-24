@@ -355,11 +355,11 @@ ${GLSL_BLACK}	// black cloth shows its folds by what little it reflects, so that
 	// light that gets into a pore or a hole doesn't come back as a highlight
 	float fshine = min( fcav * fcav, 1.5 ) * ( 1.0 + uUneven * 2.0 * ( fyarn.a - 0.5 ) );
 #ifdef USE_SHEEN
-	material.sheenColor *= mix( diffuseColor.rgb / max( max( diffuseColor.r, max( diffuseColor.g, diffuseColor.b ) ), 0.02 ), vec3( 1.0 ), 0.35 ) * mix( 0.17, 1.0, dyeK ) * fshine;
+	material.sheenColor *= mix( diffuseColor.rgb / max( max( diffuseColor.r, max( diffuseColor.g, diffuseColor.b ) ), 0.02 ), vec3( 1.0 ), 0.35 ) * mix( 0.09, 1.0, dyeK ) * fshine;
 #endif
-	material.specularColor *= mix( 0.8, 1.0, dyeK ) * fshine;
-	material.specularColorBlended *= mix( 0.8, 1.0, dyeK ) * fshine;
-	material.specularF90 *= mix( 0.55, 1.0, dyeK ) * fshine;
+	material.specularColor *= mix( 0.6, 1.0, dyeK ) * fshine;
+	material.specularColorBlended *= mix( 0.6, 1.0, dyeK ) * fshine;
+	material.specularF90 *= mix( 0.38, 1.0, dyeK ) * fshine;
 `;
 
 // One leg throws the edge of its shadow straight down the shin of the other, which reads as a crease. `shade`

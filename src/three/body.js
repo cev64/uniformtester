@@ -39,10 +39,10 @@ const WRAP = THREE.ShaderChunk.lights_physical_pars_fragment.replace(
 // The skin's maps (tools/skin_maps.py) hold what its colour is made of: pigment, blood and hair. A tone says
 // what each does to the bare skin (a little less saturated than its swatch, which is seen in flat light): `k` pigment, `b` blood (powers of e per unit, by channel), `hair` its colour.
 const SKIN_MIX = [
-  { color: '#7A4B30', skin: '#744d38', k: [0.66, 0.80, 0.88], b: [0.02, 0.30, 0.30], hair: '#080605', gloss: 1.0 },
+  { color: '#7A4B30', skin: '#6d4b3a', k: [0.66, 0.80, 0.88], b: [0.02, 0.30, 0.30], hair: '#080605', gloss: 1.0 },
   { color: '#4E2F1E', skin: '#4a3125', k: [0.70, 0.82, 0.90], b: [0.00, 0.20, 0.22], hair: '#060504', gloss: 1.15 },
-  { color: '#B98563', skin: '#b48365', k: [0.58, 0.85, 1.08], b: [-0.04, 0.42, 0.36], hair: '#1a110b', gloss: 0.9 },
-  { color: '#E2B896', skin: '#deb498', k: [0.50, 0.82, 1.08], b: [-0.08, 0.56, 0.42], hair: '#2c1d14', gloss: 0.85 },
+  { color: '#B98563', skin: '#ad8570', k: [0.58, 0.80, 0.96], b: [0.00, 0.26, 0.20], hair: '#1a110b', gloss: 0.9 },
+  { color: '#E2B896', skin: '#d6b4a2', k: [0.50, 0.76, 0.94], b: [0.00, 0.30, 0.22], hair: '#2c1d14', gloss: 0.85 },
 ];
 export const SKIN_TONES = SKIN_MIX.map((t) => t.color);   // the swatches shown in the UI
 
@@ -58,7 +58,7 @@ export function skinMaterial(tone, relief, grain) {
     map: tone, normalMap: grain, normalScale: new THREE.Vector2(0.34, 0.34),
   }, {
     uniforms: {
-      uWrap: { value: new THREE.Vector3(0.38, 0.16, 0.09) }, uRelief: { value: relief }, uGloss: { value: 1 },
+      uWrap: { value: new THREE.Vector3(0.30, 0.17, 0.12) }, uRelief: { value: relief }, uGloss: { value: 1 },
       uPigment: { value: new THREE.Vector3() }, uBlood: { value: new THREE.Vector3() }, uHair: { value: new THREE.Color() },
     },
     key: 'skin4',
@@ -242,7 +242,8 @@ export function cleatMaterial(knitNormal, maps) {
         .replace('#include <normalmap_pars_fragment>', '#include <normalmap_pars_fragment>\nuniform vec3 uSwoosh; uniform vec3 uFilm; uniform sampler2D uGearN; uniform sampler2D uGearM;')
         .replace('#include <lights_physical_fragment>', `#include <lights_physical_fragment>
 	material.sheenColor *= diffuseColor.rgb * ( 1.0 - film );
-	material.specularColor *= 0.5; material.specularColorBlended *= 0.5;`);
+	float cl = mix( 0.24, 0.5, smoothstep( 0.0, 0.2, dot( diffuseColor.rgb, vec3( 0.333 ) ) ) );
+	material.specularColor *= cl; material.specularColorBlended *= cl; material.specularF90 *= 2.0 * cl;`);
       shoeShade(shader);
     },
   });
