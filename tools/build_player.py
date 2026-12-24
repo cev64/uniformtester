@@ -7,7 +7,7 @@ Builds the player model (player.glb + player.json).
   player_cloth.py     distance fields, cloth solver, pattern flattening, AO
   player_garments.py  pads, jersey / pants / sock patterns and their drape
   player_parts.py     collar, gloves, wristbands, eye black, socks
-  cleat.py            the cleats
+  cleat.py, glove.py  the cleats, the gloves' shape and relief (gear_maps.py bakes their detail maps)
 
 Vertex data of every mesh:
   uv0    the layout the painters in src/three/garments.js work in (see below)
@@ -361,23 +361,21 @@ meshes.append(pp.hem_facing('pants', PX, PN, FQ, wr[0], wr[1], uv_v=0.985, depth
 log('pants', len(PX))
 
 # ─── socks ────────────────────────────────────────────────────────────
-sock_pts = {}
 S = pp.socks(R, B, pg.PANTS_HEM)
 region('socks', S['rv'], S['rc'], S['length']); meta['pattern']['socks'] = round(float(S['scale']), 5)
 for s in 'LR':
-    m = S[s]; sock_pts[s] = [Vector(p) for p in m['P']]
-    a = even(occlusion(m['P'], m['N'], 0.1)); m['color'] = np.stack([a, 0 * a, 0 * a], 1)
+    m = S[s];     a = even(occlusion(m['P'], m['N'], 0.1)); m['color'] = np.stack([a, 0 * a, 0 * a], 1)
     meshes.append(m)
 
 # ─── cleats ───────────────────────────────────────────────────────────
 V0 = B['verts']; leg = B['leg'] > 0.5
 foot_all = V0[leg & (V0[:, 2] < R.ANK['L'][2] + 0.01)]
 GROUND_Z = float(foot_all[:, 2].min()) - 0.003 - 0.012 - 0.0145 * 0.8
+LV, LQ, LA, LN = pp.hi_body(B); NR, ANKLE = len(S['L']['P']) // 81, 95                              # the sock's row below which the shoe's own piece of it takes over
 for s in 'LR':
-    pts = [Vector(p) for p in V0[leg & (V0[:, 0] * pg.SG[s] > 0) & (V0[:, 2] < R.ANK[s][2] + 0.01)]]
-    ob, _ = cleat_mod.build_cleat(s, pts, Vector(R.ANK[s]), sock_pts[s], GROUND_Z)
-    for m in mesh_arrays(ob, no_uv=('stud', 'lace', 'sole')):
-        meshes.append(m)
+    own = (LA['leg'] > 0.5) & (LV[:, 0] * pg.SG[s] > 0) & (LV[:, 2] < R.ANK[s][2] + 0.16)
+    S[s]['T'] = S[s]['T'][(S[s]['T'] < (ANKLE + 1) * 81).all(1)]
+    meshes += cleat_mod.build_cleat(s, LV[own], LN[own], R.ANK[s], [S[s][k].reshape(NR, 81, -1)[ANKLE] for k in ('P', 'N')] + [S[s]['color'].reshape(NR, 81, 3)[ANKLE, :, 0]], (ANKLE, 1 - ANKLE / 100, S['length']), S['scale'], GROUND_Z)
 log('cleats')
 
 # ─── gloves, wristbands, eye black, eyes, skin ────────────────────────
