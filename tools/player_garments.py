@@ -288,7 +288,7 @@ def surf_dirs(c, field):
 # ─── jersey ───────────────────────────────────────────────────────────
 GUSSET = 13                      # columns of the sleeve, each way from the middle of the underarm, that lie folded under the arm
 SLEEVE_LEN = 0.094               # shoulder joint -> sleeve hem along the arm
-SLEEVE_GAP = 0.0040              # the hem's distance from the arm
+SLEEVE_GAP = 0.0062              # the hem's distance from the arm
 
 def lerp(a, b, t):
     return a + (b - a) * t
@@ -450,11 +450,14 @@ def jersey_drape(R, P, hull, col, body, waist, pants_field, log=print):
     pins0 = np.concatenate([P.neck, P.low[0]])
     hems = np.concatenate([P.sleeve['L'][-1], P.sleeve['R'][-1]])
     W = pc.shrinkwrap(V, P.Q, hull, 0.004, iters=220, fixed=np.concatenate([pins0, hems]), edge_w=ew)
-    # below the edge of the pad the sleeve draws in and its hem closes on the arm
-    for s in 'LR':
-        g = P.sleeve[s]
-        for r in range(P.MS - 12, P.MS + 1):
-            d, n = body.grad(W[g[r]]); W[g[r]] -= n * (np.maximum(d - SLEEVE_GAP, 0) * ss(P.MS - 13, P.MS - 1, r))[:, None]
+    # below the edge of the pad the sleeve draws in and its hem closes on the arm, except where it passes under the arm:
+    # there the cloth folded against the ribs would come out through it
+    for s, sg in SG.items():
+        g = P.sleeve[s]; ax_ = R.ARM[s]
+        for r in range(P.MS - 20, P.MS + 1):
+            q = W[g[r]] - W[g[r]].mean(0); q -= np.outer(q @ ax_, ax_); q /= np.linalg.norm(q, axis=1, keepdims=True)
+            d, n = body.grad(W[g[r]]); n -= np.outer(n @ ax_, ax_)
+            W[g[r]] -= n * (np.maximum(d - SLEEVE_GAP, 0) * ss(P.MS - 22, P.MS + 1, r) * ss(-0.6, 0.3, q[:, 0] * sg))[:, None]
     # pants ledge the jersey blouses over
     X, Y, Z = col.coords()
     ledge = body.with_data(np.maximum(pants_field.d - 0.0015, Z - (waist.z0 + waist.sx * X + waist.sy * (Y - YC))))
@@ -596,7 +599,7 @@ def _ease(W, idx, sl, R, z_pl, extra=0.0):
     f = np.einsum('ij,ij->i', dv, axis) ** 2
     t = 1 - ss(z_pl - 0.10, z_pl + 0.02, m[:, 2])
     ev = 0.006 + (0.04 + extra) * t; eh = 0.008 + (0.016 + extra) * t
-    ev = np.where(s != 0, 0.008 + extra, ev); eh = np.where(s != 0, 0.004 + extra, eh)
+    ev = np.where(s != 0, 0.080 + extra, ev); eh = np.where(s != 0, 0.004 + extra, eh)
     return 1 + ev * f + eh * (1 - f)
 
 

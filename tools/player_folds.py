@@ -79,7 +79,7 @@ def jersey_excess(R, yc, z_waist, sleeve):
     waist, creases above the waistband where the trunk bends and the shirt is taken in, and small ones on the sleeves.
     sleeve(level) -> 0 on the body, else the row of the sleeve (0 armhole .. 1 hem) with the side's sign"""
     z_arm, z_pad = R.SHZ - 0.112, R.SHZ - 0.17
-    n1, n2, n3, n4 = Noise(.075, .03, 11), Noise(.035, .12, 2), Noise(.05, .05, 3), Noise(.10, .06, 4)
+    n1, n2, n3, n4 = Noise(.075, .03, 11), Noise(.035, .12, 2), Noise(.05, .05, 8), Noise(.10, .06, 4)
 
     def body(P):
         A = unroll(P, yc); a, z = A.T; s = np.abs(a); sg = np.where(a > 0, 1.0, -1.0); up = z - z_waist; one = np.ones(len(a)); L = []
@@ -88,7 +88,7 @@ def jersey_excess(R, yc, z_waist, sleeve):
         side = np.exp(-((s - .267) / .080) ** 2); band = ss(.012, .05, up) * (1 - ss(.10, .22, up)); v1, v2, v3, v4 = n1(A), n2(A), n3(A), n4(A)
         # the trunk bends above the waistband: the creases lie level at the sides and sag toward the belly
         L.append((side * band * np.clip(.10 + .07 * v1, 0, .24), (.22 * e, one)))
-        L.append(((1 - side) * ss(.03, .07, up) * (1 - ss(.08, .19, up)) * np.clip(.020 + .05 * v1, 0, .14), (-.75 * e * np.clip(c / .12, 0, 1), one)))
+        L.append(((1 - side) * ss(.03, .07, up) * (1 - ss(.09, .20, up)) * np.clip(.040 + .06 * v1, 0, .16), (-.75 * e * np.clip(c / .12, 0, 1), one)))
         # taken in by the band: upright folds, in clusters, and tight gathers right above it
         L.append((np.clip(.05 + .05 * v2, 0, .18) * (1 - ss(.02, .20, up)) * ss(-.03, .0, up) + .07 * (1 - ss(.01, .05, up)), (one, .25 * v4)))
         # out of the armpits: slack across the lines that run from there to the number, the shoulder blade and down the side
@@ -106,22 +106,21 @@ def jersey_excess(R, yc, z_waist, sleeve):
         w = np.exp(-((up - .115 - .55 * a) / .05) ** 2) * front * (1 - ss(.10, .17, s))
         L.append((w * .05 * one, (-.5 * one, one)))
         # numbers and names lie on two layers of twill, which bridge most of it
-        k = 1 - .80 * (1 - ss(.095, .13, c)) * ss(z_pad - .125, z_pad - .085, z)
+        k = 1 - .86 * (1 - ss(.108, .155, c)) * ss(z_pad - .135, z_pad - .100, z)
         return A, [(q * k, d) for q, d in L]
 
     def arm(P, row, s, sg):
         """sheet: round the arm from its outer side, + toward the front, and up it"""
         ax = R.ARM[s]; q = P - R.SH[s]; t = q @ ax; lat = np.array([sg, 0, 0]) - ax * ax[0] * sg; lat /= np.linalg.norm(lat); fr = np.cross(ax, lat); fr = fr if fr[1] < 0 else -fr
         ph = np.arctan2(q @ fr, q @ lat); A = np.stack([ph * .085 + sg, -t], 1); one = np.ones(len(P)); L = []
-        v1, v3 = n1(A), n3(A)
-        L.append((-.02 * one, (0 * one, one)))                                      # a stretch panel: worn taut
-        # it hangs over the edge of the pad and is held by the hem: level creases there, gathers into the hem
-        L.append((ss(.40, .60, row) * (1 - ss(.72, .84, row)) * np.clip(.018 * v1, 0, .03), (.35 * np.sin(ph), one)))
-        L.append((ss(.45, .8, row) * np.clip(-.002 + .022 * v3, 0, .05), (one, 0 * one)))
+        v3 = n3(A)
+        L.append((-.035 * one, (0 * one, one)))                                     # a stretch panel: worn taut
+        # drawn from the edge of the pad down to the hem at the front and back of the arm
+        L.append((ss(.25, .5, row) * (1 - ss(.80, .95, row)) * ss(.5, .9, np.abs(ph)) * np.clip(.012 + .035 * v3, 0, .09), (one, .35 * np.sign(ph))))
         # and out of the armpit, up over the front and back of the arm
         for c in (1.75, -1.75):
             da, dt = np.abs(ph - c) * .085, -t + .075; r = np.hypot(da, dt) + 1e-6
-            L.append((np.exp(-(r / .062) ** 2) * ss(0, .12, row) * np.clip(.06 + .04 * v3, 0, .14), (-dt, da * -np.sign(c))))
+            L.append((np.exp(-(r / .080) ** 2) * ss(0, .12, row) * np.clip(.075 + .05 * v3, 0, .17), (-dt, da * -np.sign(c))))
         return A, L
 
     def f(P, level):
@@ -147,8 +146,9 @@ def pants_excess(R, zc, frame, hem):
             t = np.clip((q[:, 2] - k[2]) / (hip[2] - k[2]), None, 1)[:, None]
             c = np.where(t > 0, k + (hip - k) * t, k + (k - hip) * [0, 0, 1] * t); d = q - c
             ph[m] = np.arctan2(d @ fr, d @ lat); up[m] = q[:, 2] - k[2]; A[m] = np.stack([ph[m] * .09 + sg * .4, q[:, 2]], 1)
-        one = np.ones(len(P)); v1, v2, v3 = n1(A), n2(A), n3(A); z = P[:, 2] - zc; x = np.abs(P[:, 0]); L = []
+        one = np.ones(len(P)); v1, v2, v3 = n1(A), n2(A), n3(A); z = P[:, 2] - zc; L = []
         front = ss(.1, .5, np.sin(ph)); rear = ss(.1, .5, -np.sin(ph)); inner = ss(1.9, 2.6, np.abs(ph)); knee = lambda a, b: np.exp(-((up - a) / b) ** 2)
+        tight = ss(.25, .75, np.abs(ph))                                            # the stripe down the outside is a second layer
         sgn = np.where(np.sin(ph) >= 0, 1.0, -1.0)
         # out of the crotch: up over the hip in front, round under the seat behind. e: how far out on the leg, d: its direction in the sheet
         e = (np.pi - np.abs(ph)) * .09; r = np.hypot(e, z) + 1e-6
@@ -158,13 +158,13 @@ def pants_excess(R, zc, frame, hem):
         L.append((rear * np.exp(-((z + .035) / .035) ** 2) * np.clip(.05 + .05 * v1, 0, .16), (.35 * one, one)))
         L.append((inner * ss(.10, .18, up) * (1 - ss(-.06, .0, z)) * np.clip(.015 + .04 * v2, 0, .12), (one, .45 * sgn)))
         # behind the knee: a stack of level creases; in front small ones over and under the pad
-        L.append((rear * knee(.005, .050) * np.clip(.11 + .06 * v1, 0, .24), (.10 * v3, one)))
-        L.append(((1 - rear) * knee(.085, .024) * np.clip(.045 + .05 * v1, 0, .15), (.12 * v3, one)))
-        L.append(((1 - .6 * front) * knee(.05, .05) * np.clip(.03 + .04 * v1, 0, .12), (.5 * sgn, one)))
+        L.append((rear * tight * knee(.008, .042) * np.clip(.065 + .05 * v1, 0, .16), (.10 * v3, one)))
+        L.append(((1 - rear) * tight * knee(.080, .022) * np.clip(.020 + .035 * v1, 0, .09), (.12 * v3, one)))
+        L.append(((1 - .6 * front) * tight * knee(.04, .045) * np.clip(.012 + .03 * v1, 0, .08), (.5 * sgn, one)))
         # the hem
         L.append((ss(-hem + .008, -hem + .020, up) * (1 - ss(-hem + .022, -hem + .055, up)) * np.clip(.035 + .03 * v2, 0, .1), (one, 0 * one)))
         # over the hip bone, down from the belt
-        L.append((ss(.03, .07, z) * (1 - ss(.10, .13, z)) * np.clip(.0 + .03 * v2, 0, .08), (one, .5 * sgn)))
+        L.append((ss(.03, .07, z) * (1 - ss(.10, .13, z)) * np.clip(.03 * v2, 0, .08), (one, .5 * sgn)))
         g = (.9, 1.0, 1.25)[level]
         return A, [(q * g, d) for q, d in L]
     return f
@@ -186,11 +186,12 @@ def each(levels, a):
 
 def fold_jersey(JP, X, row, NQ, par, R, yc, gusset, waist, col, body, pants_f, log=print):
     lv = refine(X, NQ, par, JP.n, JP.Q)
-    sl, held = np.zeros(JP.n), np.zeros(JP.n)
+    sl, held, pit = np.zeros(JP.n), np.zeros(JP.n), np.zeros(JP.n)
     for s, sg in (('L', 1), ('R', -1)):
         g = JP.sleeve[s]; m = g.shape[1]; q = np.arange(m); q = np.minimum(q, m - q)
         sl[g[1:]] = (sg * np.arange(1, JP.MS + 1) / JP.MS)[:, None]
-        held[g[:, q < gusset - 3]] = 1; held[g[-4:]] = 1                         # the underarm, and the double hem
+        pit[g] = 1 - ss(gusset - 3, gusset + 8, q)
+        held[g[:, q < gusset - 3]] = 1; held[g[-3:]] = 1                         # the underarm, and the double hem
     sl, held = each(lv, sl), each(lv, held); rows = [row[:JP.n], row, row[lv[2][2]].mean(1)]
     pinned = lambda l: (rows[l] < 4.6) | (held[l] > .5) | (np.bincount(lv[l][1].ravel(), minlength=len(rows[l])) < 3)
     # over the waistband the shirt hangs on the cloth tucked in behind it, not on the edge of the band
@@ -198,7 +199,10 @@ def fold_jersey(JP, X, row, NQ, par, R, yc, gusset, waist, col, body, pants_f, l
     band = body.with_data(np.minimum(np.maximum(pants_f.d, up) - .0065, body.d - .013 * (1 - ss(-.02, .085, up)) * ss(-.06, -.03, up)))
     Y = buckle([a + b for a, b in zip(lv, ((40, .04), (40, .05), (30, .07)))], jersey_excess(R, yc, waist.z0, lambda l: sl[l]), 2 * np.pi * RAD, col, .0032, pinned,
                second=(band, lambda l: 0.0), log=log)
-    return dict(X=Y, Q=lv[2][1])
+    # on the sleeves the cloth may stand up but not slide far, least of all by the armpit: the stripes have to stay straight
+    B, Q = lv[2][:2]; N = pc.normals(B, Q); out = N * np.einsum('ij,ij->i', Y - B, N)[:, None]; w = ss(0, .15, np.abs(sl[2]))[:, None]
+    Y = np.where(w > 0, B + out + (Y - B - out) * (1 - .85 * w), Y); w = w * each(lv, pit)[2][:, None]
+    return dict(X=B * w + Y * (1 - w), Q=Q)
 
 
 def fold_pants(PP, X, NQ, par, R, zc, frame, hem, waist, yc, col, log=print):

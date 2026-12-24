@@ -32,18 +32,24 @@ def outward(P, Q, ref):
 
 
 # ─── hems ─────────────────────────────────────────────────────────────
-def hem_facing(mat, X, N, Q, ring, prev, uv_v=0.0, depth=0.02):
-    """the cloth turned back inside a hem: a rounded lip and a strip up the inside"""
+def hem_facing(mat, X, N, Q, ring, prev, uv_v=0.0, depth=0.02, thick=0.0026, up=()):
+    """the cloth turned back inside a hem: a rounded lip, thick across, and a strip up the inside. up: the rings of the
+    cloth above the hem; the strip then lies along it instead of straight up, which would come out through a gathered hem"""
     ptr, adj = pc.neighbours(Q, len(X))
     A = lambda v: set(adj[ptr[v]:ptr[v + 1]].tolist())
-    loop, up = [], []
+    loop, rise = [], []
     m = len(ring)
     for i in range(m):
         a, b = int(ring[i]), int(ring[(i + 1) % m]); d0 = X[prev[i]] - X[a]; d1 = X[prev[(i + 1) % m]] - X[b]
-        loop += [a, (A(a) & A(b)).pop()]; up += [d0, d0 + d1]
+        loop += [a, (A(a) & A(b)).pop()]; rise += [d0, d0 + d1]
     p, n = X[loop], N[loop]
-    d = np.array(up); d -= n * np.einsum('ij,ij->i', d, n)[:, None]; d /= np.linalg.norm(d, axis=1, keepdims=True)
-    rows = np.stack([p, p - n * 0.0009 - d * 0.0007, p - n * 0.0022 + d * 0.0003, p - n * 0.0026 + d * depth])
+    d = np.array(rise); d -= n * np.einsum('ij,ij->i', d, n)[:, None]; d /= np.linalg.norm(d, axis=1, keepdims=True)
+    top = p - n * thick + d * depth
+    if len(up):
+        C = np.stack([np.stack([X[g] - N[g] * thick, (X[g] + X[np.roll(g, -1)] - (N[g] + N[np.roll(g, -1)]) * thick) / 2], 1).reshape(-1, 3) for g in (ring, *up)])
+        L = np.concatenate([np.zeros((1, len(loop))), np.cumsum(np.linalg.norm(np.diff(C, axis=0), axis=2), 0)])
+        top = np.stack([[np.interp(depth, L[:, i], C[:, i, k]) for k in range(3)] for i in range(len(loop))])
+    rows = np.stack([p, p - n * 0.35 * thick - d * 0.0008, p - n * 0.85 * thick + d * 0.0003, top])
     Q2 = grid(rows, closed=True); V = rows.reshape(-1, 3)
     M = len(loop); u = np.tile(np.arange(M) / M, 4); k = np.repeat(np.arange(4), M)
     nn = pc.normals(V, Q2)
@@ -96,9 +102,14 @@ def collar_mesh(C, K=118, ME=9):
 
 
 # ─── socks ────────────────────────────────────────────────────────────
-def socks(R, B, pants_hem, NR=100, M=80, INTO=6):
+# (place down the leg, height, spread and middle round the leg, lean) of a sock's slack rolls
+SLACK = [(0.775, 0.0010, 0.8, -1.2, 0.012), (0.815, 0.0016, 1.1, 0.9, -0.010), (0.850, 0.0021, 1.2, -2.0, 0.010), (0.884, 0.0025, 1.3, 1.5, 0.008),
+         (0.915, 0.0023, 1.1, -1.3, -0.007)]
+
+
+def socks(R, B, pants_hem, NR=130, M=80, INTO=8):
     """Knit socks, skin tight: the leg's own section with the shin's edge and the hollows beside the Achilles tendon
-    drawn a little, two faint creases where the ankle bends, and INTO rows that go on down inside the shoe."""
+    drawn a little, a little slack bunched at the ankle, and INTO rows that go on down inside the shoe."""
     V, Q, A, N = hi_body(B); out = {}; Ls = []
     leg = A['leg'] > 0.5
     f = pc.mesh_field(V[leg], N[leg], (-0.36, -0.36, 0.02), (0.36, 0.16, 0.74), 0.004)
@@ -122,8 +133,10 @@ def socks(R, B, pants_hem, NR=100, M=80, INTO=6):
         r = r + 0.0018 * win(0.10, 0.22, 0.66, 0.86) * (ang(F, 0.20) - 0.7 * ang(F - 0.62, 0.34) - 0.5 * ang(F + 0.62, 0.34))
         r = r + win(0.62, 0.78, 0.97, 1.05) * (0.0012 * ang(K, 0.30) - 0.0030 * (ang(K - 0.85, 0.34) + ang(K + 0.85, 0.34)))
         r = r - 0.0016 * win(0.10, 0.24, 0.40, 0.56) * ang(K + 0.08, 0.16)        # between the two heads of the calf
-        for c, k, w in ((0.885, 0.0011, 0.9), (0.915, 0.0008, 0.7)):
-            r = r + k * ang(np.pi / 2, w) * (np.exp(-((T - c) / 0.007) ** 2) - np.exp(-((T - c - 0.013) / 0.008) ** 2))
+        # it bunches a little over the shoe: slack rolls that lean and run out part of the way round, with a sharp valley under each
+        for c, k, w, at, lean in SLACK:
+            q = (T - c - lean * np.sin(a - at)[None]) / 0.0115
+            r = r + k * (0.25 + 0.75 * ang(at + (sg < 0) * 0.7, w)) * (np.exp(-np.where(q < 0, q / 1.5, q) ** 2) - 0.8 * np.exp(-((q - 1.5) / 0.55) ** 2))
         r = r + 0.0022 - 0.0030 * (1 - ss(0.100, 0.135, jj))[:, None] - (0.0034 * ss(0.978, 0.996, jj) + 0.0040 * ss(0.995, 1 + INTO / NR, jj))[:, None]
         P = cen[:, None] + d[None] * r[:, :, None]
         X = P.reshape(-1, 3); Q = outward(X, grid(P, closed=True), np.repeat(cen, M, 0)); N = pc.normals(X, Q)

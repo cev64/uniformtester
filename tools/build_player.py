@@ -127,6 +127,12 @@ def even(a, m=81):
 # ─── occlusion field of the dressed body ──────────────────────────────
 # the mesh carries the folds it can hold; the rest goes into the fold map
 JX = pc.smooth(folds['jersey']['X'], folds['jersey']['Q'], 4, 0.5)[:len(jersey['X3'])]
+# evened out like that the cloth can sink into the skin where the arm meets the ribs: lift it off again
+_near = np.min([np.linalg.norm(JX - JX[JP.loop[s][0]], axis=1) for s in 'LR'], 0) < .07
+_ptr, _adj = pc.neighbours(jersey['NQ'], len(JX)); _r = np.repeat(np.arange(len(JX)), np.diff(_ptr)); _n = np.maximum(np.diff(_ptr), 1)[:, None]
+for _ in range(24):
+    d, g = body_f.grad(JX); push = g * (np.clip(.0024 - d, 0, .0015) * _near)[:, None]
+    JX = JX + .5 * push + .5 * np.stack([np.bincount(_r, push[_adj, k], len(JX)) for k in range(3)], 1) / _n
 PX = pc.smooth(folds['pants']['X'], folds['pants']['Q'], 3, 0.5)[:len(pants['X'])]
 JN, PN = pc.normals(JX, jersey['NQ']), pc.normals(PX, pants['NQ'])
 # Where the sleeve's hem, its fold and the armhole all run together the cloth is a small knot: shaded evenly, and
@@ -136,7 +142,6 @@ for s in 'LR':
     g = JP.sleeve[s]; m = g.shape[1]
     for p, r0, r1 in ((g[-1, pg.GUSSET], .016, .042), (g[-1, m - pg.GUSSET], .012, .034), (g[0, JP.__class__.U], .012, .034), (g[0, m - JP.__class__.U], .012, .034)):
         plain = np.maximum(plain, 1 - ss(r0, r1, np.linalg.norm(JX - JX[p], axis=1)))
-_ptr, _adj = pc.neighbours(jersey['NQ'], len(JX)); _r = np.repeat(np.arange(len(JX)), np.diff(_ptr)); _n = np.maximum(np.diff(_ptr), 1)[:, None]
 for _ in range(10):
     _a = np.stack([np.bincount(_r, JN[_adj, k], len(JX)) for k in range(3)], 1) / _n
     JN = JN + (_a - JN) * (0.8 * plain)[:, None]; JN /= np.maximum(np.linalg.norm(JN, axis=1, keepdims=True), 1e-9)
@@ -224,9 +229,13 @@ vs = np.zeros(JP.n); LS = {}
 seg = lambda P: np.linalg.norm(np.diff(P, axis=0), axis=-1)
 for s in 'LR':
     g = JP.sleeve[s]
-    d = seg(W[g])                                       # (MS, m)
+    d = seg(JX[g])                                      # (MS, m)
     up = np.concatenate([np.cumsum(d[::-1], 0)[::-1], np.zeros((1, g.shape[1]))])      # distance from the hem
-    LS[s] = up; 
+    # evened out from column to column between the gusset's folds, so a stripe runs clean into the armpit
+    a = up[:, pg.GUSSET:1 - pg.GUSSET]
+    for _ in range(12):
+        b = np.concatenate([2 * a[:, :1] - a[:, 1:2], a, 2 * a[:, -1:] - a[:, -2:-1]], 1); a = 0.5 * a + 0.25 * (b[:, :-2] + b[:, 2:])
+    up[:, pg.GUSSET:1 - pg.GUSSET] = a; LS[s] = up
 SLEN = max(LS[s][0].max() for s in 'LR')
 # v is the distance from the hem. The sleeve is much shorter under the arm than over the shoulder: there the
 # scale is drawn in smoothly, so a stripe set higher than that length closes round the arm instead of being cut
@@ -315,7 +324,7 @@ for name, sel in (('jersey', (fpan < 2) | (fpan > 3)), ('sleeve', (fpan == 2) | 
 # the turned-up hem inside each sleeve
 for s in 'LR':
     g = JP.sleeve[s]
-    m = pp.hem_facing('sleeve', JX, JN, FQ, g[-1], g[-2], uv_v=0.0, depth=0.008)
+    m = pp.hem_facing('sleeve', JX, JN, FQ, g[-1], g[-2], uv_v=0.0, depth=0.010, thick=0.0032, up=[g[-2], g[-3], g[-4]])
     c = m['T'] % (2 * _m)                                                   # none on the gusset: two points per column
     m['color'][:, 2] = s == 'L'
     m['T'] = m['T'][((c >= 2 * pg.GUSSET) & (c <= 2 * (_m - pg.GUSSET))).all(1)]
@@ -400,7 +409,13 @@ for s in 'LR':
     bpy.ops.object.transform_apply(rotation=True)
     eye.data.shade_smooth()
     meshes += mesh_arrays(eye, material='eye')
-meshes.append(pp.skin(R, B, C))
+m = pp.skin(R, B, C)
+# the arm inside the sleeve, which never shows, is a little thinner, or skin comes through where the cloth is gathered at the armpit
+for s in 'LR':
+    hem = JX[JP.sleeve[s][-1]]; i = np.where(np.linalg.norm(m['P'] - R.SH[s], axis=1) < .16)[0]
+    q = hem[np.linalg.norm(m['P'][i, None] - hem[None], axis=2).argmin(1)]
+    m['P'][i] -= m['N'][i] * (.007 * ss(.002, .012, (q - m['P'][i]) @ R.ARM[s]))[:, None]
+meshes.append(m)
 for m in meshes:
     if m.get('color') is None:
         a = np.clip(occlusion(m['P'], m['N'], 0.12) * 1.08, 0, 1) if m['material'] in ('skin', 'glove', 'wristband', 'cleatknit') else np.ones(len(m['P']))

@@ -7,7 +7,7 @@ import { ALL_EXTENSIONS } from '@gltf-transform/extensions';
 import { MeshoptSimplifier } from 'meshoptimizer';
 
 const BUDGET = {   // triangles
-  jersey: 55000, sleeve: 13000, collar: 3600, pants: 34000, socks: 9000, skin: 18000, glove: 14000, wristband: 1800,
+  jersey: 55000, sleeve: 15000, collar: 3600, pants: 34000, socks: 9000, skin: 18000, glove: 14000, wristband: 1800,
   cleat: 9000, sole: 6000, stud: 3600, lace: 3200, cleatknit: 3600, eyeblack: 500, eye: 700,
 };
 
@@ -31,7 +31,7 @@ for (const mesh of doc.getRoot().listMeshes()) for (const prim of mesh.listPrimi
   if (want >= n) { after += n; continue; }
   const get = (s) => prim.getAttribute(s), P = Float32Array.from(get('POSITION').getArray()), nv = P.length / 3;
   // attributes in the error: [semantic, components used, weight]
-  const A = [['NORMAL', 3, 0.6], ['TEXCOORD_0', 2, 1.0], ['COLOR_0', 3, 0.35]].filter(([s]) => get(s));
+  const A = [['NORMAL', 3, 0.6], ['TEXCOORD_0', 2, 1.6], ['COLOR_0', 3, 0.35]].filter(([s]) => get(s));
   const stride = A.reduce((a, [, k]) => a + k, 0), attr = new Float32Array(nv * stride);
   let o = 0; const weights = [], el = [];
   for (const [s, k, w] of A) {
@@ -40,7 +40,9 @@ for (const mesh of doc.getRoot().listMeshes()) for (const prim of mesh.listPrimi
     for (let c = 0; c < k; c++) weights.push(w);
     o += k;
   }
-  const lock = Uint8Array.from({ length: nv }, (_, i) => (owners.get(at(get('POSITION'), i)) === 'shared' ? 1 : 0));
+  // the sleeve's hem stays whole too: a trim a few millimetres wide is drawn along it
+  const hem = prim.getMaterial()?.getName().startsWith('sleeve') ? get('TEXCOORD_0') : null;
+  const lock = Uint8Array.from({ length: nv }, (_, i) => (owners.get(at(get('POSITION'), i)) === 'shared' || (hem && hem.getElement(i, el)[1] > 0.93) ? 1 : 0));
   const [out] = MeshoptSimplifier.simplifyWithAttributes(idx, P, 3, attr, stride, weights, lock, want * 3, 1);
   // A few slivers in tight folds are turned over against their own shading normals. The cloth is drawn from both
   // sides and lights a back face with its normal reversed, so they'd show as bright dots: turn them round.
