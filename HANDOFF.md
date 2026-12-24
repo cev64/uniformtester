@@ -15,7 +15,10 @@ where they disagree with this file, this file wins.
 
 ## 2. State
 
-Latest round: digits, names, wordmarks, patches and collars of every team checked against photos; collars
+Latest round: realism of the player and the cloth. Sculpted arms and hands, new skin maps, eyes and lids; pinhole knit,
+mesh side panels, thread and stitched layered numbers; solved folds with a fold map (`folds.webp`); new gloves, cleats and
+wristbands; a harder key with a soft shadow, a rebuilt helmet lining and facemask. The whole model was rebuilt.
+Before that: digits, names, wordmarks, patches and collars of every team checked against photos; collars
 rebuilt as the real Vapor F.U.S.E. band; the Super Bowl patch; no loss of sharpness in motion.
 Then the Thanksgiving patch: the patch slot (`sb` in the state) is Off, Super Bowl or Thanksgiving, for every team, on either
 side. Its id is `TG`, in links too (`:TG.left`); `player.patch.game` remembers the last Super Bowl picked.
@@ -59,6 +62,16 @@ Superseded from earlier rounds: the "accepted" helmet and player, the turf, the 
 - **Light**: `EXPOSURE` and the lit side of the cloth are matched to the team colours; to change the mood, change the ratio
   of the key (`stage.js`) to the panels (`stage-env.js`), then compare chest colours with the last build. The two rims cast
   no shadow: baked occlusion (vertex colours, also in `helmet.glb`) keeps them out of the helmet and the folds.
+- **The fill** on the shaded side is a `HemisphereLight` (`stage.js`): diffuse only, so white pants stay white and black
+  stays black. Lifting the panels in `stage-env.js` instead turns black cloth grey.
+- **New materials need `openRims()`** (`fabric.js`) or the two unshadowed rims leak into armholes and creases as pale
+  patches and specks.
+- **Rebuilding the player**: `tools/build_player.py` runs in cached stages (`body, fields, pants, jersey, folds, arms`);
+  `--redo STAGE` redoes one and what follows. Commit `player.glb`, `player.json` and `folds.webp` together: they only fit
+  each other. The part of the sock in the shoe is cut at a share of the sock's rows (`S['rows']`); a fixed row once swallowed
+  the Chiefs' stripes, so after touching socks look at KC, CLE and CHI.
+- **The arms are sculpted, the wristband is fitted to the plain arm**: `skin()` presses the skin in under the band.
+- `simplify_player.mjs` locks borders that must stay whole; if an edge comes out nicked, look there first.
 - The Browns 1946, Packers and most throwbacks have their own digit sets: check `font` before changing a team's digits.
 
 ## 5. Open
@@ -68,6 +81,8 @@ Superseded from earlier rounds: the "accepted" helmet and player, the turf, the 
 - BAL's sleeve crest is a drawn stand-in with a square top.
 
 **Known gaps**
+- The realism round was judged by eye and against general reference, not against dated photos (Wikimedia refused requests).
+- With the helmet off (`shoot.mjs --bare 1` only) the back of the head shows a paler strip where the skin map is cut.
 - DEN "5280" on the pants stripe, GB ear-hole stitching, one-game and captain patches are not modelled.
 - MIN Winter Warrior wordmark and the script bumpers (JAX "Duuuval") use a similar font.
 - HOU Rivalries inside-collar text is all blue (really red and blue); the

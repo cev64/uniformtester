@@ -69,7 +69,7 @@ The interface has three layouts, set by `main.js` as `data-layout` on the page: 
   (armpit tension, drag lines, gathers at the waist) are modelled, not painted;
   the collar is Nike's flat Vapor F.U.S.E. band with its V insert (or the older
   knit collar for the Packers); gloves, wristbands and Nike Vapor-style cleats
-  are separate meshes. About 170k triangles.
+  are separate meshes. About 200k triangles.
 - **Helmet**: a Riddell SpeedFlex modelled from product photography: flex panel,
   vents, bumpers, SpeedFlex facemasks (`maskStyle`: `2BD`, `2EG`, `3BD`) on clear
   clips, chin strap, liner and pads. Paint comes as gloss, matte, satin, metallic
