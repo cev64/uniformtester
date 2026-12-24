@@ -215,7 +215,7 @@ vec3 floorColor(vec3 p, vec3 s, vec3 rd, vec3 rds, float t) {
   // the shadow ends before it would reach the neighbour's half of the picture
   float far_ = mix(1.25, min(1.25, 0.48 * abs(uSpots.x - uSpots.y)), uHasB);
   float sh = mix(1.0, keyShadow(p), smoothstep(far_, far_ * 0.28, length(p.xz)));
-  vec3 lit = vec3(1.0, 0.985, 0.96) * pool * (3.1 * sh + 0.6 * ao) * ao + vec3(0.05, 0.055, 0.06) * ao;
+  vec3 lit = vec3(1.0, 0.985, 0.96) * pool * (2.5 * sh + 0.6 * ao) * ao + vec3(0.05, 0.055, 0.06) * ao;
   lit += (uTintA * exp(-dot(da, da) * 0.5) + uTintB * uHasB * exp(-dot(db, db) * 0.5)) * 0.35 * ao;
   vec3 c = alb * lit;
 
