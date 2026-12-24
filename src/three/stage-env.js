@@ -35,10 +35,10 @@ function panelTexture(soft, cells = null) {
 // width, height in metres; direction as azimuth (0 = camera, + = right) and elevation in degrees
 const PANELS = [
   // key: the big octabox around the key light, and a weak cool fill from the other side
-  { w: 2.8, h: 2.4, az: 44, el: 38, d: 5, i: 5.0, c: 0xfffaf4, soft: 0.35 },
+  { w: 2.8, h: 2.4, az: 44, el: 38, d: 5, i: 5.0, c: 0xfffefc, soft: 0.35 },
   { w: 3.2, h: 3.0, az: -50, el: 12, d: 5, i: 0.55, c: 0xdfe9ff, soft: 0.45 },
   // low and frontal: reaches the face under the helmet
-  { w: 1.6, h: 0.9, az: 8, el: -12, d: 5, i: 1.2, c: 0xfff6ec, soft: 0.45 },
+  { w: 1.6, h: 0.9, az: 8, el: -12, d: 5, i: 1.2, c: 0xfffaf4, soft: 0.45 },
   // long strips either side: the clean vertical highlights down helmet and thighs
   { w: 0.40, h: 5.0, az: 92, el: 14, d: 4.4, i: 5.0, c: 0xffffff, soft: 0.25 },
   { w: 0.40, h: 5.0, az: -98, el: 14, d: 4.4, i: 5.5, c: 0xeaf1ff, soft: 0.25 },

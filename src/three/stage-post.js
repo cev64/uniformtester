@@ -10,7 +10,7 @@ import { FullScreenQuad } from 'three/addons/postprocessing/Pass.js';
 // Colour-true: straight through the mid tones so team colours land on their
 // hex, then a long shoulder on the brightest channel that keeps the hue, so
 // white cloth holds its folds instead of clipping.
-const TONE = { start: 0.50, white: 0.34, toe: 0.85, grey: 0.42, desat: 0.08 };
+const TONE = { start: 0.50, white: 0.34, toe: 0.85, grey: 0.55, desat: 0.08 };
 const TONE_GLSL = /* glsl */`
 vec3 toneMap(vec3 c) {
   c = max(c, 0.0);

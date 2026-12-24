@@ -26,11 +26,12 @@ float shadowNoise( vec2 p ) { return fract( 52.9829189 * fract( dot( p, vec2( 0.
 			float probes = max( 6.0, 0.5 * shadowRadius );
 			for ( int i = 0; i < 16; i ++ ) {
 				if ( float( i ) >= probes ) break;
-				float a = float( i ) * 2.39996323 + phi;
-				float gap = shadowCoord.z - texture2D( shadowMap, shadowCoord.xy + vec2( cos( a ), sin( a ) ) * sqrt( ( float( i ) + 0.3 ) / probes ) * reach ).r;
+				// closest together in the middle, where a bar of the facemask could slip between them
+				float a = float( i ) * 2.39996323 + phi * 0.35, r = ( float( i ) + 0.15 ) / probes;
+				float gap = shadowCoord.z - texture2D( shadowMap, shadowCoord.xy + vec2( cos( a ), sin( a ) ) * r * reach ).r;
 				if ( gap > 0.0 ) { sum += gap; n += 1.0; }
 			}
-			if ( n < 0.5 ) return 1.0;
+			if ( n < 0.5 ) { if ( shadowRadius < 20.0 ) return 1.0; n = 1.0; }
 
 			float R = clamp( sum / n * ${K.depth} * ${K.size} * ${K.toUv}, 1.6 / shadowMapSize.x, reach );
 			// what lies closer than the filter's own slope is the surface itself

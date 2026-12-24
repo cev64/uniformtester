@@ -35,7 +35,7 @@ export const VIEWS = {
 
 export const PAGE = '#0a0b0d';
 const EXPOSURE = 1.28;
-const RIM = new THREE.Color(0xe6efff), RIM_L = 5.5, RIM_R = 4.2;
+const RIM = new THREE.Color(0xe6efff), RIM_L = 4.8, RIM_R = 4.0;
 
 const reducedMotion = () => typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches;
 const ease = (t) => (t < 0.5 ? 4 * t * t * t : 1 - (-2 * t + 2) ** 3 / 2);
@@ -160,7 +160,7 @@ export class Stage {
     };
     // The key comes from high front right, low enough to rake across the
     // cloth and bring out folds, seams and the thickness of the twill.
-    const key = this.key = dir(0xfffaf3, 4.5, 3.25, 3.95, 2.95);
+    const key = this.key = dir(0xfffdfa, 4.4, 3.25, 3.95, 2.95);
     softShadows(this.renderer, key);
     // Two hard lights from the floodlight banks behind: a clean edge that
     // lifts black uniforms off the black background.
