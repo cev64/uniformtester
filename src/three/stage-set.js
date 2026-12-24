@@ -266,6 +266,7 @@ void main() {
     fog = max(fog, smoothstep(-11.0, -15.0, p.z));
     col = mix(f, far, fog);        // the haze in front of the far side is the far side's own light
   } else col = far;
+  col = uBase + (col - uBase) * mix(0.55, 1.0, smoothstep(0.0, 0.10, max(col.r, max(col.g, col.b))));   // deep, clean blacks around him
   gl_FragColor = vec4(col, 1.0);
 }`;
 

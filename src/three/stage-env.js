@@ -34,17 +34,19 @@ function panelTexture(soft, cells = null) {
 
 // width, height in metres; direction as azimuth (0 = camera, + = right) and elevation in degrees
 const PANELS = [
-  // key: a big overhead octabox, front right, and its lower-powered twin
-  { w: 3.4, h: 2.2, az: 50, el: 42, d: 5, i: 7.5, c: 0xffffff, soft: 0.3 },
-  { w: 2.8, h: 2.4, az: -52, el: 30, d: 5, i: 1.7, c: 0xeef3ff, soft: 0.4 },
+  // key: the big octabox around the key light, and a weak cool fill from the other side
+  { w: 2.8, h: 2.4, az: 44, el: 38, d: 5, i: 5.0, c: 0xfffaf4, soft: 0.35 },
+  { w: 3.2, h: 3.0, az: -50, el: 12, d: 5, i: 0.55, c: 0xdfe9ff, soft: 0.45 },
+  // low and frontal: reaches the face under the helmet
+  { w: 1.6, h: 0.9, az: 8, el: -12, d: 5, i: 1.2, c: 0xfff6ec, soft: 0.45 },
   // long strips either side: the clean vertical highlights down helmet and thighs
-  { w: 0.55, h: 5.4, az: 84, el: 12, d: 4.4, i: 5.5, c: 0xffffff, soft: 0.22 },
-  { w: 0.55, h: 5.4, az: -84, el: 12, d: 4.4, i: 5.5, c: 0xf6f9ff, soft: 0.22 },
+  { w: 0.40, h: 5.0, az: 92, el: 14, d: 4.4, i: 5.0, c: 0xffffff, soft: 0.25 },
+  { w: 0.40, h: 5.0, az: -98, el: 14, d: 4.4, i: 5.5, c: 0xeaf1ff, soft: 0.25 },
   // kickers from behind, for the edge of dark cloth
-  { w: 1.2, h: 4.2, az: 146, el: 16, d: 5, i: 8, c: 0xf2f6ff, soft: 0.25 },
-  { w: 1.2, h: 4.2, az: -146, el: 16, d: 5, i: 8, c: 0xf2f6ff, soft: 0.25 },
+  { w: 1.2, h: 4.2, az: 142, el: 18, d: 5, i: 12, c: 0xeaf1ff, soft: 0.25 },
+  { w: 1.2, h: 4.2, az: -138, el: 18, d: 5, i: 14, c: 0xeaf1ff, soft: 0.25 },
   // top light over the crown
-  { w: 1.1, h: 3.6, az: 0, el: 88, d: 4.2, i: 5, c: 0xffffff, soft: 0.3 },
+  { w: 1.1, h: 3.2, az: 0, el: 88, d: 4.2, i: 5, c: 0xffffff, soft: 0.3 },
   // stadium banks far out front: small lamp grids that glint in the clear coat
   { w: 1.5, h: 0.62, az: 17, el: 24, d: 8, i: 16, c: 0xffffff, cells: [7, 3] },
   { w: 1.5, h: 0.62, az: -21, el: 24, d: 8, i: 13, c: 0xffffff, cells: [7, 3] },
@@ -65,10 +67,10 @@ export function buildEnvironment(renderer) {
         void main(){
           vec3 d = normalize(vP);
           float front = 0.5 + 0.5 * d.z;                       // the camera side is a little lifter
-          float sky = mix(0.30, 0.13, smoothstep(0.0, 0.8, d.y)) * mix(0.62, 1.0, front);
-          float ground = mix(0.17, 0.06, smoothstep(0.0, -0.6, d.y)) + 0.10 * smoothstep(-0.55, -1.0, d.y);
+          float sky = mix(0.09, 0.045, smoothstep(0.0, 0.8, d.y)) * mix(0.7, 1.0, front);
+          float ground = mix(0.07, 0.03, smoothstep(0.0, -0.6, d.y));
           float v = mix(ground, sky, smoothstep(-0.05, 0.06, d.y));
-          gl_FragColor = vec4(vec3(0.97, 0.99, 1.03) * v, 1.0);
+          gl_FragColor = vec4(vec3(0.93, 0.98, 1.08) * v, 1.0);
         }`,
     }),
   );

@@ -35,7 +35,7 @@ export const VIEWS = {
 
 export const PAGE = '#0a0b0d';
 const EXPOSURE = 1.28;
-const RIM = new THREE.Color(0xf0f5ff), RIM_L = 2.2, RIM_R = 1.8;
+const RIM = new THREE.Color(0xe6efff), RIM_L = 5.5, RIM_R = 4.2;
 
 const reducedMotion = () => typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches;
 const ease = (t) => (t < 0.5 ? 4 * t * t * t : 1 - (-2 * t + 2) ** 3 / 2);
@@ -160,12 +160,12 @@ export class Stage {
     };
     // The key comes from high front right, low enough to rake across the
     // cloth and bring out folds, seams and the thickness of the twill.
-    const key = this.key = dir(0xfffefc, 2.65, 3.5, 3.8, 2.9);
+    const key = this.key = dir(0xfffaf3, 4.5, 3.25, 3.95, 2.95);
     softShadows(this.renderer, key);
     // Two hard lights from the floodlight banks behind: a clean edge that
     // lifts black uniforms off the black background.
-    this.rimL = dir(RIM, RIM_L, -3.2, 2.9, -3.1);
-    this.rimR = dir(RIM, RIM_R, 3.4, 2.7, -3.0);
+    this.rimL = dir(RIM, RIM_L, -3.5, 2.8, -2.7);
+    this.rimR = dir(RIM, RIM_R, 3.5, 2.6, -3.0);
   }
 
   // ─── public controls ────────────────────────────────────────────────
@@ -595,6 +595,7 @@ export class Stage {
     const reflect = q.reflect > 0 && this.player.loaded && this.player.group.visible && this.set.reflectionInView(this.camera);
     if (reflect) this.set.renderReflection(this.scene, this.camera, this.player, pw, ph, q.reflect);
     this.set.update({ camera: this.camera, rig: this.rig, key: this.key, shear: this.shear, spots, peerTint, pulse: p, bankX: this.bankX, reflect });
+    this.post.key.copy(this.key.position).normalize().transformDirection(this.rig.matrixWorld).transformDirection(this.camera.matrixWorldInverse);
     this.frameEdges();
     this.post.render(this.scene, this.camera, pw, ph, q);
     this.drawnOnce = true;

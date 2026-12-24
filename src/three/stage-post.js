@@ -10,19 +10,20 @@ import { FullScreenQuad } from 'three/addons/postprocessing/Pass.js';
 // Colour-true: straight through the mid tones so team colours land on their
 // hex, then a long shoulder on the brightest channel that keeps the hue, so
 // white cloth holds its folds instead of clipping.
-const TONE = { start: 0.50, toe: 0.85, grey: 0.25, desat: 0.08 };
+const TONE = { start: 0.50, white: 0.34, toe: 0.85, grey: 0.42, desat: 0.08 };
 const TONE_GLSL = /* glsl */`
 vec3 toneMap(vec3 c) {
   c = max(c, 0.0);
   float x = min(c.r, min(c.g, c.b)), peak = max(c.r, max(c.g, c.b));
   // Take off part of the surface haze (the 4 % every dielectric reflects), which otherwise washes colours
   // out. On black and grey that same light is all there is to show the shape, so most of it stays.
-  float toe = ${TONE.toe} * mix(${TONE.grey}, 1.0, smoothstep(0.15, 0.55, (peak - x) / max(peak, 1e-4)));
+  float toe = ${TONE.toe} * mix(${TONE.grey}, 1.0, smoothstep(0.10, 0.35, (peak - x) / max(peak, 1e-4)));
   float off = toe * (x < 0.08 ? x - 6.25 * x * x : 0.04);
   c -= off; peak -= off;
-  if (peak < ${TONE.start.toFixed(2)}) return c;
-  const float d = 1.0 - ${TONE.start.toFixed(2)};
-  float np = 1.0 - d * d / (peak + d - ${TONE.start.toFixed(2)});
+  // the whiter the cloth, the sooner the shoulder begins
+  float start = mix(${TONE.start.toFixed(2)}, ${TONE.white.toFixed(2)}, smoothstep(0.5, 0.9, min(c.r, min(c.g, c.b)) / max(peak, 1e-4)));
+  if (peak < start) return c;
+  float d = 1.0 - start, np = 1.0 - d * d / (peak + d - start);
   c *= np / peak;
   return mix(c, vec3(np), 1.0 - 1.0 / (${TONE.desat.toFixed(2)} * (peak - np) + 1.0));
 }`;
@@ -32,7 +33,7 @@ export function untone(hex, exposure = 1) {
   const want = new THREE.Color(hex), c = want.clone();
   for (let i = 0; i < 40; i++) {
     const x = Math.min(c.r, c.g, c.b), peak = Math.max(c.r, c.g, c.b);
-    const toe = TONE.toe * THREE.MathUtils.lerp(TONE.grey, 1, THREE.MathUtils.smoothstep((peak - x) / peak, 0.15, 0.55));
+    const toe = TONE.toe * THREE.MathUtils.lerp(TONE.grey, 1, THREE.MathUtils.smoothstep((peak - x) / peak, 0.10, 0.35));
     const off = toe * (x - 6.25 * x * x);
     c.setRGB(want.r + off, want.g + off, want.b + off);
   }
@@ -48,6 +49,7 @@ uniform mat4 uProjInv;
 uniform vec2 uTexel;            // of the depth buffer
 uniform float uScale;           // uv height of 1 m at 1 m
 uniform float uAspect;
+uniform vec3 uKey;              // toward the key light, view space
 const float RADIUS = 0.17;
 vec3 at(vec2 uv) {
   vec4 v = uProjInv * vec4(vec3(uv, texture2D(uDepth, uv).r) * 2.0 - 1.0, 1.0);
@@ -72,9 +74,11 @@ void main() {
     vec3 v = at(vUv + o) - P;
     float dd = dot(v, v);
     float fall = max(0.0, 1.0 - dd / (RADIUS * RADIUS));
-    occ += fall * max(0.0, dot(v, N) / sqrt(dd + 1e-6) - 0.10);
+    // what stands between here and the key counts for more than what is behind it: folds get a lit and a dark side
+    float len = sqrt(dd + 1e-6), side = 0.65 + 0.9 * max(0.0, dot(v, uKey) / len);
+    occ += fall * side * max(0.0, dot(v, N) / len - 0.08);
   }
-  float ao = clamp(1.0 - occ / 14.0 * 2.5, 0.0, 1.0);
+  float ao = clamp(1.0 - occ / 14.0 * 2.9, 0.0, 1.0);
   gl_FragColor = vec4(ao, -P.z / 20.0, 0.0, 1.0);
 }`;
 
@@ -136,7 +140,7 @@ void main() {
     // light bounces between folds of the same colour: occluded bright cloth keeps its hue
     vec3 a = clamp(c, 0.0, 0.9);
     vec3 multi = max(vec3(ao), ((ao * (2.0404 * a - 0.3324) + (-4.7951 * a + 0.6417)) * ao + (2.7552 * a + 0.6903)) * ao);
-    c *= mix(vec3(1.0), multi, 0.85);
+    c *= mix(vec3(1.0), multi, 0.92);
   }
   c *= uExposure;
   if (uBloomOn > 0.5) c += texture2D(uBloom, vUv).rgb * 0.055;
@@ -159,7 +163,7 @@ export class StagePost {
     const mk = (fragmentShader, uniforms) => new THREE.ShaderMaterial({ vertexShader: VERT, fragmentShader, uniforms, depthTest: false, depthWrite: false, toneMapped: false });
     const V2 = () => ({ value: new THREE.Vector2() }), T = () => ({ value: null });
     this.m = {
-      ao: mk(AO_FRAG, { uDepth: T(), uProjInv: { value: new THREE.Matrix4() }, uTexel: V2(), uScale: { value: 1 }, uAspect: { value: 1 } }),
+      ao: mk(AO_FRAG, { uDepth: T(), uProjInv: { value: new THREE.Matrix4() }, uTexel: V2(), uScale: { value: 1 }, uAspect: { value: 1 }, uKey: { value: this.key = new THREE.Vector3(0, 0, 1) } }),
       aoBlur: mk(AO_BLUR_FRAG, { uTex: T(), uStep: V2() }),
       down: mk(BRIGHT_FRAG, { uTex: T(), uTexel: V2(), uExposure: { value: 1 }, uFirst: { value: 0 } }),
       up: mk(UP_FRAG, { uTex: T(), uAdd: T(), uTexel: V2(), uMix: { value: 1 } }),

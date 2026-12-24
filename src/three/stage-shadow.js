@@ -8,7 +8,7 @@ import * as THREE from 'three';
 
 const SPAN = 2.6, NEAR = 2, FAR = 10;      // metres the map covers across, and in depth
 const SIZE = 0.115;                        // half the width of the light over its distance
-export const TAPS = { still: 28, moving: [16, 12, 8, 6, 6] };
+export const TAPS = { still: 32, moving: [16, 12, 8, 6, 6] };
 
 const K = { toUv: (1 / SPAN).toFixed(5), depth: (FAR - NEAR).toFixed(1), size: SIZE.toFixed(3) };
 
@@ -23,9 +23,11 @@ float shadowNoise( vec2 p ) { return fract( 52.9829189 * fract( dot( p, vec2( 0.
 			float phi = shadowNoise( gl_FragCoord.xy ) * 6.2831853;
 			float reach = 0.30 * ${K.size} * ${K.toUv};          // the half shadow of something 30 cm away
 			float sum = 0.0, n = 0.0;
-			for ( int i = 0; i < 7; i ++ ) {
+			float probes = max( 6.0, 0.5 * shadowRadius );
+			for ( int i = 0; i < 16; i ++ ) {
+				if ( float( i ) >= probes ) break;
 				float a = float( i ) * 2.39996323 + phi;
-				float gap = shadowCoord.z - texture2D( shadowMap, shadowCoord.xy + vec2( cos( a ), sin( a ) ) * sqrt( ( float( i ) + 0.3 ) / 7.0 ) * reach ).r;
+				float gap = shadowCoord.z - texture2D( shadowMap, shadowCoord.xy + vec2( cos( a ), sin( a ) ) * sqrt( ( float( i ) + 0.3 ) / probes ) * reach ).r;
 				if ( gap > 0.0 ) { sum += gap; n += 1.0; }
 			}
 			if ( n < 0.5 ) return 1.0;
