@@ -243,6 +243,10 @@ def gloves(R, B):
     return out
 
 
+def unit_rows(v):
+    return v / np.linalg.norm(v, axis=-1, keepdims=True)
+
+
 def V_area(V, Q):
     a = V[Q]
     return np.linalg.norm(np.cross(a[:, 2] - a[:, 0], a[:, 3] - a[:, 1]), axis=1)
@@ -255,18 +259,23 @@ def hand_back(R, B, s):
 
 
 def wristbands(R, field, B):
-    """terry sweatbands: thick towelling, full in the middle and rolling in softly at both edges, not quite even"""
+    """terry sweatbands: towelling between two ribbed welts that grip the arm; it gives where the arm bends.
+    Mask g = 1 on the welts"""
     out = []; rng = np.random.default_rng(4)
     for s in 'LR':
-        fld = arm_field(R, B, s); t0, t1 = -0.112, -0.060
-        x = np.concatenate([[0.012, 0.004, 0.0], 0.5 - 0.5 * np.cos(np.linspace(0.32, np.pi - 0.32, 13)), [1.0, 0.996, 0.988]])
-        f = np.clip(1 - np.abs(2 * np.clip(x, 0, 1) - 1) ** 3.2, 0, 1) ** 0.42
-        ts = t0 + (t1 - t0) * x; hs = 0.0016 + 0.0042 * f; hs[[0, -1]] = 0.0002; hs[[1, -2]] = 0.0010
+        fld = arm_field(R, B, s); t0, t1 = -0.118, -0.060
+        # half of the section, mm from the edge and off the skin: the rolled edge, the welt, the towelling
+        e = np.array([(1.2, -.6), (.3, .1), (0, .9), (.4, 1.9), (1.4, 2.5), (3, 2.7), (4.6, 2.5), (5.4, 2.4), (6.2, 2.9), (7.4, 3.8), (9.5, 4.5), (13, 4.9), (18, 5.0), (23.5, 4.9)]) * 1e-3
+        W = t1 - t0; x = np.concatenate([e[:, 0], [W / 2], W - e[::-1, 0]]) / W; ts = t0 + W * x; hs = np.concatenate([e[:, 1], [.0048], e[::-1, 1]])
+        f = np.clip((hs - .0024) / .0024, 0, 1); welt = np.minimum(x, 1 - x) * W < .0052
         G, ctr, d, th = tube(R, fld, s, ts, hs, M=80, blur=3.5)
         c = ctr.reshape(G.shape); r = G - c; k = np.zeros((len(ts), len(th)))
         for m in (2, 3, 5, 7):                              # squeezed a little here and there, the edges lean
             k += rng.uniform(.4, 1) / m * np.sin(m * th[None] + rng.uniform(0, 6) + rng.uniform(-1.5, 1.5) * x[:, None])
         G = c + r * (1 + 0.012 * k * (0.35 + 0.65 * f[:, None]))[..., None]
+        # two shallow creases that run part of the way round
+        for x0, a0, lean in ((.36, 1.2, .10), (.66, 3.9, -.07)):
+            a = (th[None] - a0 + np.pi) % (2 * np.pi) - np.pi; G = G - unit_rows(r) * (.0011 * f[:, None] * np.exp(-((x[:, None] - x0 - lean * a) / .055) ** 2) * np.exp(-(a / .9) ** 2))[..., None]
         G += (R.FORE[s] * 0.0011)[None, None] * (np.sin(2 * th + rng.uniform(0, 6)) + 0.6 * np.sin(3 * th + rng.uniform(0, 6)))[None, :, None]
         C = G.reshape(-1, 3); q = grid(G, closed=True); q = outward(C, q, ctr); n = pc.normals(C, q)
         M = G.shape[1]
@@ -274,7 +283,8 @@ def wristbands(R, field, B):
         L = np.concatenate([[0], np.cumsum(np.linalg.norm(np.diff(G, axis=0), axis=2).mean(1))])
         uv = np.stack([np.tile(np.arange(M + 1) / M * 4, (len(ts), 1)), np.tile(L[:, None] / 0.054, (1, M + 1))], -1).reshape(-1, 2)
         q2 = grid(G2); q2 = outward(G2.reshape(-1, 3), q2, np.concatenate([c, c[:, :1]], 1).reshape(-1, 3))
-        out.append(dict(name='wristband', material='wristband', P=G2.reshape(-1, 3), N=N2.reshape(-1, 3), uv=uv, T=quad_t(q2)))
+        out.append(dict(name='wristband', material='wristband', P=G2.reshape(-1, 3), N=N2.reshape(-1, 3), uv=uv, T=quad_t(q2),
+                        mask=(np.repeat(welt, M + 1).astype(float), np.zeros(len(uv)))))
     return out
 
 

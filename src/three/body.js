@@ -1,6 +1,6 @@
 // Materials of the player outside the uniform cloth: skin, gloves, sweatbands, cleats, eye black.
 import * as THREE from 'three';
-import { partShader, GLSL_BLACK } from './fabric.js';
+import { partShader, softShade, GLSL_BLACK } from './fabric.js';
 import { makeCanvas } from './paint.js';
 import { asset } from '../assets.js';
 
@@ -70,7 +70,7 @@ export function skinMaterial(normalMap) {
 // more on thread); _m: masks.
 let gear = null;
 export function gearMaps() {
-  return (gear ||= Promise.all(['glove_n', 'glove_m'].map(async (k) => {
+  return (gear ||= Promise.all(['glove_n', 'glove_m', 'cleat_n', 'cleat_m'].map(async (k) => {
     const t = await new THREE.TextureLoader().loadAsync(asset(`public/models/${k}.webp`));
     t.flipY = false; t.anisotropy = 8;            // glTF uvs have their origin at the top left
     return [k, t];
@@ -101,11 +101,11 @@ export function gloveMaterial(knitNormal, maps) {
 	// ribs: down the elastic cuff, across the binding and the strap's tab
 	float rib = mix( mix( mm.x / 2.1, mm.x / 1.5, bind ), mm.x / 2.4, tab ), near = 1.0 - smoothstep( 0.35, 1.1, px );
 	mapN.x += sin( rib * 6.2832 ) * ( cuff * 0.34 + bind * 0.28 + tab * 0.4 ) * near;
-	normal = normalize( tbn * mapN );
+	normal = normalize( mat3( normalize( tbn[ 0 ] ), normalize( tbn[ 1 ] ), tbn[ 2 ] ) * mapN );
 ${GLSL_BLACK}	vec3 cloth = diffuseColor.rgb;
 	diffuseColor.rgb = mix( cloth, mix( cloth, uTrim, 0.75 ), max( strip, gm.b ) );
 	diffuseColor.rgb = mix( diffuseColor.rgb, uPalm, palm );
-	diffuseColor.rgb = mix( diffuseColor.rgb, mix( uTrim, mix( uTrim, uTab, 0.85 ), tab ), max( strap, bind ) );
+	diffuseColor.rgb = mix( diffuseColor.rgb, mix( uTrim, uTrim * 0.55 + uTab * 0.05, tab ), max( strap, bind ) );
 	// grooves and holes hold shadow, thread catches light
 	diffuseColor.rgb *= mix( 1.0, clamp( gn.b * 2.0, 0.0, 1.0 ), 0.75 );
 	diffuseColor.rgb = mix( diffuseColor.rgb, mix( diffuseColor.rgb, uTab, 0.35 ), clamp( gn.b * 2.0 - 1.0, 0.0, 1.0 ) );
@@ -122,6 +122,40 @@ ${GLSL_BLACK}	vec3 cloth = diffuseColor.rgb;
 	float gl = smoothstep( 0.0, 0.22, dot( diffuseColor.rgb, vec3( 0.2126, 0.7152, 0.0722 ) ) );
 	material.sheenColor *= diffuseColor.rgb * mix( 0.2, 1.0, gl ) * ( 1.0 - palm );
 	material.specularColor *= mix( 0.6, 1.0, gl ); material.specularColorBlended *= mix( 0.6, 1.0, gl );`);
+    },
+  });
+}
+
+// ─── cleats ───────────────────────────────────────────────────────────
+// The other leg's shadow lies as softly on the shoes as on the socks.
+export const shoeShade = (sh) => { sh.fragmentShader = sh.fragmentShader.replace('#include <lights_fragment_begin>', softShade('0.3')); };
+
+// The upper: a ribbed knit with welded film over the toe, the heel and the eyestay, and the swoosh in the same film.
+// Its uvs run once along each half of the shoe (about 345 mm) and once up from the plate (about 62 mm).
+export function cleatMaterial(knitNormal, maps) {
+  const u = { uSwoosh: { value: new THREE.Color('#fff') }, uFilm: { value: new THREE.Color('#222') }, uGearN: { value: maps.cleat_n }, uGearM: { value: maps.cleat_m } };
+  return partMaterial({ roughness: 0.74, sheen: 0.25, sheenRoughness: 0.5, normalMap: knitNormal, normalScale: new THREE.Vector2(0.5, 0.5) }, {
+    uniforms: u, key: 'cleat1',
+    maps: /* glsl */`
+	vec3 gn = texture2D( uGearN, vNormalMapUv ).rgb, gm = texture2D( uGearM, vNormalMapUv ).rgb;
+	float film = max( gm.r, gm.g );
+	vec3 mapN = texture2D( normalMap, vNormalMapUv * vec2( 345.0, 62.0 ) * 0.13 ).xyz * 2.0 - 1.0;
+	mapN.xy *= normalScale * ( 1.0 - 0.8 * film );
+	mapN.xy += ( gn.rg * 2.0 - 1.0 ) * 1.3;
+	normal = normalize( mat3( normalize( tbn[ 0 ] ), normalize( tbn[ 1 ] ), tbn[ 2 ] ) * mapN );
+	vec3 yarn = diffuseColor.rgb * mix( 0.72, 1.12, gm.b );
+	diffuseColor.rgb = mix( mix( yarn, uFilm, gm.g ), uSwoosh, gm.r );
+	diffuseColor.rgb *= clamp( gn.b * 2.0, 0.0, 1.0 );
+	diffuseColor.rgb = mix( diffuseColor.rgb, vec3( 0.5 ), 0.16 * clamp( gn.b * 2.0 - 1.0, 0.0, 1.0 ) );
+	roughnessFactor = mix( roughnessFactor, 0.5, film );
+`,
+    hook: (shader) => {
+      shader.fragmentShader = shader.fragmentShader
+        .replace('#include <normalmap_pars_fragment>', '#include <normalmap_pars_fragment>\nuniform vec3 uSwoosh; uniform vec3 uFilm; uniform sampler2D uGearN; uniform sampler2D uGearM;')
+        .replace('#include <lights_physical_fragment>', `#include <lights_physical_fragment>
+	material.sheenColor *= diffuseColor.rgb * ( 1.0 - film );
+	material.specularColor *= mix( 1.0, 0.55, film ); material.specularColorBlended *= mix( 1.0, 0.55, film );`);
+      shoeShade(shader);
     },
   });
 }
@@ -153,6 +187,23 @@ export function terryNormal() {
   terryTex = new THREE.CanvasTexture(c);
   terryTex.wrapS = terryTex.wrapT = THREE.RepeatWrapping;
   return terryTex;
+}
+
+// The sweatband: towelling between two ribbed welts (part data g). Its uvs are 50 mm round and 54 mm across.
+export function wristbandMaterial() {
+  const terry = terryNormal();
+  return partMaterial({ color: '#f2f2f0', roughness: 0.95, sheen: 0.8, sheenRoughness: 0.7, sheenColor: new THREE.Color(0.6, 0.6, 0.6), normalMap: terry }, {
+    key: 'terry1',
+    maps: /* glsl */`
+	float welt = step( 0.5, vPart.g ), px = fwidth( vNormalMapUv.x ) * 50.0;
+	vec3 mapN = texture2D( normalMap, vNormalMapUv * vec2( 2.6, 2.8 ) ).xyz * 2.0 - 1.0;
+	mapN.xy *= 1.1 * ( 1.0 - welt );
+	float rib = vNormalMapUv.x * 50.0 / 1.7 * 6.2832, near = 1.0 - smoothstep( 0.4, 1.0, px );
+	mapN.x += sin( rib ) * 0.55 * welt * near;
+	normal = normalize( mat3( normalize( tbn[ 0 ] ), normalize( tbn[ 1 ] ), tbn[ 2 ] ) * mapN );
+	diffuseColor.rgb *= 1.0 - welt * near * 0.22 * smoothstep( 0.2, 1.0, - cos( rib ) );
+`,
+  });
 }
 
 // ─── eye black ────────────────────────────────────────────────────────

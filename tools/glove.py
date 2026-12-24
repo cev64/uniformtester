@@ -173,7 +173,7 @@ def relief(q, pd, bd):
                 rib = np.maximum(rib, m * ss(-0.1, 0.35, bar))
     # an open mesh: rows of holes down the middle of the hand, smaller toward the edges, and fine ones in the strips
     u, v = q.across, q.along; row = np.floor(v / 2.6); du = ((u + 1.5 * (row % 2)) / 3.0 % 1 - 0.5) * 3.0; dv = (v / 2.6 - row - 0.5) * 2.6
-    size = 0.95 * ss(16, 34, v) * (1 - ss(66, 80, v + 0.10 * np.abs(u - 5))) * (1 - ss(17, 27, np.abs(u - 4))) * ss(0.45, 0.75, q.c) * (1 - q.on)
+    size = 1.0 * ss(12, 20, v) * (1 - ss(38, 66, v - 0.75 * np.abs(u - 5))) * (1 - ss(20, 38, np.abs(u - 4) + 0.12 * (60 - v))) * ss(0.35, 0.7, q.c) * (1 - q.on)
     hole = (1 - ss(size - 0.35, size + 0.15, np.hypot(du, dv))) * (size > 0.3)
-    fine += 0.30 * rib - 0.28 * hole
+    fine += 0.45 * rib - 0.28 * hole
     return fine, thread, rib, hole
