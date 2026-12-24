@@ -746,7 +746,7 @@ export class Helmet {
     this.group = new THREE.Group();
     this.decals = [];
     this.textures = [];
-    this.paint = { uFlake: { value: 0 }, uPeel: { value: 0 }, uWear: { value: 1 } };
+    this.paint = { uFlake: { value: 0 }, uPeel: { value: 0 }, uWear: { value: 1.5 } };
     const std = (o) => new THREE.MeshStandardMaterial(o), phys = (o) => new THREE.MeshPhysicalMaterial(o);
     this.mats = {
       shell: phys({ clearcoat: 1, clearcoatRoughness: 0.03, roughness: 0.34 }),

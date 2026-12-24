@@ -38,7 +38,7 @@ export class Booth {
     const scene = new THREE.Scene();
     // the stage's studio, with a softer key and more fill: small pictures have to read at a glance
     scene.environment = buildEnvironment(renderer).texture;
-    scene.environmentIntensity = 1.7;
+    scene.environmentIntensity = 2.3;
     const light = (hex, k, x, y, z) => {
       const l = new THREE.DirectionalLight(hex, k);
       l.position.set(x, y, z);

@@ -17,7 +17,8 @@ vec3 toneMap(vec3 c) {
   float x = min(c.r, min(c.g, c.b)), peak = max(c.r, max(c.g, c.b));
   // Take off part of the surface haze (the 4 % every dielectric reflects), which otherwise washes colours
   // out. On black and grey that same light is all there is to show the shape, so most of it stays.
-  float toe = ${TONE.toe} * mix(${TONE.grey}, 1.0, smoothstep(0.10, 0.35, (peak - x) / max(peak, 1e-4)));
+  float sat = (peak - x) / max(peak, 1e-4);
+  float toe = ${TONE.toe} * mix(${TONE.grey}, 1.0, smoothstep(0.10, 0.35, sat)) + 0.13 * smoothstep(0.80, 0.95, sat);
   float off = toe * (x < 0.08 ? x - 6.25 * x * x : 0.04);
   c -= off; peak -= off;
   // the whiter the cloth, the sooner the shoulder begins

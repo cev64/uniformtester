@@ -35,13 +35,13 @@ function panelTexture(soft, cells = null) {
 // width, height in metres; direction as azimuth (0 = camera, + = right) and elevation in degrees
 const PANELS = [
   // key: the big octabox around the key light, and a weak cool fill from the other side
-  { w: 2.8, h: 2.4, az: 44, el: 38, d: 5, i: 5.0, c: 0xfffefc, soft: 0.35 },
-  { w: 3.2, h: 3.0, az: -50, el: 12, d: 5, i: 0.55, c: 0xdfe9ff, soft: 0.45 },
+  { w: 2.8, h: 2.4, az: 44, el: 38, d: 5, i: 3.2, c: 0xfffefc, soft: 0.35 },
+  { w: 3.2, h: 3.0, az: -50, el: 12, d: 5, i: 0.40, c: 0xdfe9ff, soft: 0.45 },
   // low and frontal: reaches the face under the helmet
-  { w: 1.6, h: 0.9, az: 8, el: -12, d: 5, i: 1.9, c: 0xfffaf4, soft: 0.45 },
+  { w: 1.6, h: 0.9, az: 8, el: -12, d: 5, i: 1.3, c: 0xfffaf4, soft: 0.45 },
   // long strips either side: the clean vertical highlights down helmet and thighs
-  { w: 0.40, h: 5.0, az: 88, el: 14, d: 4.4, i: 4.2, c: 0xffffff, soft: 0.25 },
-  { w: 0.40, h: 5.0, az: -98, el: 14, d: 4.4, i: 5.5, c: 0xf0f5ff, soft: 0.25 },
+  { w: 0.40, h: 5.0, az: 88, el: 14, d: 4.4, i: 3.6, c: 0xffffff, soft: 0.25 },
+  { w: 0.40, h: 5.0, az: -98, el: 14, d: 4.4, i: 4.0, c: 0xf0f5ff, soft: 0.25 },
   // kickers from behind, for the edge of dark cloth
   { w: 1.2, h: 4.2, az: 142, el: 18, d: 5, i: 6.5, c: 0xf0f5ff, soft: 0.25 },
   { w: 1.2, h: 4.2, az: -138, el: 18, d: 5, i: 9, c: 0xf0f5ff, soft: 0.25 },
@@ -67,8 +67,8 @@ export function buildEnvironment(renderer) {
         void main(){
           vec3 d = normalize(vP);
           float front = 0.5 + 0.5 * d.z;                       // the camera side is a little lifter
-          float sky = mix(0.09, 0.045, smoothstep(0.0, 0.8, d.y)) * mix(0.7, 1.0, front);
-          float ground = mix(0.07, 0.03, smoothstep(0.0, -0.6, d.y));
+          float sky = mix(0.07, 0.035, smoothstep(0.0, 0.8, d.y)) * mix(0.7, 1.0, front);
+          float ground = mix(0.05, 0.02, smoothstep(0.0, -0.6, d.y));
           float v = mix(ground, sky, smoothstep(-0.05, 0.06, d.y));
           gl_FragColor = vec4(vec3(0.93, 0.98, 1.08) * v, 1.0);
         }`,

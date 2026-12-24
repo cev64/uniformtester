@@ -56,6 +56,9 @@ Superseded from earlier rounds: the "accepted" helmet and player, the turf, the 
 - **Decals are pulled toward the camera** (`userData.pull` in `player.js`), so anything solid lying on the jersey, like
   the Super Bowl patch, must draw after them (`transparent: true` and a higher `renderOrder`).
 - **Collar and yoke** come from `tools/build_collar.mjs`; `build_player.py` alone leaves the old collar in.
+- **Light**: `EXPOSURE` and the lit side of the cloth are matched to the team colours; to change the mood, change the ratio
+  of the key (`stage.js`) to the panels (`stage-env.js`), then compare chest colours with the last build. The two rims cast
+  no shadow: baked occlusion (vertex colours, also in `helmet.glb`) keeps them out of the helmet and the folds.
 - The Browns 1946, Packers and most throwbacks have their own digit sets: check `font` before changing a team's digits.
 
 ## 5. Open
