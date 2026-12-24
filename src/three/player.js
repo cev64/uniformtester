@@ -216,7 +216,7 @@ function loadModel() {
     modelPromise = Promise.all([
       loadGLB(loader, MODEL_URL),
       loadJSON(META_URL),
-      new THREE.TextureLoader().loadAsync(asset(FOLDS_URL)).then((t) => { t.flipY = false; t.wrapS = THREE.RepeatWrapping; FOLDS.value = t; }),
+      new THREE.TextureLoader().loadAsync(asset(FOLDS_URL)).then((t) => { t.flipY = false; t.wrapS = THREE.RepeatWrapping; t.anisotropy = 4; FOLDS.value = t; }),
     ]);
   }
   return modelPromise;
@@ -261,7 +261,7 @@ export class Player {
     const SHOE = { key: 'shoe', hook: (sh) => { sh.fragmentShader = sh.fragmentShader.replace('#include <lights_fragment_begin>', softShade('0.3')); } };
     this.cuts = new Map();                                     // construction maps, by cut
     this.mats = {
-      // Vapor body knit, perforated side panels, smooth stretch sleeves. The folds are in the mesh;
+      // Vapor body knit, perforated side panels, smooth stretch sleeves. The folds are in the mesh and the fold map;
       // the maps add only construction: seams, hems, panels
       jersey: fabric({ micro: ['knit', 'perf'], pattern: pat.jersey, macro: this.cutMap(torsoDetail, { y: 'v', tack: true }), zone: torsoZones(meta, A),
         microStrength: 0.45, cavity: 0.55, roughness: 0.78, sheen: 0.45, fold: meta.folds.jersey, aniso: A }),

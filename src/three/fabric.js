@@ -380,10 +380,11 @@ const foldVertex = (decal) => `#include <begin_vertex>
 const FOLD_NORMAL = /* glsl */`
 	vec3 fold = texture2D( uFolds, vFold ).rgb;
 	{
+		float bright = dot( diffuseColor.rgb, vec3( 0.33 ) );   // light bounces about inside the creases of white cloth
 		vec3 q0 = dFdx( vViewPosition ), q1 = dFdy( vViewPosition ), r0 = cross( q1, normal ), r1 = cross( normal, q0 );
-		vec2 s0 = dFdx( vFold ), s1 = dFdy( vFold ), g = ( fold.rg * 2.0 - 1.0 ) * uFoldK * 1.4;
-		vec3 slope = ( r0 * dot( s0, g ) + r1 * dot( s1, g ) ) / dot( q0, r0 );
-		normal = normalize( normal + slope * faceDirection );
+		vec2 s0 = dFdx( vFold ), s1 = dFdy( vFold ), g = ( fold.rg * 2.0 - 1.0 ) * uFoldK * 1.4 * ( 1.0 - 0.3 * bright );
+		float det = dot( q0, r0 );
+		if ( abs( det ) > 1e-14 ) normal = normalize( normal + ( r0 * dot( s0, g ) + r1 * dot( s1, g ) ) / det * faceDirection );
 	}
 `;
 
@@ -438,7 +439,7 @@ uniform float uMicro; uniform float uCavity; uniform float uAO; uniform float uS
       .replace('#include <begin_vertex>', foldVertex(fold === 'decal'));
     shader.fragmentShader = shader.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec2 vFold; uniform sampler2D uFolds; uniform float uFoldK;')
       .replace('normal = normalize( tbn * fN );', `normal = normalize( tbn * fN );${FOLD_NORMAL}`)
-      .replace('diffuseColor.rgb *= fcav;', 'diffuseColor.rgb *= fcav * mix( 1.0, fold.b, uFoldK );');
+      .replace('diffuseColor.rgb *= fcav;', 'diffuseColor.rgb *= mix( fcav * mix( 1.0, fold.b, uFoldK ), 1.0, 0.4 * dot( diffuseColor.rgb, vec3( 0.33 ) ) );');
   };
   mat.customProgramCacheKey = () => `fabric6${pattern ? 'p' : ''}${fold === 'decal' ? 'd' : fold ? 'f' : ''}`;
   return mat;
