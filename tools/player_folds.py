@@ -148,7 +148,7 @@ def pants_excess(R, zc, frame, hem):
             ph[m] = np.arctan2(d @ fr, d @ lat); up[m] = q[:, 2] - k[2]; A[m] = np.stack([ph[m] * .09 + sg * .4, q[:, 2]], 1)
         one = np.ones(len(P)); v1, v2, v3 = n1(A), n2(A), n3(A); z = P[:, 2] - zc; L = []
         front = ss(.1, .5, np.sin(ph)); rear = ss(.1, .5, -np.sin(ph)); inner = ss(1.9, 2.6, np.abs(ph)); knee = lambda a, b: np.exp(-((up - a) / b) ** 2)
-        tight = ss(.25, .75, np.abs(ph))                                            # the stripe down the outside is a second layer
+        tight = ss(.40, 1.0, np.abs(ph))                                            # the stripe down the outside is a second layer
         sgn = np.where(np.sin(ph) >= 0, 1.0, -1.0)
         # out of the crotch: up over the hip in front, round under the seat behind. e: how far out on the leg, d: its direction in the sheet
         e = (np.pi - np.abs(ph)) * .09; r = np.hypot(e, z) + 1e-6
@@ -158,9 +158,9 @@ def pants_excess(R, zc, frame, hem):
         L.append((rear * np.exp(-((z + .035) / .035) ** 2) * np.clip(.05 + .05 * v1, 0, .16), (.35 * one, one)))
         L.append((inner * ss(.10, .18, up) * (1 - ss(-.06, .0, z)) * np.clip(.015 + .04 * v2, 0, .12), (one, .45 * sgn)))
         # behind the knee: a stack of level creases; in front small ones over and under the pad
-        L.append((rear * tight * knee(.008, .042) * np.clip(.065 + .05 * v1, 0, .16), (.10 * v3, one)))
-        L.append(((1 - rear) * tight * knee(.080, .022) * np.clip(.020 + .035 * v1, 0, .09), (.12 * v3, one)))
-        L.append(((1 - .6 * front) * tight * knee(.04, .045) * np.clip(.012 + .03 * v1, 0, .08), (.5 * sgn, one)))
+        L.append((rear * tight * knee(.008, .042) * np.clip(.040 + .035 * v1, 0, .10), (.10 * v3, one)))
+        L.append(((1 - rear) * tight * knee(.080, .022) * np.clip(.008 + .018 * v1, 0, .045), (.12 * v3, one)))
+        L.append(((1 - .85 * front) * tight * knee(.04, .045) * np.clip(.006 + .018 * v1, 0, .05), (.5 * sgn, one)))
         # the hem
         L.append((ss(-hem + .008, -hem + .020, up) * (1 - ss(-hem + .022, -hem + .055, up)) * np.clip(.035 + .03 * v2, 0, .1), (one, 0 * one)))
         # over the hip bone, down from the belt
@@ -211,6 +211,12 @@ def fold_pants(PP, X, NQ, par, R, zc, frame, hem, waist, yc, col, log=print):
     held = each(lv, rows)
     pinned = lambda l: (held[l] > .4) | (lv[l][0][:, 2] > waist.z(lv[l][0][:, 0], lv[l][0][:, 1]) - .012)
     Y = buckle([a + b for a, b in zip(lv, ((40, .03), (36, .05), (24, .07)))], pants_excess(R, zc, frame, hem), 0, col, .0028, pinned, log=log)
+    # tight over the knee and the pad in it: there the cloth keeps only part of what the solver throws up
+    X = lv[2][0]; near = np.zeros(len(X))
+    for s, sg in (('L', 1), ('R', -1)):
+        k, ax, lat, fr, _ = frame(R, s); d = X - k; m = X[:, 0] * sg >= 0; ph = np.arctan2(d @ fr, d @ lat)
+        near[m] = (np.exp(-((d[:, 2] - .035) / .085) ** 2) * (.45 + .2 * ss(-.5, .3, np.sin(ph))))[m]
+    Y = X + (Y - X) * (1 - near)[:, None]
     return dict(X=Y, Q=lv[2][1])
 
 

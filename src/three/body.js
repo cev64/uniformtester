@@ -83,7 +83,7 @@ uniform sampler2D uRelief; uniform vec3 uPigment; uniform vec3 uBlood; uniform v
 	#define GRAIN( uv ) ( texture2D( normalMap, uv ).xyz * 2.0 - 1.0 )
 	vec3 gx = GRAIN( SKG * vSkP.zy ) * skW.x, gy = GRAIN( SKG * vSkP.xz ) * skW.y, gz = GRAIN( SKG * vSkP.xy ) * skW.z;
 	gx.xy = gx.xy * SKG / 33.0; gy.xy = gy.xy * SKG / 33.0; gz.xy = gz.xy * SKG / 33.0;
-	vec3 skB = ( texture2D( uRelief, vMapUv ).rgb - 0.50196 ) * 2.5 + vec3( gy.x + gz.x, gx.y + gz.y, gx.x + gy.y ) * normalScale.x;
+	vec3 skB = ( texture2D( uRelief, vMapUv ).rgb - 0.50196 ) * 2.0 + vec3( gy.x + gz.x, gx.y + gz.y, gx.x + gy.y ) * normalScale.x;
 	normal = normalize( normal + normalMatrix * skB * faceDirection );
 	float skPore = gx.z + gy.z + gz.z;
 	roughnessFactor = clamp( roughnessFactor + ( skT.r - 0.5 ) * 0.30 + ( 0.9 - skPore ) * 0.5 + skHair * 0.25, 0.36, 0.95 );`)

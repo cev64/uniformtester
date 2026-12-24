@@ -393,11 +393,11 @@ for s in 'LR':
 V0 = B['verts']; leg = B['leg'] > 0.5
 foot_all = V0[leg & (V0[:, 2] < R.ANK['L'][2] + 0.01)]
 GROUND_Z = float(foot_all[:, 2].min()) - 0.003 - 0.012 - 0.0145 * 0.8
-LV, LQ, LA, LN = pp.hi_body(B); NR, ANKLE = len(S['L']['P']) // 81, 95                              # the sock's row below which the shoe's own piece of it takes over
+LV, LQ, LA, LN = pp.hi_body(B); NR = len(S['L']['P']) // 81; ANKLE = round(.95 * S['rows'])                              # the sock's row below which the shoe's own piece of it takes over
 for s in 'LR':
     own = (LA['leg'] > 0.5) & (LV[:, 0] * pg.SG[s] > 0) & (LV[:, 2] < R.ANK[s][2] + 0.16)
     S[s]['T'] = S[s]['T'][(S[s]['T'] < (ANKLE + 1) * 81).all(1)]
-    meshes += cleat_mod.build_cleat(s, LV[own], LN[own], R.ANK[s], [S[s][k].reshape(NR, 81, -1)[ANKLE] for k in ('P', 'N')] + [S[s]['color'].reshape(NR, 81, 3)[ANKLE, :, 0]], (ANKLE, 1 - ANKLE / 100, S['length']), S['scale'], GROUND_Z)
+    meshes += cleat_mod.build_cleat(s, LV[own], LN[own], R.ANK[s], [S[s][k].reshape(NR, 81, -1)[ANKLE] for k in ('P', 'N')] + [S[s]['color'].reshape(NR, 81, 3)[ANKLE, :, 0]], (ANKLE, 1 - ANKLE / S['rows'], S['length']), S['scale'], GROUND_Z)
 log('cleats')
 
 # ─── gloves, wristbands, eye black, eyes, skin ────────────────────────

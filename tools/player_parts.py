@@ -151,7 +151,7 @@ def socks(R, B, pants_hem, NR=130, M=80, INTO=8):
         out[s] = dict(name='socks', material='socks', P=X2.reshape(-1, 3), N=N2.reshape(-1, 3), uv=np.stack([u, v], -1).reshape(-1, 2),
                       uv1=np.stack([u * 0.36, (1 - jj)[:, None] * L + 0 * u], -1).reshape(-1, 2) / 0.6, T=quad_t(Q2))
         Ls.append((L, circ))
-    out.update(rv=1 - np.arange(NR + 1) / NR, rc=Ls[0][1], length=Ls[0][0], scale=0.6)
+    out.update(rv=1 - np.arange(NR + 1) / NR, rc=Ls[0][1], length=Ls[0][0], scale=0.6, rows=NR)
     return out
 
 

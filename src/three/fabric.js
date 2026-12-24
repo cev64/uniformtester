@@ -370,7 +370,11 @@ const SHADED = `#ifdef USE_NORMALMAP
 #else
 	float fshade = 1.0;
 #endif
-` + softShade('fshade');
+	float fopen = smoothstep( 0.3, 0.85, vPart.r );   // the lights from behind cast no shadows: keep them out of armholes and creases
+` + softShade('fshade').replace('getDirectionalLightInfo( directionalLight, directLight );', `$&
+		#if UNROLLED_LOOP_INDEX > 0
+		directLight.color *= fopen;
+		#endif`);
 
 // Cloth is rough in the large: light goes in between the yarns, so a lit fold is flatter than a painted ball and its
 // shaded side falls off sooner (Oren-Nayar, Fujii's form, scaled to keep the brightness of cloth facing the light).

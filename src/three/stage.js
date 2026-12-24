@@ -166,6 +166,8 @@ export class Stage {
     // lifts black uniforms off the black background.
     this.rimL = dir(RIM, RIM_L, -3.3, 3.0, -3.0);
     this.rimR = dir(RIM, RIM_R, 3.5, 2.6, -3.0);
+    // What the lit field throws back: diffuse only, so white cloth stays white in the shade and black stays black.
+    this.scene.add(new THREE.HemisphereLight(0xf6f8ff, 0xb4b2b0, 0.75));
   }
 
   // ─── public controls ────────────────────────────────────────────────
