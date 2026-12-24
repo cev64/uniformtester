@@ -27,7 +27,7 @@ assets = {
     'public/models/helmet.glb': data(a.helmet, 'model/gltf-binary'),
     'public/models/player.json': data('public/models/player.json', 'application/json'),
     'public/models/helmet_detail.png': data('public/models/helmet_detail.png', 'image/png'),
-    **{f'public/models/{f}.webp': data(f'public/models/{f}.webp', 'image/webp') for f in ('glove_n', 'glove_m', 'cleat_n', 'cleat_m')},
+    **{f'public/models/{f}.webp': data(f'public/models/{f}.webp', 'image/webp') for f in ('folds', 'skin_tone', 'skin_relief', 'glove_n', 'glove_m', 'cleat_n', 'cleat_m')},
 }
 for f in sorted(os.listdir('public/logos')):
     im = Image.open(os.path.join('public/logos', f)).convert('RGBA')
