@@ -1,15 +1,17 @@
 // Cloth for the uniform: procedural knit textures and the fabric material.
 //
-// Every garment material samples three things on top of its colour map:
-//   - a MACRO normal map in the garment's own UV space (seams, cover-stitch
-//     rows, hem bindings, belt loops) painted at real centimetres from
-//     player.json, like the colour maps in garments.js;
-//   - two tiling MICRO normal maps (e.g. the Vapor body knit and the
-//     laser-perforated mesh) repeated at their real size in cm, blended by
-//   - a ZONE map in the same UV space: R = second micro weave (perforated
-//     panels), G = ambient occlusion (seams), B = smooth
-//     stretch panels (micro relief turned down, a little more sheen).
-// Micro maps carry a cavity term in alpha that darkens the pores/holes.
+// Every garment material samples these on top of its colour map:
+//   - a MACRO normal map in the garment's own UV space (seams, hem bindings,
+//     puckers) painted at real centimetres from player.json, like the colour
+//     maps in garments.js;
+//   - one or two tiling MICRO normal maps (e.g. the Vapor body knit and the
+//     open mesh of the side panels) repeated at their real size in cm;
+//   - a ZONE map in the same UV space: R = second micro weave (mesh panels),
+//     G = ambient occlusion (seams), B = smooth stretch panels, A = distance
+//     to the nearest seam, from which the shader draws the stitches;
+//   - a YARN tile that makes dye, lustre and lie a little uneven.
+// Micro maps carry a cavity term in alpha that darkens the pores/holes. Both
+// weave and cavity fade into roughness before they are too small to draw.
 //
 // The same material drives the number/letter/logo decals ('applique' mode):
 // macro = the appliqué's own bevel + stitching normal map, micro = tackle
@@ -85,7 +87,7 @@ export function heightCanvas(W, H) {
   ctx.fillRect(0, 0, W, H);
   return { c, ctx };
 }
-export function readHeight(c, scale = 1) {
+function readHeight(c, scale = 1) {
   const { width: W, height: H } = c;
   const d = c.getContext('2d').getImageData(0, 0, W, H).data;
   const h = new Float32Array(W * H);
@@ -218,8 +220,8 @@ const MICRO_DEFS = {
   perf: { cm: 3.2, pitch: 0.28, make: () => pierced(knit(40, { gap: 0.4, seed: 5 }), 8, 16, 0.029, { deep: 1.8, dark: 0.04, tall: 1.25 }), strength: 2.6 },
   // sleeves: a closer stretch knit, tucked every third loop into a fine grain of dimples 1.7 mm apart
   stretch: { cm: 1.7, pitch: 0.12, make: () => pierced(knit(30, { gap: 0.4, seed: 2 }), 10, 20, 0.024, { deep: 0.35, dark: 0.5, tall: 0.8 }), strength: 2.2 },
-  // game pants: stretch twill, ~0.7 mm ribs
-  pantsTwill: { cm: 1.6, pitch: 0.07, make: () => twill(22, { dir: 2, yarn: 0.3, sharp: 0.8 }), strength: 2.4 },
+  // game pants: stretch twill, 1.1 mm ribs
+  pantsTwill: { cm: 2.2, pitch: 0.13, make: () => twill(20, { dir: 1, yarn: 0.45, sharp: 0.9 }), strength: 2.4 },
   // socks: 1x1 rib, 2.7 mm columns
   rib: { cm: 1.6, pitch: 0.27, make: () => rib(6, 24), strength: 1.7 },
   // collar: finer rib, its ribs across the band; the mesh of the F.U.S.E. insert's windows
@@ -271,7 +273,7 @@ function yarnTexture() {
     d[i] = 127.5 + 127 * Math.max(-1, Math.min(1, (H(x + 1, y) - H(x - 1, y)) * -9));
     d[i + 1] = 127.5 + 127 * Math.max(-1, Math.min(1, (H(x, y + 1) - H(x, y - 1)) * -9));
     d[i + 2] = 127.5 + 100 * Math.max(-1.27, Math.min(1.27, mott * 0.75 + slub * 0.5 + row[y] * 0.35));
-    d[i + 3] = 127.5 + 100 * Math.max(-1.27, Math.min(1.27, (noise(u * 7, v * 7, 7, 65) - 0.5) * 1.2 + slub * 0.8 + row[y] * 0.6));
+    d[i + 3] = 127.5 + 100 * Math.max(-1.27, Math.min(1.27, (noise(u * 7, v * 7, 7, 65) - 0.5) * 1.1 + slub * 0.4 + row[y] * 0.35));
   }
   yarnTex = dataTex(d, n, n, 8);
   yarnTex.wrapT = THREE.RepeatWrapping;
@@ -425,9 +427,15 @@ const FRAG_MAPS = /* glsl */`
 #ifdef CLOTH_PATTERN
 	float fdraw = 1.0 - vPart.g;                    // plain cloth where a knot of it would crush the pattern
 	// where the drape has squeezed or drawn out the pattern, the weave would show as streaks
-	vec2 fpu = dFdx( fcm ), fpv = dFdy( fcm );
-	float fgrain = 1e-4 * abs( fpu.x * fpv.y - fpu.y * fpv.x ) / max( length( cross( dFdx( vViewPosition ), dFdy( vViewPosition ) ) ), 1e-12 );
-	float fplain = min( fdraw, smoothstep( 0.30, 0.62, fgrain ) * smoothstep( 3.2, 1.8, fgrain ) );
+	// (fgrain: least and most cm of pattern to a cm of cloth, whichever way it is pulled, from the two metric tensors)
+	vec3 fpx3 = dFdx( vViewPosition ), fpy3 = dFdy( vViewPosition );
+	vec2 fcx = dFdx( fcm ), fcy = dFdy( fcm );
+	float fE = dot( fpx3, fpx3 ), fF = dot( fpx3, fpy3 ), fG = dot( fpy3, fpy3 ), fdet = 1e4 * max( fE * fG - fF * fF, 1e-20 );
+	float ftr = 0.5 * ( fG * dot( fcx, fcx ) - 2.0 * fF * dot( fcx, fcy ) + fE * dot( fcy, fcy ) ) / fdet;
+	float fcr = fcx.x * fcy.y - fcx.y * fcy.x;
+	float froot = sqrt( max( ftr * ftr - fcr * fcr / fdet * 1e-4, 0.0 ) );
+	vec2 fgrain = sqrt( max( vec2( ftr - froot, ftr + froot ), 0.0 ) );
+	float fplain = min( fdraw, smoothstep( 0.4, 0.62, fgrain.x ) * ( 1.0 - smoothstep( 1.6, 2.2, fgrain.y ) ) );
 	mapN.xy *= fdraw; fmN.xy *= fplain; fwave *= fdraw;
 #endif
 	fmN.xy *= fsmall;

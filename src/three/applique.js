@@ -99,10 +99,14 @@ export function contours(a, W, H, step = 2) {
       prev = cur; cur = next;
     }
     if (line.length <= 4) continue;
-    // which side of the line the shape is on
-    const m = line.length >> 1, [ax, ay] = line[m - 1], [bx, by] = line[m + 1], l = 2 * step / (Math.hypot(bx - ax, by - ay) || 1);
-    const qx = Math.round(line[m][0] - (by - ay) * l), qy = Math.round(line[m][1] + (bx - ax) * l);
-    line.inward = a[Math.min(H - 1, Math.max(0, qy)) * W + Math.min(W - 1, Math.max(0, qx))] > T ? 1 : -1;
+    // which side of the line the shape is on, asked at a few points along it
+    let vote = 0;
+    for (let k = 1; k < 8; k++) {
+      const m = Math.max(1, Math.floor((line.length - 1) * k / 8)), [ax, ay] = line[m - 1], [bx, by] = line[m + 1], l = 2 * step / (Math.hypot(bx - ax, by - ay) || 1);
+      const qx = Math.round(line[m][0] - (by - ay) * l), qy = Math.round(line[m][1] + (bx - ax) * l);
+      vote += a[Math.min(H - 1, Math.max(0, qy)) * W + Math.min(W - 1, Math.max(0, qx))] > T ? 1 : -1;
+    }
+    line.inward = Math.sign(vote);
     lines.push(line);
   }
   return lines;
@@ -234,7 +238,7 @@ export function buildApplique(layers, { style = 'twill', pxPerMm = 2, halo = tru
     } else if (S.edge && thread) {
       // embroidery ends in a border of satin stitches laid square to the edge, side by side
       tctx.strokeStyle = '#fff'; tctx.lineWidth = 0.27 * pxPerMm; tctx.lineJoin = 'miter';
-      tctx.stroke(zigzags(contours(alphas[i], W, H, Math.max(1, Math.round(pxPerMm * 0.3))), pxPerMm, 0.6 * pxPerMm, [1.4, 0]));
+      tctx.stroke(zigzags(contours(alphas[i], W, H, Math.max(1, Math.round(pxPerMm * 0.45))), pxPerMm, 0.6 * pxPerMm, [1.4, 0]));
     }
   });
 

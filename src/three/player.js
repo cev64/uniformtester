@@ -125,8 +125,8 @@ const FINISH = {
 // plastic hot spot), the diagonal twill visible up close. The sheen is tinted
 // by the dye; silver (metallic) pants keep a little more lustre.
 const PANTS_FINISH = {
-  cloth: { microStrength: 0.75, cavity: 0.42, roughness: 0.8, specularIntensity: 0.4, sheen: 0.4, sheenRoughness: 0.7 },
-  metallic: { microStrength: 0.65, cavity: 0.36, roughness: 0.66, specularIntensity: 0.65, sheen: 0.7, sheenRoughness: 0.55 },
+  cloth: { microStrength: 1.0, cavity: 0.8, roughness: 0.8, specularIntensity: 0.4, sheen: 0.4, sheenRoughness: 0.7 },
+  metallic: { microStrength: 0.9, cavity: 0.7, roughness: 0.66, specularIntensity: 0.65, sheen: 0.7, sheenRoughness: 0.55 },
 };
 const isMetallicPants = (p) => {
   if (p.finish) return p.finish === 'metallic';
@@ -268,8 +268,8 @@ export class Player {
       sleeve: fabric({ micro: ['stretch'], pattern: pat.sleeve, seams: true, macro: sleeveDetail(meta, A), zone: sleeveZones(meta, A),
         microStrength: 0.9, cavity: 0.8, smooth: 0.3, smoothGloss: 0, roughness: 0.78, sheen: 0.45, uneven: 0.35, aniso: A }),
       // game pants: satin stretch twill (finish set per pants in setUniform)
-      pants: fabric({ micro: ['pantsTwill'], pattern: pat.pants, shade: [0.35, 1], seams: true, macro: pantsDetail(meta, A), zone: pantsZones(meta, A), ...PANTS_FINISH.cloth, aniso: A }),
-      socks: fabric({ micro: ['rib'], pattern: pat.socks, shade: [0.3, 0.3], zone: sockZones(meta), smooth: 0.5, smoothGloss: 0, microStrength: 1.4, cavity: 0.9, roughness: 0.9, sheen: 0.35, aniso: A }),
+      pants: fabric({ micro: ['pantsTwill'], cm: [54, meta.regions.pants.length * 100], shade: [0.35, 1], seams: true, macro: pantsDetail(meta, A), zone: pantsZones(meta, A), ...PANTS_FINISH.cloth, uneven: 0.35, aniso: A }),
+      socks: fabric({ micro: ['rib'], pattern: pat.socks, shade: [0.3, 0.3], zone: sockZones(meta), smooth: 0.5, smoothGloss: 0, microStrength: 1.4, cavity: 0.9, roughness: 0.92, specularIntensity: 0.7, sheen: 0.3, aniso: A }),
       skin: skinMaterial(skinNormal()),
       // synthetic knit upper: soft sheen rather than a patent-leather shine
       cleat: partMaterial({ roughness: 0.5, clearcoat: 0.18, clearcoatRoughness: 0.45, sheen: 0.25, sheenRoughness: 0.5, normalMap: knitN([2.5, 2.5]), normalScale: new THREE.Vector2(0.22, 0.22) }, SHOE),
