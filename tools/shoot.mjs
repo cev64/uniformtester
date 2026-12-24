@@ -53,6 +53,7 @@ const VIEWS = {
   cleat34: { theta: 0.85, phi: 1.2, r: 0.7, target: [0.12, 0.06, 0.03] },
   towel: { theta: -0.35, phi: 1.5, r: 1.1, target: [-0.08, 0.88, 0] },
   // close-ups for cloth, stitching and branding detail
+  wordclose: { theta: 0.1, phi: 1.5, r: 0.45, target: [0, 1.45, 0.1] },
   numclose: { theta: 0.25, phi: 1.5, r: 0.9, target: [0.04, 1.32, 0] },
   // the patch, by side (the player's)
   patchL: { theta: 0.2, phi: 1.5, r: 0.42, target: [0.115, 1.54, 0.1] },

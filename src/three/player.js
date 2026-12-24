@@ -115,9 +115,9 @@ const ALBEDO = '#EAEAEA';
 // Appliqué finishes: the micro weave and sheen of each kind of decal.
 const FINISH = {
   twill: { micro: ['tackle'], microStrength: 1.1, roughness: 0.68, specularIntensity: 0.8, anisotropy: 0.6, anisotropyRotation: Math.PI / 4, sheen: 0.4, sheenRoughness: 0.5, cavity: 0.7, uneven: 0.2 },
-  pressed: { micro: ['knit'], microStrength: 0.22, roughness: 0.4, sheen: 0, clearcoat: 0.25, clearcoatRoughness: 0.45, cavity: 0.15 },
-  embroidered: { micro: ['satin'], microStrength: 1.0, roughness: 0.5, anisotropy: 0.5, anisotropyRotation: Math.PI / 6, sheen: 0.4, sheenRoughness: 0.4, cavity: 0.8, uneven: 0.15 },
-  print: { micro: ['knit'], microStrength: 0.45, roughness: 0.8, sheen: 0.3, cavity: 0.4 },
+  pressed: { micro: ['knit'], microStrength: 0.22, roughness: 0.42, sheen: 0, clearcoat: 0.2, clearcoatRoughness: 0.45, cavity: 0.2, uneven: 0.12 },
+  embroidered: { micro: ['satin'], microStrength: 1.2, roughness: 0.55, specularIntensity: 0.6, anisotropy: 0.5, anisotropyRotation: Math.PI / 6, sheen: 0.25, sheenRoughness: 0.4, cavity: 1, uneven: 0.15 },
+  print: { micro: ['stretch'], microStrength: 0.7, roughness: 0.78, sheen: 0.45, cavity: 0.6, uneven: 0.35 },
 };
 
 // Game pants (Nike Vapor): nylon/spandex stretch twill. A broad, soft sheen

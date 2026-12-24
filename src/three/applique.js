@@ -110,12 +110,13 @@ export function contours(a, W, H, step = 2) {
 
 // Zig-zag stitches along the outlines of a piece, as one path: amplitude/pitch in px. They bite well into the piece they
 // hold down and only just reach over its edge onto the cloth below.
-function zigzags(lines, amp, pitch) {
+// bite: how far in and out they go, x amp.
+function zigzags(lines, amp, pitch, bite = [1.4, -0.6]) {
   const path = new Path2D();
-  for (const ln of lines) zigzag(path, ln, amp, pitch);
+  for (const ln of lines) zigzag(path, ln, amp, pitch, bite);
   return path;
 }
-function zigzag(path, line, amp, pitch) {
+function zigzag(path, line, amp, pitch, bite) {
   // resample by arc length
   const n = line.length;
   const acc = [0];
@@ -139,7 +140,7 @@ function zigzag(path, line, amp, pitch) {
     let nx = -(pb[1] - pa[1]), ny = pb[0] - pa[0];
     const l = Math.hypot(nx, ny) || 1;
     nx /= l; ny /= l;
-    const reach = amp * line.inward * (k % 2 ? 1.4 : -0.6);
+    const reach = amp * line.inward * bite[k % 2];
     path[k ? 'lineTo' : 'moveTo'](p[0] + nx * reach, p[1] + ny * reach);
   }
 }
@@ -177,7 +178,7 @@ export function buildApplique(layers, { style = 'twill', pxPerMm = 2, halo = tru
   const ctx = out.getContext('2d');
 
   // stitch thread relief
-  const thread = S.stitch ? cpuCanvas(W, H) : null;
+  const thread = S.stitch || (S.edge && pxPerMm > 4) ? cpuCanvas(W, H) : null;
   const tctx = thread?.getContext('2d');
 
   // composite colours, with each layer's stitching drawn on top of it
@@ -230,6 +231,10 @@ export function buildApplique(layers, { style = 'twill', pxPerMm = 2, halo = tru
       tctx.strokeStyle = '#fff'; tctx.lineWidth = lw; tctx.lineJoin = 'miter';
       tctx.stroke(sewn);
       tctx.restore();
+    } else if (S.edge && thread) {
+      // embroidery ends in a border of satin stitches laid square to the edge, side by side
+      tctx.strokeStyle = '#fff'; tctx.lineWidth = 0.27 * pxPerMm; tctx.lineJoin = 'miter';
+      tctx.stroke(zigzags(contours(alphas[i], W, H, Math.max(1, Math.round(pxPerMm * 0.3))), pxPerMm, 0.6 * pxPerMm, [1.4, 0]));
     }
   });
 
@@ -298,7 +303,11 @@ export function buildApplique(layers, { style = 'twill', pxPerMm = 2, halo = tru
   }
   if (thread) {
     const ta = alphaOf(thread);
-    for (let p = 0; p < N; p++) h[p] += ta[p] * S.thick * 0.4;
+    for (let p = 0; p < N; p++) h[p] += ta[p] * S.thick * (S.edge ? 1.2 : 0.4);
+    if (S.edge) {
+      const wide = 1.35 * pxPerMm, sd = sds[sds.length - 1];
+      for (let p = 0; p < N; p++) if (sd[p] < 0 && sd[p] > -wide) occl[p] = Math.max(occl[p], 0.15 * (1 - ta[p]));
+    }
   }
 
   // apply occlusion: darken covered pixels, add a soft contact shadow outside
