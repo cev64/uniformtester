@@ -204,7 +204,8 @@ that every logo key has a file. Run it with `npm run build` before a push.
 ## Model pipeline
 
 `public/models/` holds `player.glb`, `helmet.glb`, their `player.json` /
-`helmet.json` metadata, `helmet_detail.png` (baked bump map) and the two skin
+`helmet.json` metadata, `helmet_detail.png` (baked bump map), `folds.webp`
+(baked creases of the jersey and pants) and the two skin
 maps shared by all skin tones: `skin_tone.webp` (pigment, blood and hair) and
 `skin_relief.webp` (veins, creases, wrinkles). Rebuilding them is only needed
 when the geometry changes.
@@ -221,14 +222,14 @@ MAKEHUMAN_DATA=<dir>/makehuman/data npm run build:model
    MakeHuman base mesh and macro targets, rigged and posed with relaxed arms;
    generates the shoulder pads, jersey, pants, socks and gloves from the posed
    body, lays out their UVs, adds the cleats and exports `player.glb` +
-   `player.json`. `MAKEHUMAN_DATA` defaults to `/tmp/mh/makehuman/data`.
+   `player.json` + `folds.webp`. `MAKEHUMAN_DATA` defaults to `/tmp/mh/makehuman/data`.
 2. `tools/build_helmet.py --out /tmp/uniformlab-model`: the SpeedFlex shell,
    facemasks, chin strap and interior; exports `helmet.glb`, `helmet.json` and
    `helmet_detail.png`.
-3. `tools/simplify_player.mjs`: reduces the player to about 170k triangles.
+3. `tools/simplify_player.mjs`: reduces the player to about 200k triangles.
 4. `gltf-transform meshopt` on both `.glb` files into `public/models/`
    (the app loads them with the meshopt decoder).
-5. Copies `player.json`, `helmet.json` and `helmet_detail.png` to `public/models/`.
+5. Copies `player.json`, `folds.webp`, `helmet.json` and `helmet_detail.png` to `public/models/`.
 6. `tools/build_collar.mjs`: replaces the collars in `player.glb`. Run it alone
    (`node tools/build_collar.mjs`) after changing only the collar's shape.
 

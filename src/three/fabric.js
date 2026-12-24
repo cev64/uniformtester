@@ -461,6 +461,23 @@ ${FRAG_THREAD}
 #endif
 `;
 
+// The folds the mesh is too coarse to hold (tools/player_folds.py): one map for the whole uniform, r g = slope of
+// the cloth along the map's u and v, b = shade in the creases. A garment finds its part of it by its uv0 and a
+// rectangle (color.b picks the left arm's or leg's half); decals bring the place along as an attribute.
+export const FOLDS = { value: null };
+const foldVertex = (decal) => `#include <begin_vertex>
+	vFold = ${decal ? 'fold' : 'uFoldRect.xy + uv * uFoldRect.zw + vec2( color.b * ( uFoldRect.z + 0.0078125 ), 0.0 )'};`;
+const FOLD_NORMAL = /* glsl */`
+	vec3 fold = texture2D( uFolds, vFold ).rgb;
+	{
+		float bright = dot( diffuseColor.rgb, vec3( 0.33 ) );   // light bounces about inside the creases of white cloth
+		vec3 q0 = dFdx( vViewPosition ), q1 = dFdy( vViewPosition ), r0 = cross( q1, normal ), r1 = cross( normal, q0 );
+		vec2 s0 = dFdx( vFold ), s1 = dFdy( vFold ), g = ( fold.rg * 2.0 - 1.0 ) * uFoldK * 1.4 * ( 1.0 - 0.3 * bright );
+		float det = dot( q0, r0 );
+		if ( abs( det ) > 1e-14 ) normal = normalize( normal + ( r0 * dot( s0, g ) + r1 * dot( s1, g ) ) / det * faceDirection );
+	}
+`;
+
 /**
  * A cloth material. Options:
  *   micro: [keyA, keyB]   micro weaves (MICRO_DEFS keys); B is used where zone.r = 1
@@ -471,13 +488,15 @@ ${FRAG_THREAD}
  *   shade: [at the hem, at v = .6 and up]  how much of the shadows cast on it are shown
  *   seams: the zone map carries the seams' distance field, to draw their thread from
  *   uneven: how far the dye, lustre and lie of the cloth wander
+ *   fold: [x, y, w, h]    where its uv square lies in the fold map; 'decal' = the geometry says (attribute fold)
+ *   foldK: strength of the folds
  *   microStrength, cavity, ao, smooth, smoothGloss, perfRough
  * plus any MeshPhysicalMaterial parameters.
  */
 export function fabricMaterial({
   micro = ['knit', 'perf'], cm = [100, 70], macro = null, zone = null, macroScale = 1,
   microStrength = 0.6, cavity = 0.5, ao = 1, smooth = 0.6, smoothGloss = 0.08, perfRough = 0.06, aniso = 8, pattern = 0,
-  shade = [1, 1], seams = false, uneven = 0.25,
+  shade = [1, 1], seams = false, uneven = 0.25, fold = null, foldK = 1,
   ...params
 } = {}) {
   const mat = new THREE.MeshPhysicalMaterial({
@@ -494,6 +513,7 @@ export function fabricMaterial({
     uSmooth: { value: smooth }, uSmoothGloss: { value: smoothGloss }, uPerfRough: { value: perfRough },
     uShade: { value: new THREE.Vector2(...shade) }, uYarn: { value: yarnTexture() }, uUneven: { value: uneven },
     uMean: { value: A.userData.mean }, uPitch: { value: A.userData.pitch }, uThread: { value: 1.1 },
+    ...(fold && { uFolds: FOLDS, uFoldK: { value: foldK }, uFoldRect: { value: new THREE.Vector4(...(fold === 'decal' ? [] : fold)) } }),
   };
   const defs = `${micro[1] ? '#define TWO_WEAVES\n' : ''}${seams ? '#define SEAMS\n' : ''}`;
   mat.userData.fabric = U;
@@ -509,8 +529,14 @@ uniform float uMicro; uniform float uCavity; uniform float uAO; uniform float uS
       .replace('#include <lights_physical_pars_fragment>', DIFFUSE)
       .replace('#include <lights_fragment_begin>', SHADED)
       .replace('#include <normal_fragment_maps>', FRAG_MAPS);
+    if (!fold) return;
+    shader.vertexShader = shader.vertexShader.replace('#include <common>', `#include <common>\nvarying vec2 vFold; ${fold === 'decal' ? 'attribute vec2 fold;' : 'uniform vec4 uFoldRect;'}`)
+      .replace('#include <begin_vertex>', foldVertex(fold === 'decal'));
+    shader.fragmentShader = shader.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec2 vFold; uniform sampler2D uFolds; uniform float uFoldK;')
+      .replace('normal = normalize( tbn * fN );', `normal = normalize( tbn * fN );${FOLD_NORMAL}`)
+      .replace('diffuseColor.rgb *= fcav;', 'diffuseColor.rgb *= mix( fcav * mix( 1.0, fold.b, uFoldK ), 1.0, 0.4 * dot( diffuseColor.rgb, vec3( 0.33 ) ) );');
   };
-  mat.customProgramCacheKey = () => `fabric7${pattern ? 'p' : ''}${defs}`;
+  mat.customProgramCacheKey = () => `fabric8${pattern ? 'p' : ''}${fold === 'decal' ? 'd' : fold ? 'f' : ''}${defs}`;
   return mat;
 }
 

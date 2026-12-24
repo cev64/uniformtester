@@ -4,7 +4,7 @@ import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
 import { paintFabricNormal, paintLogo, shade, luminance } from './paint.js';
 import { paintTorso, paintSleeveTex, paintPantsTex, paintSocksTex, letteringLayers, eyeCanvas, swooshCanvas, jockTagCanvas, tagCanvas } from './garments.js';
 import { collarSpec, yokeCut, paintCollar, collarDetail, collarZones } from './collar.js';
-import { fabricMaterial, setFabric, torsoDetail, torsoZones, sleeveDetail, sleeveZones, pantsDetail, pantsZones, sockZones, partShader } from './fabric.js';
+import { FOLDS, fabricMaterial, setFabric, torsoDetail, torsoZones, sleeveDetail, sleeveZones, pantsDetail, pantsZones, sockZones, partShader } from './fabric.js';
 import { castRay, patchNormal, projectDecal } from './project.js';
 import { partMaterial, skinMaterial, skinGrain, setSkinTone, eyeMaterial, gloveMaterial, cleatMaterial, shoeShade, wristbandMaterial, gearMaps, eyeblackAlpha } from './body.js';
 export { SKIN_TONES } from './body.js';
@@ -41,6 +41,7 @@ function skinTextures(aniso) {
 
 const MODEL_URL = 'public/models/player.glb';
 const META_URL = 'public/models/player.json';
+const FOLDS_URL = 'public/models/folds.webp';
 
 // Blender (z-up, facing -y) → three.js (y-up, facing +z)
 const B2T = ([x, y, z]) => new THREE.Vector3(x, z, -y);
@@ -165,6 +166,7 @@ function loadModel() {
     modelPromise = Promise.all([
       loadGLB(loader, MODEL_URL),
       loadJSON(META_URL),
+      new THREE.TextureLoader().loadAsync(asset(FOLDS_URL)).then((t) => { t.flipY = false; t.wrapS = THREE.RepeatWrapping; t.anisotropy = 4; FOLDS.value = t; }),
     ]);
   }
   return modelPromise;
@@ -208,16 +210,16 @@ export class Player {
     const SHOE = { key: 'shoe', hook: shoeShade };
     this.cuts = new Map();                                     // construction maps, by cut
     this.mats = {
-      // Vapor body knit, perforated side panels, smooth stretch sleeves. The folds are in the mesh;
+      // Vapor body knit, perforated side panels, smooth stretch sleeves. The folds are in the mesh and the fold map;
       // the maps add only construction: seams, hems, panels
       jersey: fabric({ micro: ['knit', 'perf'], pattern: pat.jersey, seams: true, macro: this.cutMap(torsoDetail, { y: 'v', tack: true }), zone: this.cutMap(torsoZones, { y: 'v', tack: true }),
-        microStrength: 0.7, cavity: 0.75, smooth: 0.8, smoothGloss: 0.05, roughness: 0.82, specularIntensity: 0.8, sheen: 0.45, uneven: 0.35, aniso: A }),
+        microStrength: 0.7, cavity: 0.75, smooth: 0.8, smoothGloss: 0.05, roughness: 0.82, specularIntensity: 0.8, sheen: 0.45, uneven: 0.35, fold: meta.folds.jersey, aniso: A }),
       collar: this.collarCloth('fuse', { micro: ['stretch', 'insertMesh'], microStrength: 0.6, cavity: 0.6, perfRough: 0.1 }),
       collarknit: this.collarCloth('knit', { micro: ['collarRib'], microStrength: 0.8, cavity: 0.5 }),
       sleeve: fabric({ micro: ['stretch'], pattern: pat.sleeve, seams: true, macro: sleeveDetail(meta, A), zone: sleeveZones(meta, A),
-        microStrength: 0.9, cavity: 0.8, smooth: 0.3, smoothGloss: 0, roughness: 0.78, sheen: 0.45, uneven: 0.35, aniso: A }),
+        microStrength: 0.9, cavity: 0.8, smooth: 0.3, smoothGloss: 0, roughness: 0.78, sheen: 0.45, uneven: 0.35, fold: meta.folds.sleeve, aniso: A }),
       // game pants: satin stretch twill (finish set per pants in setUniform)
-      pants: fabric({ micro: ['pantsTwill'], cm: [54, meta.regions.pants.length * 100], shade: [0.35, 1], seams: true, macro: pantsDetail(meta, A), zone: pantsZones(meta, A), ...PANTS_FINISH.cloth, uneven: 0.35, aniso: A }),
+      pants: fabric({ micro: ['pantsTwill'], cm: [54, meta.regions.pants.length * 100], shade: [0.35, 1], seams: true, macro: pantsDetail(meta, A), zone: pantsZones(meta, A), ...PANTS_FINISH.cloth, uneven: 0.35, fold: meta.folds.pants, aniso: A }),
       socks: fabric({ micro: ['rib'], pattern: pat.socks, shade: [0.3, 0.3], zone: sockZones(meta), smooth: 0.5, smoothGloss: 0, microStrength: 1.4, cavity: 0.9, roughness: 0.92, specularIntensity: 0.7, sheen: 0.3, aniso: A }),
       skin: skinMaterial(skin.tone, skin.relief, skinGrain()),
       cleat: cleatMaterial(knitN([1, 1]), maps),
@@ -393,7 +395,7 @@ export class Player {
     // through the sleeve in front of it as a line of specks. projectDecal lifts the decal off the cloth instead
     const common = { map: texture, color: F ? ALBEDO : '#ffffff', transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: 0, polygonOffsetUnits: -120 };
     const mat = F
-      ? fabricMaterial({ ...F, ...common, macro: normal, macroScale: 1, cm: [width * 100, height * 100], side: inside ? THREE.BackSide : THREE.FrontSide, aniso: this.aniso })
+      ? fabricMaterial({ ...F, ...common, macro: normal, macroScale: 1, cm: [width * 100, height * 100], fold: inside ? null : 'decal', side: inside ? THREE.BackSide : THREE.FrontSide, aniso: this.aniso })
       : new THREE.MeshPhysicalMaterial({ ...common, roughness: rough, sheen: 0.2, side: inside ? THREE.BackSide : THREE.FrontSide });
     let used = false;
     for (const mesh of meshes) {
