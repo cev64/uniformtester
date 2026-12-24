@@ -8,30 +8,35 @@ import { FullScreenQuad } from 'three/addons/postprocessing/Pass.js';
 
 // ── tone curve ──
 // Colour-true: straight through the mid tones so team colours land on their
-// hex, then a soft shoulder on the brightest channel that keeps the hue.
-const TONE = { start: 0.58, toe: 0.85, desat: 0.08 };
+// hex, then a long shoulder on the brightest channel that keeps the hue, so
+// white cloth holds its folds instead of clipping.
+const TONE = { start: 0.50, toe: 0.85, grey: 0.25, desat: 0.08 };
 const TONE_GLSL = /* glsl */`
 vec3 toneMap(vec3 c) {
   c = max(c, 0.0);
-  // take off part of the surface haze (the 4 % every dielectric reflects), which otherwise washes colours out
-  float x = min(c.r, min(c.g, c.b));
-  c -= ${TONE.toe} * (x < 0.08 ? x - 6.25 * x * x : 0.04);
-  float peak = max(c.r, max(c.g, c.b));
-  if (peak < ${TONE.start}) return c;
-  const float d = 1.0 - ${TONE.start};
-  float np = 1.0 - d * d / (peak + d - ${TONE.start});
+  float x = min(c.r, min(c.g, c.b)), peak = max(c.r, max(c.g, c.b));
+  // Take off part of the surface haze (the 4 % every dielectric reflects), which otherwise washes colours
+  // out. On black and grey that same light is all there is to show the shape, so most of it stays.
+  float toe = ${TONE.toe} * mix(${TONE.grey}, 1.0, smoothstep(0.15, 0.55, (peak - x) / max(peak, 1e-4)));
+  float off = toe * (x < 0.08 ? x - 6.25 * x * x : 0.04);
+  c -= off; peak -= off;
+  if (peak < ${TONE.start.toFixed(2)}) return c;
+  const float d = 1.0 - ${TONE.start.toFixed(2)};
+  float np = 1.0 - d * d / (peak + d - ${TONE.start.toFixed(2)});
   c *= np / peak;
   return mix(c, vec3(np), 1.0 - 1.0 / (${TONE.desat.toFixed(2)} * (peak - np) + 1.0));
 }`;
 
 // Scene-linear value that the curve turns into `hex` (dark colours only)
 export function untone(hex, exposure = 1) {
-  const c = new THREE.Color(hex);
-  const x1 = Math.min(c.r, c.g, c.b);          // = x - toe (x - 6.25 x²)
-  const a = 6.25 * TONE.toe, b = 1 - TONE.toe;
-  const x = (-b + Math.sqrt(b * b + 4 * a * x1)) / (2 * a);
-  const off = x - x1;
-  return c.setRGB((c.r + off) / exposure, (c.g + off) / exposure, (c.b + off) / exposure);
+  const want = new THREE.Color(hex), c = want.clone();
+  for (let i = 0; i < 40; i++) {
+    const x = Math.min(c.r, c.g, c.b), peak = Math.max(c.r, c.g, c.b);
+    const toe = TONE.toe * THREE.MathUtils.lerp(TONE.grey, 1, THREE.MathUtils.smoothstep((peak - x) / peak, 0.15, 0.55));
+    const off = toe * (x - 6.25 * x * x);
+    c.setRGB(want.r + off, want.g + off, want.b + off);
+  }
+  return c.multiplyScalar(1 / exposure);
 }
 
 const VERT = 'varying vec2 vUv; void main(){ vUv = uv; gl_Position = vec4(position.xy, 0.0, 1.0); }';

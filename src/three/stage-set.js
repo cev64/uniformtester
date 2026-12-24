@@ -81,7 +81,7 @@ uniform sampler2D uReflect;
 uniform mat4 uReflectMat;
 uniform float uReflectOn;
 uniform vec2 uReflectSize;
-uniform highp sampler2DShadow uShadow;
+uniform highp sampler2D uShadow;
 uniform mat4 uShadowMat;
 uniform mat3 uRigRot;           // rig → world
 uniform vec3 uKeyDir;           // rig frame
@@ -172,14 +172,13 @@ float keyShadow(vec3 p) {
   vec4 q = uShadowMat * vec4(uRigRot * p, 1.0);
   if (q.x < 0.0 || q.x > 1.0 || q.y < 0.0 || q.y > 1.0) return 1.0;
   float phi = fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715)))) * 6.2831853;
-  float s = 0.0;
-  // the penumbra opens with distance from the feet
-  float R = 0.004 + 0.022 * smoothstep(0.1, 1.6, length(p.xz));
-  for (int i = 0; i < 10; i++) {
-    float r = sqrt((float(i) + 0.5) / 10.0), a = float(i) * 2.39996323 + phi;
-    s += texture(uShadow, vec3(q.xy + vec2(cos(a), sin(a)) * r * R, q.z - 0.002));
+  // the half shadow opens with distance from the feet, as the part of him that throws it is higher up
+  float R = 0.003 + 0.030 * smoothstep(0.05, 1.5, length(p.xz)), s = 0.0;
+  for (int i = 0; i < 14; i++) {
+    float r = sqrt((float(i) + 0.5) / 14.0), a = float(i) * 2.39996323 + phi;
+    s += step(q.z - 0.0012, texture2D(uShadow, q.xy + vec2(cos(a), sin(a)) * r * R).r);
   }
-  return s / 10.0;
+  return s / 14.0;
 }
 
 vec3 floorColor(vec3 p, vec3 s, vec3 rd, vec3 rds, float t) {

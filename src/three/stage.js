@@ -4,6 +4,7 @@ import { Player } from './player.js';
 import { buildEnvironment } from './stage-env.js';
 import { StageSet } from './stage-set.js';
 import { StagePost, untone } from './stage-post.js';
+import { softShadows, TAPS } from './stage-shadow.js';
 import { LEVELS, STILL, RES, quality, guessLevel, FrameWatch } from './stage-quality.js';
 
 // ─── cameras ──────────────────────────────────────────────────────────
@@ -64,8 +65,6 @@ export class Stage {
     const renderer = new THREE.WebGLRenderer({ antialias: false, alpha: false, depth: false, stencil: false, powerPreference: 'high-performance' });
     renderer.outputColorSpace = THREE.SRGBColorSpace;
     renderer.toneMapping = THREE.NoToneMapping;
-    renderer.shadowMap.enabled = true;
-    renderer.shadowMap.type = THREE.PCFShadowMap;
     renderer.shadowMap.autoUpdate = false;     // the pose is fixed: redraw only when the light or outfit moves
     renderer.setClearColor(PAGE, 1);
     renderer.domElement.style.background = PAGE;
@@ -162,12 +161,7 @@ export class Stage {
     // The key comes from high front right, low enough to rake across the
     // cloth and bring out folds, seams and the thickness of the twill.
     const key = this.key = dir(0xfffefc, 2.65, 3.5, 3.8, 2.9);
-    key.castShadow = true;
-    key.shadow.mapSize.set(2048, 2048);
-    Object.assign(key.shadow.camera, { left: -1.25, right: 1.25, top: 1.3, bottom: -1.35, near: 2, far: 10 });
-    key.shadow.bias = -0.0004;
-    key.shadow.normalBias = 0.012;
-    key.shadow.radius = 5;
+    softShadows(this.renderer, key);
     // Two hard lights from the floodlight banks behind: a clean edge that
     // lifts black uniforms off the black background.
     this.rimL = dir(RIM, RIM_L, -3.2, 2.9, -3.1);
@@ -561,6 +555,7 @@ export class Stage {
     }
     if (this.lastQ !== q) { this.post.trim(q); this.lastQ = q; }
     r.transmissionResolutionScale = q.transmission;
+    this.key.shadow.radius = still ? TAPS.still : TAPS.moving[quality.level];
 
     // the rig follows the camera around the player
     const az = this.controls.getAzimuthalAngle();
