@@ -136,7 +136,7 @@ def shoulder_pads(R, noarm, body):
         d = pc.implicit_to_distance(q - 1, h)
         cap = d if cap is None else np.minimum(cap, d)
     pads = smin(plate, cap, 0.06)
-    return body.with_data(np.clip(pads, -0.2, 0.3))
+    return body.with_data(np.clip(pads, -0.2, 0.3)).blur(0.008)          # stiff foam under cloth: no ledge shows
 
 
 # ─── jersey pattern layout ────────────────────────────────────────────
@@ -288,6 +288,7 @@ def surf_dirs(c, field):
 # ─── jersey ───────────────────────────────────────────────────────────
 GUSSET = 13                      # columns of the sleeve, each way from the middle of the underarm, that lie folded under the arm
 SLEEVE_LEN = 0.094               # shoulder joint -> sleeve hem along the arm
+SLEEVE_GAP = 0.0040              # the hem's distance from the arm
 
 def lerp(a, b, t):
     return a + (b - a) * t
@@ -449,13 +450,11 @@ def jersey_drape(R, P, hull, col, body, waist, pants_field, log=print):
     pins0 = np.concatenate([P.neck, P.low[0]])
     hems = np.concatenate([P.sleeve['L'][-1], P.sleeve['R'][-1]])
     W = pc.shrinkwrap(V, P.Q, hull, 0.004, iters=220, fixed=np.concatenate([pins0, hems]), edge_w=ew)
-    # the sleeve hem stands off the arm like the pad edge above it, except where it passes under the arm
-    for s, sg in SG.items():
-        g = P.sleeve[s]; ax_ = R.ARM[s]; c0 = W[g[-1]].mean(0)
-        for r in range(P.MS // 2, P.MS + 1):
-            k = ss(P.MS / 2, P.MS, r) * 0.004
-            q = W[g[r]] - (c0 + ax_ * ((W[g[r]] - c0) @ ax_).mean()); q -= np.outer(q @ ax_, ax_); q /= np.linalg.norm(q, axis=1, keepdims=True)
-            W[g[r]] += q * (k * ss(-0.6, 0.3, q[:, 0] * sg))[:, None]
+    # below the edge of the pad the sleeve draws in and its hem closes on the arm
+    for s in 'LR':
+        g = P.sleeve[s]
+        for r in range(P.MS - 12, P.MS + 1):
+            d, n = body.grad(W[g[r]]); W[g[r]] -= n * (np.maximum(d - SLEEVE_GAP, 0) * ss(P.MS - 13, P.MS - 1, r))[:, None]
     # pants ledge the jersey blouses over
     X, Y, Z = col.coords()
     ledge = body.with_data(np.maximum(pants_field.d - 0.0015, Z - (waist.z0 + waist.sx * X + waist.sy * (Y - YC))))
@@ -485,7 +484,7 @@ def jersey_drape(R, P, hull, col, body, waist, pants_field, log=print):
         r = (rw[idx_[:, 0]] + rw[idx_[:, 1]]) / 2; u = (un[idx_[:, 0]] + un[idx_[:, 1]]) / 2
         dv = W_[idx_[:, 0]] - W_[idx_[:, 1]]; f = (dv[:, 2] / np.maximum(np.linalg.norm(dv, axis=1), 1e-9)) ** 2
         near = 1 - ss(9, 22, r)
-        return 1 + near * (f * (0.0 + 0.05 * u) + (1 - f) * 0.07)
+        return 1 + near * (f * 0.03 * u + (1 - f) * 0.045)
     rest = rest * tuck(W, idx, rows, uneven)
     # the turned hem of the sleeves is double: it keeps its shape
     hemk = np.zeros(P.n)
@@ -507,7 +506,7 @@ def jersey_drape(R, P, hull, col, body, waist, pants_field, log=print):
     tgt = np.concatenate([W[P.neck], hem]); full = np.zeros((P.n, 3)); full[np.concatenate([P.neck, P.low[0]])] = tgt
     pt = full[par].mean(1)[pf]
     idx2, rest2, k2, kind2 = pc.cloth_constraints(NQ, W2, bend=0.03)
-    rest2 = rest2 * _ease(W2, idx2, slv[par].sum(1), R, z_pl, 0.014)
+    rest2 = rest2 * _ease(W2, idx2, slv[par].sum(1), R, z_pl, 0.003)
     rest2 = rest2 * tuck(W2, idx2, rows[par].mean(1), uneven[par].mean(1))
     X2[pf] = pt
     h2 = hemk[par].min(1); stiff = (h2[idx2[:, 0]] + h2[idx2[:, 1]]) == 2
@@ -516,6 +515,20 @@ def jersey_drape(R, P, hull, col, body, waist, pants_field, log=print):
     X3 = pc.drape(X2, idx2, rest2, k2, kind2, col, CLOTH, pins=pf, steps=170, iters=26, dt=1 / 120, gravity=2.5, damp=0.05,
                   friction=0.25, second=(ledge, loff[par].mean(1), _mask(len(X2), pf)), squash=0.85)
     return dict(W=W, X1=X1, NQ=NQ, par=par, X3=X3, W2=W2, outer=outer, ledge=ledge, hem=hem, slv=slv, z_pl=z_pl)
+
+
+def jersey_base(P, jersey, R, col, noarm, pads, pants_f, waist):
+    """the drape evened out into the surface the folds are put on"""
+    NQ, par = jersey['NQ'], jersey['par']; X = jersey['X3']
+    X = pc.smooth(X, NQ, 4, 0.45, mu=-0.47, fixed=np.where(np.bincount(NQ.ravel(), minlength=len(X)) < 4)[0])
+    # the blouse: iron out creases finer than the cloth would hold and keep the tucked layer behind the outer one
+    row = np.full(P.n, 99.0); row[P.low.ravel()] = np.repeat(np.arange(P.JA + 1), P.NC); row = row[par].mean(1)
+    free = (row > 4.2) & (row < 17)
+    X = np.where(free[:, None], pc.smooth(X, NQ, 2, 0.5, fixed=np.where(~free)[0]), X)
+    rad = X - [0, YC, 0]; rad[:, 2] = 0; rad /= np.linalg.norm(rad, axis=1, keepdims=True)
+    X = X - rad * (0.007 * (1 - ss(3.2, 4.6, row)))[:, None]
+    ribs = noarm.with_data(np.minimum(noarm.d, pads.d))
+    return fair_underarm(P, X, NQ, par, R, col, ribs, pants_f, waist), row
 
 
 def fair_underarm(P, X, NQ, par, R, col, ribs, pants, waist):
@@ -582,8 +595,8 @@ def _ease(W, idx, sl, R, z_pl, extra=0.0):
     axis = np.where((s > 0)[:, None], R.ARM['L'], np.where((s < 0)[:, None], R.ARM['R'], [0, 0, 1.0]))
     f = np.einsum('ij,ij->i', dv, axis) ** 2
     t = 1 - ss(z_pl - 0.10, z_pl + 0.02, m[:, 2])
-    ev = 0.006 + (0.05 + extra) * t; eh = 0.008 + (0.055 + extra) * t
-    ev = np.where(s != 0, 0.02 + extra * 0.7, ev); eh = np.where(s != 0, 0.035 + extra * 0.7, eh)
+    ev = 0.006 + (0.04 + extra) * t; eh = 0.008 + (0.016 + extra) * t
+    ev = np.where(s != 0, 0.008 + extra, ev); eh = np.where(s != 0, 0.004 + extra, eh)
     return 1 + ev * f + eh * (1 - f)
 
 
@@ -650,8 +663,8 @@ def leg_pads(R, body):
             q = (np.abs(a / l) ** 4 + np.abs(la / w) ** 4) ** 0.25
             return th * (1 - ss(1 - e, 1 + e * 0.5, q)) * (fr > 0) * (X * sg > 0.0)
         TH = R.THIGH[s]
-        t = np.maximum(t, pad(lerp(R.HIP[s], R.KNEE[s], 0.53), TH, 0.36, 0.062, 0.088, 0.0075, 0.13))
-        t = np.maximum(t, pad(R.KNEE[s] + TH * 0.002, unit(TH + R.SHIN[s]), 0.10, 0.052, 0.062, 0.006, 0.16))
+        t = np.maximum(t, pad(lerp(R.HIP[s], R.KNEE[s], 0.53), TH, 0.36, 0.060, 0.084, 0.0060, 0.09))
+        t = np.maximum(t, pad(R.KNEE[s] + TH * 0.002, unit(TH + R.SHIN[s]), 0.10, 0.050, 0.060, 0.0050, 0.10))
     return body.with_data(np.minimum(body.d, base.d - t))
 
 

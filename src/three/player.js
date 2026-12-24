@@ -4,7 +4,7 @@ import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
 import { paintFabricNormal, paintLogo, shade, luminance } from './paint.js';
 import { paintTorso, paintSleeveTex, paintPantsTex, paintSocksTex, letteringLayers, eyeCanvas, swooshCanvas, jockTagCanvas, tagCanvas } from './garments.js';
 import { collarSpec, yokeCut, paintCollar, collarDetail, collarZones } from './collar.js';
-import { fabricMaterial, setFabric, torsoDetail, torsoZones, sleeveDetail, sleeveZones, pantsDetail, partShader, softShade } from './fabric.js';
+import { FOLDS, fabricMaterial, setFabric, torsoDetail, torsoZones, sleeveDetail, sleeveZones, pantsDetail, partShader, softShade } from './fabric.js';
 import { castRay, patchNormal, projectDecal } from './project.js';
 import { partMaterial, skinMaterial, gloveMaterial, terryNormal, eyeblackAlpha } from './body.js';
 import { buildApplique, imageApplique } from './applique.js';
@@ -91,6 +91,7 @@ function skinNormal() {
 
 const MODEL_URL = 'public/models/player.glb';
 const META_URL = 'public/models/player.json';
+const FOLDS_URL = 'public/models/folds.webp';
 
 // Blender (z-up, facing -y) → three.js (y-up, facing +z)
 const B2T = ([x, y, z]) => new THREE.Vector3(x, z, -y);
@@ -215,6 +216,7 @@ function loadModel() {
     modelPromise = Promise.all([
       loadGLB(loader, MODEL_URL),
       loadJSON(META_URL),
+      new THREE.TextureLoader().loadAsync(asset(FOLDS_URL)).then((t) => { t.flipY = false; t.wrapS = THREE.RepeatWrapping; FOLDS.value = t; }),
     ]);
   }
   return modelPromise;
@@ -262,13 +264,13 @@ export class Player {
       // Vapor body knit, perforated side panels, smooth stretch sleeves. The folds are in the mesh;
       // the maps add only construction: seams, hems, panels
       jersey: fabric({ micro: ['knit', 'perf'], pattern: pat.jersey, macro: this.cutMap(torsoDetail, { y: 'v', tack: true }), zone: torsoZones(meta, A),
-        microStrength: 0.45, cavity: 0.55, roughness: 0.78, sheen: 0.45, aniso: A }),
+        microStrength: 0.45, cavity: 0.55, roughness: 0.78, sheen: 0.45, fold: meta.folds.jersey, aniso: A }),
       collar: this.collarCloth('fuse', { micro: ['stretch', 'insertMesh'], microStrength: 0.6, cavity: 0.6, perfRough: 0.1 }),
       collarknit: this.collarCloth('knit', { micro: ['collarRib'], microStrength: 0.8, cavity: 0.5 }),
       sleeve: fabric({ micro: ['stretch'], pattern: pat.sleeve, macro: sleeveDetail(meta, A), zone: sleeveZones(meta, A),
-        microStrength: 0.7, smooth: 0.3, smoothGloss: 0, roughness: 0.78, sheen: 0.45, aniso: A }),
+        microStrength: 0.7, smooth: 0.3, smoothGloss: 0, roughness: 0.78, sheen: 0.45, fold: meta.folds.sleeve, aniso: A }),
       // game pants: satin stretch twill (finish set per pants in setUniform)
-      pants: fabric({ micro: ['pantsTwill'], pattern: pat.pants, shade: [0.35, 1], macro: pantsDetail(meta, A, []), ...PANTS_FINISH.cloth, aniso: A }),
+      pants: fabric({ micro: ['pantsTwill'], pattern: pat.pants, shade: [0.35, 1], macro: pantsDetail(meta, A, []), ...PANTS_FINISH.cloth, fold: meta.folds.pants, aniso: A }),
       socks: fabric({ micro: ['rib'], pattern: pat.socks, shade: [0.3, 0.3], microStrength: 1.4, cavity: 0.9, roughness: 0.9, sheen: 0.35, aniso: A }),
       skin: skinMaterial(skinNormal()),
       // synthetic knit upper: soft sheen rather than a patent-leather shine
@@ -446,7 +448,7 @@ export class Player {
     // through the sleeve in front of it as a line of specks. projectDecal lifts the decal off the cloth instead
     const common = { map: texture, color: F ? ALBEDO : '#ffffff', transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: 0, polygonOffsetUnits: -120 };
     const mat = F
-      ? fabricMaterial({ ...F, ...common, macro: normal, macroScale: 1, cm: [width * 100, height * 100], side: inside ? THREE.BackSide : THREE.FrontSide, aniso: this.aniso })
+      ? fabricMaterial({ ...F, ...common, macro: normal, macroScale: 1, cm: [width * 100, height * 100], fold: inside ? null : 'decal', side: inside ? THREE.BackSide : THREE.FrontSide, aniso: this.aniso })
       : new THREE.MeshPhysicalMaterial({ ...common, roughness: rough, sheen: 0.2, side: inside ? THREE.BackSide : THREE.FrontSide });
     let used = false;
     for (const mesh of meshes) {

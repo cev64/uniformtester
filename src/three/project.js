@@ -16,15 +16,17 @@ function meshData(mesh, root) {
   const M = new THREE.Matrix4();
   for (let o = mesh; o && o !== root; o = o.parent) { o.updateMatrix(); M.premultiply(o.matrix); }
   const NM = new THREE.Matrix3().getNormalMatrix(M);
-  const P = new Float32Array(n * 3), N = new Float32Array(n * 3), C = new Float32Array(n * 3);
+  const P = new Float32Array(n * 3), N = new Float32Array(n * 3), C = new Float32Array(n * 3), F = new Float32Array(n * 2);
+  const rect = mesh.material.userData.fabric?.uFoldRect?.value;                  // its place in the fold map
   const v = new THREE.Vector3(), a = g.attributes;
   for (let i = 0; i < n; i++) {
     v.fromBufferAttribute(a.position, i).applyMatrix4(M).toArray(P, i * 3);
     v.fromBufferAttribute(a.normal, i).applyMatrix3(NM).normalize().toArray(N, i * 3);
     if (a.color) v.fromBufferAttribute(a.color, i).toArray(C, i * 3); else C.fill(1, i * 3, i * 3 + 3);
+    if (rect && a.uv) { F[i * 2] = rect.x + a.uv.getX(i) * rect.z + C[i * 3 + 2] * (rect.z + 0.0078125); F[i * 2 + 1] = rect.y + a.uv.getY(i) * rect.w; }
   }
   const I = g.index ? Uint32Array.from(g.index.array) : Uint32Array.from({ length: n }, (_, i) => i);
-  d = { P, N, C, I, n };
+  d = { P, N, C, F, I, n };
   cache.set(mesh, d);
   return d;
 }
@@ -110,7 +112,7 @@ export function patchNormal(meshes, root, hit, r) {
 // `wrap`: lay the decal round a cylinder of this radius along Y behind the centre (a mark that goes round the
 // arm) instead of flat along Z.
 export function projectDecal(mesh, root, centre, X, Y, Z, size, face, minDot = 0.35, cut = null, wrap = 0) {
-  const data = meshData(mesh, root), { P, N, C, I, n } = data, B = broad(data);
+  const data = meshData(mesh, root), { P, N, C, F, I, n } = data, B = broad(data);
   const hx = size.x / 2, hy = size.y / 2, hz = size.z / 2;
   const toward = (k, t) => { const s = Math.sin(t), c = Math.cos(t); return B[k] * (Z.x * c + X.x * s) + B[k + 1] * (Z.y * c + X.y * s) + B[k + 2] * (Z.z * c + X.z * s); };
   const L = new Float32Array(n * 3), S = new Float32Array(n), out = new Uint8Array(n);
@@ -123,16 +125,16 @@ export function projectDecal(mesh, root, centre, X, Y, Z, size, face, minDot = 0
     S[i] = cut ? P[k] * cut[0].x + P[k + 1] * cut[0].y + P[k + 2] * cut[0].z - cut[1] : (wrap ? toward(k, turn) : B[k] * face.x + B[k + 1] * face.y + B[k + 2] * face.z) - minDot;
     if (S[i] < 0) out[i] |= 64;
   }
-  // vertex: position, normal, colour, local x y
-  const pos = [], nor = [], col = [], uv = [], idx = [], remap = new Map();
+  // vertex: position, normal, colour, local x y, place in the fold map
+  const pos = [], nor = [], col = [], uv = [], fold = [], idx = [], remap = new Map();
   // lifted off the cloth by about the thickness of tackle twill, toward the side it is seen from
   const up = LIFT * (face.dot(Z) < 0 ? -1 : 1);
   const push = (p) => {
     pos.push(p[0] + p[3] * up, p[1] + p[4] * up, p[2] + p[5] * up); nor.push(p[3], p[4], p[5]); col.push(p[6], p[7], p[8]);
-    uv.push(p[9] / size.x + 0.5, p[10] / size.y + 0.5);
+    uv.push(p[9] / size.x + 0.5, p[10] / size.y + 0.5); fold.push(p[13], p[14]);
     return pos.length / 3 - 1;
   };
-  const vert = (i) => [P[i * 3], P[i * 3 + 1], P[i * 3 + 2], N[i * 3], N[i * 3 + 1], N[i * 3 + 2], C[i * 3], C[i * 3 + 1], C[i * 3 + 2], L[i * 3], L[i * 3 + 1], -S[i], L[i * 3 + 2]];
+  const vert = (i) => [P[i * 3], P[i * 3 + 1], P[i * 3 + 2], N[i * 3], N[i * 3 + 1], N[i * 3 + 2], C[i * 3], C[i * 3 + 1], C[i * 3 + 2], L[i * 3], L[i * 3 + 1], -S[i], L[i * 3 + 2], F[i * 2], F[i * 2 + 1]];
   const shared = (i) => { let k = remap.get(i); if (k === undefined) remap.set(i, (k = push(vert(i)))); return k; };
   for (let t = 0; t < I.length; t += 3) {
     const a = I[t], b = I[t + 1], c = I[t + 2];
@@ -163,6 +165,7 @@ export function projectDecal(mesh, root, centre, X, Y, Z, size, face, minDot = 0
   g.setAttribute('normal', new THREE.Float32BufferAttribute(nor, 3));
   g.setAttribute('color', new THREE.Float32BufferAttribute(col, 3));
   g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2));
+  g.setAttribute('fold', new THREE.Float32BufferAttribute(fold, 2));
   g.setIndex(idx);
   return g;
 }

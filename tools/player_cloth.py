@@ -309,7 +309,7 @@ def flatten(V, Q, uv0, iters=1500, shear=0.6):
 # ─── baking ───────────────────────────────────────────────────────────
 
 @nb.njit(cache=True)
-def _raster(T, uv, A, W, H, out, cov):
+def _raster(uv, A, W, H, out, cov):
     """rasterise per-corner attributes A[t, 3, c] over texture-space triangles uv[t, 3, 2] (pixels)"""
     nc = A.shape[2]
     for t in range(len(uv)):
