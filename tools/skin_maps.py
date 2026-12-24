@@ -63,15 +63,21 @@ def strokes(img, a, b, val, width):
     np.maximum(img, np.asarray(im.resize((img.shape[1], img.shape[0]), Image.BOX), float) / 255, out=img)
 
 
+def dots(shape, xy, val, r):
+    """small soft spots at xy (pixels)"""
+    a = np.zeros(shape); ij = np.clip(xy[:, ::-1].astype(int), 0, np.array(shape) - 1); np.maximum.at(a, (ij[:, 0], ij[:, 1]), val)
+    return ndimage.gaussian_filter(a, r) * 2 * np.pi * r * r
+
+
 # ─── arms ─────────────────────────────────────────────────────────────
 # veins: (distance along the arm in metres from the shoulder, or from the elbow for 'f'; angle in degrees, 0 = outside,
 # 90 = front, 180 = inside, 270 = back), then half width and height in mm
 VEINS = [
     ([('f', .29, 96), ('f', .23, 74), ('f', .17, 62), ('f', .11, 66), ('f', .05, 74), ('u', .285, 66), ('u', .24, 44), ('u', .19, 36), ('u', .13, 34), ('u', .07, 40)], 1.9, 1.05),
     ([('f', .27, 40), ('f', .21, 34), ('f', .15, 28), ('f', .10, 40), ('f', .055, 72)], 1.6, .8),
-    ([('f', .055, 73), ('f', .025, 94), ('u', .30, 118), ('u', .27, 140)], 1.9, .95),
-    ([('f', .25, 124), ('f', .18, 116), ('f', .11, 120), ('f', .06, 108), ('f', .025, 95)], 1.5, .8),
-    ([('f', .26, 205), ('f', .19, 186), ('f', .12, 172), ('f', .05, 158), ('u', .285, 146), ('u', .23, 158), ('u', .16, 165)], 1.8, .85),
+    ([('f', .055, 73), ('f', .025, 94), ('u', .30, 118), ('u', .27, 140)], 1.9, .7),
+    ([('f', .25, 124), ('f', .18, 116), ('f', .11, 120), ('f', .06, 108), ('f', .025, 95)], 1.6, .5),
+    ([('f', .26, 205), ('f', .19, 186), ('f', .12, 172), ('f', .05, 158), ('u', .285, 146), ('u', .23, 158), ('u', .16, 165)], 1.9, .6),
     ([('f', .02, 96), ('u', .285, 90), ('u', .245, 84), ('u', .205, 92), ('u', .165, 82), ('u', .125, 76), ('u', .09, 66)], 1.6, .9),
     ([('u', .205, 92), ('u', .18, 108), ('u', .15, 112)], 1.2, .55),
     ([('f', .21, 34), ('f', .185, 8), ('f', .15, 352), ('f', .11, 345)], 1.3, .6),
@@ -124,16 +130,19 @@ def paint_arm(s):
     b += 0.06 * noise(P, 0.028, 6) + 0.07 * noise(P, 0.009, 7) + 0.09 * noise(P, 0.0035, 8) + 0.10 * ss(el, el + 0.25, T)
     # the hollows between the muscles are a shade darker, their bellies catch more light
     rad = arm.at(T.ravel(), A.ravel()).reshape(H, H); px = np.array([(ts[1] - ts[0]), 0.4 / H])
-    wide = sum(ndimage.gaussian_filter(rad, r / px, mode=('nearest', 'wrap')) - rad for r in (0.006, 0.013)); p += 0.15 * np.tanh(wide / 0.0028)
+    wide = sum(ndimage.gaussian_filter(rad, r / px, mode=('nearest', 'wrap')) - rad for r in (0.006, 0.013)); p += np.clip(0.19 * np.tanh(wide / 0.0028), None, 0.10)         # (more than this reads as a bruise)
     n = 420; fi, fj = rng.integers(0, H, n), rng.integers(0, H, n); keep = rng.random(n) < 0.35 + 0.65 * (np.cos(A[fi, fj]) > 0)
     size = rng.gamma(4, 0.00022, n); dark = rng.uniform(0.05, 0.22, n); size[:4], dark[:4], keep[:4] = 0.0015, 0.75, True
     d, i = cKDTree(P[fi[keep], fj[keep]]).query(P.reshape(-1, 3), distance_upper_bound=0.006); i = np.minimum(i, keep.sum() - 1)
     p += (dark[keep][i] * np.exp(-(np.minimum(d, 1) / size[keep][i]) ** 2)).reshape(H, H)
     # hair of the forearm: thin, lying toward the hand and the little finger
-    n = 5200; t = el - 0.05 + rng.random(n) * 0.31; a = rng.random(n); ok = rng.random(n) < (0.22 + 0.78 * ss(-0.5, 0.5, np.cos(2 * np.pi * (a if s == 'L' else 1 - a) + np.pi + np.radians(20)))) * ss(el - 0.05, el + 0.05, t)
+    n = 6000; t = el - 0.05 + rng.random(n) * 0.31; a = rng.random(n); ok = rng.random(n) < (0.22 + 0.78 * ss(-0.5, 0.5, np.cos(2 * np.pi * (a if s == 'L' else 1 - a) + np.pi + np.radians(20)))) * ss(el - 0.05, el + 0.05, t)
     t, a = t[ok], a[ok]; ln = rng.uniform(0.006, 0.013, len(t)); lean = rng.normal(-0.55 if s == 'L' else 0.55, 0.28, len(t))
     y0, x_ = (t - ts[0]) / (ts[1] - ts[0]), a * H; mm = 1 / (ts[1] - ts[0])
-    strokes(f, np.stack([x_, y0], 1), np.stack([x_ + ln * mm * lean * 1.2, y0 + ln * mm], 1), rng.uniform(0.25, 0.75, len(t)), 0.36)
+    strokes(f, np.stack([x_, y0], 1), np.stack([x_ + ln * mm * lean * 1.2, y0 + ln * mm], 1), rng.uniform(0.2, 0.68, len(t)), 0.45)
+    # the follicles show as fine reddish points
+    n = 52000; g = dots((H, H), rng.random((n, 2)) * H, rng.uniform(0.3, 1, n), 0.8); p += 0.14 * g; b += 0.12 * g; h -= 0.00003 * g
+    p += 0.055 * noise(P, 0.0015, 15); b += 0.09 * noise(P, 0.0018, 16)
     # follicles: the grain of skin seen close
     h += 0.00005 * noise(P, 0.0022, 10) + 0.00008 * noise(P, 0.0055, 11)
     return x0, P, h, p, b, f
@@ -201,7 +210,7 @@ for s, sg in pg.SG.items():
     d1[front], d2[front] = (cKDTree(np.stack([np.linspace(xs[0], xs[-1], 400), np.interp(np.linspace(xs[0], xs[-1], 400), xs, z)], 1)).query(q2)[0] for z in (hi, lo))
     inner = ss(-0.0155, -0.010, o); f = np.maximum(f, (1 - ss(0.0003, 0.0013, d1)) * 0.9 * inner); f = np.maximum(f, (1 - ss(0.0003, 0.0010, d2)) * 0.32 * inner)
     b += 0.40 * (1 - ss(0.0005, 0.0018, np.minimum(d1 * 1.6, d2)))
-    p += 0.05 * np.exp(-((o - 0.001) / 0.014) ** 2 - ((up + 0.0145) / 0.0050) ** 2) + 0.10 * np.exp(-(d1 / 0.0040) ** 2) * (up > 0)
+    k = np.exp(-((o - 0.001) / 0.014) ** 2 - ((up + 0.0140) / 0.0060) ** 2); p += 0.03 * k; b += 0.22 * k + 0.10 * np.exp(-(d1 / 0.0040) ** 2) * (up > 0)
 # hair: brows, and the beard a day after shaving
 tree_ok = on & face; ij = np.argwhere(tree_ok); Pp = P[tree_ok]; T2 = cKDTree(Pp)
 def uv_at(Q):
@@ -209,7 +218,7 @@ def uv_at(Q):
 for s, sg in pg.SG.items():
     n = 760; t = rng.random(n) ** 0.95; off = (rng.random(n) + rng.random(n) - 1) * 0.55
     x = eye[s][0] + sg * (-0.0155 + 0.0390 * t); th = 0.0080 * (1 - 0.70 * t) * (0.55 + 0.45 * ss(0, .22, t))
-    z = eye[s][2] + 0.0165 + 0.0062 * np.sin(np.pi * np.minimum(1, t * 1.2)) - 0.0065 * t * t
+    z = eye[s][2] + 0.0152 + 0.0044 * np.sin(np.pi * np.minimum(1, t * 1.15)) - 0.0050 * t * t
     front = Pp[:, 1] < eye[s][1] + 0.02; T1 = cKDTree(Pp[front][:, [0, 2]]); I1 = ij[front]
     ang = np.radians(74 - 66 * np.minimum(1, t * 1.7) + rng.normal(0, 9, n)) * np.where(off > 0.18, 0.4, 1); ln = rng.uniform(0.0040, 0.0078, n) * (1 - 0.3 * t)
     a = np.stack([x, z + off * th], 1); e = a + np.stack([sg * np.cos(ang), np.sin(ang) * np.where(off > 0.22, -0.2, 1)], 1) * ln[:, None]
@@ -223,11 +232,14 @@ beard = np.clip(jaw + side, 0, 1) * (1 - lips) * face * on
 n = 60000; k = rng.choice(len(Pp), n, p=beard[tree_ok] / beard[tree_ok].sum()); a = ij[k][:, ::-1] + rng.random((n, 2)); e = a + rng.normal(0, 1, (n, 2)) * [1.6, 1.6] + [0, 0.4]
 g = np.zeros((H, S)); strokes(g, a, e, rng.uniform(0.35, 0.95, n) * np.sqrt(beard[tree_ok][k]), 0.42); g = np.maximum(g * 0.8, 0.16 * beard * (0.8 + 0.4 * noise(P, 0.012, 21))); f = np.maximum(f, g)
 h += 0.00004 * ndimage.gaussian_filter(g, 0.6) + 0.00006 * noise(P, 0.0016, 22) * face + 0.00007 * noise(P, 0.005, 23)
+# pores, widest on the nose and the cheeks beside it
+n = 90000; g = dots((H, S), rng.random((n, 2)) * [S, H], rng.uniform(0.2, 1, n), 0.75) * face * (1 - lips) * (0.45 + 0.75 * spot(0.012, -0.036, 0.024) + 0.2 * noise(P, 0.02, 25)); p += 0.17 * g; b += 0.12 * g; h -= 0.00006 * g
+p += 0.045 * noise(P, 0.0013, 26); b += 0.07 * noise(P, 0.0016, 27)
 # lips: fine upright folds
 h += 0.00012 * lips * noise(P, 0.0016, 24, (1, .25, .25))
 d, Nn = relief(P, h)
 if np.einsum('...k,...k', Nn[on], N[on]).mean() < 0: d, _ = relief(P, -h); d = -d
-edge = ndimage.binary_erosion(on, iterations=2); d[~edge] = 0
+edge = ndimage.binary_erosion(on, iterations=2); d[~edge] = 0; d[:, pa.FACE_W + 4:] = 0           # the strip at the base of the neck is too coarse for relief
 w = np.s_[H:]; pig[w], blood[w], hair[w], bump[w], done[w] = p, b, f, d, on
 
 # ─── out ──────────────────────────────────────────────────────────────
@@ -237,6 +249,6 @@ tone = np.stack([g8(0.5 + 0.5 * pig), g8(0.5 + 0.5 * blood), g8(hair)], -1)[i[0]
 bump = np.stack([bump[..., 0], bump[..., 2], -bump[..., 1]], -1)                  # the model's axes: y up, z to the front
 hair_corner = np.s_[-14:, -14:]; tone[hair_corner] = (128, 128, 255)           # for the lashes
 rel = g8(0.5 + bump / (2 * RELIEF))[i[0], i[1]]
-for name, a, ql in (('skin_tone', tone, 82), ('skin_relief', rel, 80)):
+for name, a, ql in (('skin_tone', tone, 82), ('skin_relief', rel, 82)):
     path = os.path.join(args.out, name + '.webp'); Image.fromarray(a).save(path, quality=ql, method=6)
     print(path, os.path.getsize(path) // 1024, 'KB')

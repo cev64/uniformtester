@@ -409,7 +409,7 @@ def skin(R, B):
     m = mesh_arrays(ob, 'skin')[0]
     bpy.data.objects.remove(ob)
     P, U = open_eyes(R, m['P']), m['uv']
-    T = m['T'][((P[:, 2] > R.SHZ - 0.055) & (np.abs(P[:, 0]) < 0.125))[m['T']].all(1)]
+    T = m['T'][((P[:, 2] > R.SHZ - 0.055) & (np.abs(P[:, 0]) < 0.125) & (U[:, 1] > 0.16))[m['T']].all(1)]          # (below: the inside of the mouth)
     head = pa.on_head(U)[T].all(1); W = np.where(pa.on_head(U)[:, None], pa.head_uv(U), pa.chest_uv(P, R.SHZ))
     # the chest's strip is cut at the back: triangles across the cut get their own points
     k = np.where(~head & (np.ptp(W[T][..., 0], axis=1) > 0.05))[0]; n = len(P)

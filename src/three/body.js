@@ -50,7 +50,7 @@ export function setSkinTone(mat, i) {
 export function skinMaterial(tone, relief, grain) {
   return partMaterial({
     roughness: 0.54, specularIntensity: 0.7, clearcoat: 0.32, clearcoatRoughness: 0.36, sheen: 0.10, sheenRoughness: 0.5, sheenColor: new THREE.Color(0.32, 0.16, 0.1),
-    map: tone, normalMap: grain, normalScale: new THREE.Vector2(0.32, 0.32),
+    map: tone, normalMap: grain, normalScale: new THREE.Vector2(0.34, 0.34),
   }, {
     uniforms: {
       uWrap: { value: new THREE.Vector3(0.38, 0.16, 0.09) }, uRelief: { value: relief }, uGloss: { value: 1 },
@@ -98,7 +98,7 @@ uniform sampler2D uRelief; uniform vec3 uPigment; uniform vec3 uBlood; uniform v
 
 // Tiling grain of skin, 3 cm across: small flat cells parted by fine lines, with pores where the lines meet.
 export function skinGrain() {
-  const N = 512, C = 46, P = [];
+  const N = 512, C = 56, P = [];
   let seed = 7;
   const rnd = () => ((seed = (seed * 16807) % 2147483647) / 2147483647);
   for (let j = 0; j < C; j++) for (let i = 0; i < C; i++) P.push((i + 0.5 + (rnd() - 0.5) * 2.4) / C * N, (j + 0.5 + (rnd() - 0.5) * 2.4) / C * N, 0.75 + rnd() * 0.5);

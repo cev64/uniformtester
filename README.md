@@ -68,7 +68,7 @@ The interface has three layouts, set by `main.js` as `data-layout` on the page: 
   (armpit tension, drag lines, gathers at the waist) are modelled, not painted;
   the collar is Nike's flat Vapor F.U.S.E. band with its V insert (or the older
   knit collar for the Packers); gloves, wristbands and Nike Vapor-style cleats
-  are separate meshes. About 155k triangles.
+  are separate meshes. About 170k triangles.
 - **Helmet**: a Riddell SpeedFlex modelled from product photography: flex panel,
   vents, bumpers, SpeedFlex facemasks (`maskStyle`: `2BD`, `2EG`, `3BD`) on clear
   clips, chin strap, liner and pads. Paint comes as gloss, matte, satin, metallic
@@ -204,7 +204,8 @@ that every logo key has a file. Run it with `npm run build` before a push.
 
 `public/models/` holds `player.glb`, `helmet.glb`, their `player.json` /
 `helmet.json` metadata, `helmet_detail.png` (baked bump map) and the two skin
-textures `skin_dark.jpg` / `skin_light.jpg`. Rebuilding them is only needed
+maps shared by all skin tones: `skin_tone.webp` (pigment, blood and hair) and
+`skin_relief.webp` (veins, creases, wrinkles). Rebuilding them is only needed
 when the geometry changes.
 
 ```bash
@@ -223,7 +224,7 @@ MAKEHUMAN_DATA=<dir>/makehuman/data npm run build:model
 2. `tools/build_helmet.py --out /tmp/uniformlab-model`: the SpeedFlex shell,
    facemasks, chin strap and interior; exports `helmet.glb`, `helmet.json` and
    `helmet_detail.png`.
-3. `tools/simplify_player.mjs`: reduces the player to about 155k triangles.
+3. `tools/simplify_player.mjs`: reduces the player to about 170k triangles.
 4. `gltf-transform meshopt` on both `.glb` files into `public/models/`
    (the app loads them with the meshopt decoder).
 5. Copies `player.json`, `helmet.json` and `helmet_detail.png` to `public/models/`.
@@ -235,12 +236,13 @@ Helpers that are not part of that script:
 - `tools/player_{body,garments,cloth,folds,parts}.py`: the stages of `build_player.py`.
 - `tools/cleat.py`: the Nike Vapor-style football cleat (subdivision cage,
   sole plate, studs, knit collar, laces). Imported by `build_player.py`.
-- `tools/fix_skin.py in.jpg out.jpg`: evens out the baked lighting and the
-  head/body tone step in a MakeHuman skin photo texture.
-- `tools/paint_brows.py --mh <data> in.jpg out.jpg`: the MakeHuman skin photos
-  have no eyebrows, so this projects a brow curve onto the base mesh and paints
-  hundreds of hair strokes into the texture. Run it on the output of
-  `fix_skin.py`; the results are `skin_dark.jpg` / `skin_light.jpg`.
+- `tools/player_arms.py`: sculpts the bare arms muscle by muscle after the
+  jersey is draped (stage `arms` of `build_player.py`).
+- `tools/skin_maps.py --cache <dir> --photo <skin.png> --out public/models`:
+  bakes the two skin maps. `<dir>` is the stage cache of `build_player.py`, the
+  photo is a skin from MakeHuman's CC0 system assets
+  (`young_lightskinned_male_diffuse2.png`). Run it again after any change to the
+  arms or the face: the maps follow the model's shape.
 - `tools/preview.py`: Cycles turntable previews of a `.blend` or `.glb`.
 - `tools/build_preview.py`: packs `dist-single/` plus models and logos into one
   shareable HTML file (after `npm run build:single`).
