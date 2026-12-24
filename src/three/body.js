@@ -36,32 +36,64 @@ const WRAP = THREE.ShaderChunk.lights_physical_pars_fragment.replace(
 	vec3 scattered = wrapNL * wrapNL * ( 3.0 - 2.0 * wrapNL ) * 0.9 * directLight.color;`)
   .replace('reflectedLight.directDiffuse += irradiance * BRDF_Lambert( material.diffuseContribution )', 'reflectedLight.directDiffuse += mix( irradiance, scattered, 0.75 ) * BRDF_Lambert( material.diffuseContribution )');
 
-export function skinMaterial(normalMap) {
+// The skin's maps (tools/skin_maps.py) hold what its colour is made of: pigment, blood and hair. A tone says
+// what each does to the bare skin (a little less saturated than its swatch, which is seen in flat light): `k` pigment, `b` blood (powers of e per unit, by channel), `hair` its colour.
+const SKIN_MIX = [
+  { color: '#7A4B30', skin: '#744d38', k: [0.66, 0.80, 0.88], b: [0.02, 0.30, 0.30], hair: '#080605', gloss: 1.0 },
+  { color: '#4E2F1E', skin: '#4a3125', k: [0.70, 0.82, 0.90], b: [0.00, 0.20, 0.22], hair: '#060504', gloss: 1.15 },
+  { color: '#B98563', skin: '#b48365', k: [0.58, 0.85, 1.08], b: [-0.04, 0.42, 0.36], hair: '#1a110b', gloss: 0.9 },
+  { color: '#E2B896', skin: '#deb498', k: [0.50, 0.82, 1.08], b: [-0.08, 0.56, 0.42], hair: '#2c1d14', gloss: 0.85 },
+];
+export const SKIN_TONES = SKIN_MIX.map((t) => t.color);   // the swatches shown in the UI
+
+export function setSkinTone(mat, i) {
+  const t = SKIN_MIX[i] || SKIN_MIX[0], u = mat.userData.u;
+  mat.color.set(t.skin);
+  u.uPigment.value.set(...t.k); u.uBlood.value.set(...t.b); u.uHair.value.set(t.hair); u.uGloss.value = t.gloss;
+}
+
+export function skinMaterial(tone, relief, grain) {
   return partMaterial({
-    roughness: 0.66, specularIntensity: 0.42, sheen: 0.12, sheenRoughness: 0.5, sheenColor: new THREE.Color(0.32, 0.16, 0.1),
-    normalMap, normalScale: new THREE.Vector2(0.55, 0.55),
+    roughness: 0.54, specularIntensity: 0.7, clearcoat: 0.32, clearcoatRoughness: 0.36, sheen: 0.10, sheenRoughness: 0.5, sheenColor: new THREE.Color(0.32, 0.16, 0.1),
+    map: tone, normalMap: grain, normalScale: new THREE.Vector2(0.34, 0.34),
   }, {
-    uniforms: { uWrap: { value: new THREE.Vector3(0.38, 0.16, 0.09) } },
-    key: 'skin3',
+    uniforms: {
+      uWrap: { value: new THREE.Vector3(0.38, 0.16, 0.09) }, uRelief: { value: relief }, uGloss: { value: 1 },
+      uPigment: { value: new THREE.Vector3() }, uBlood: { value: new THREE.Vector3() }, uHair: { value: new THREE.Color() },
+    },
+    key: 'skin4',
     hook: (shader) => {
       shader.vertexShader = shader.vertexShader
         .replace('#include <common>', '#include <common>\nvarying vec3 vSkP; varying vec3 vSkN;')
         .replace('#include <begin_vertex>', '#include <begin_vertex>\nvSkP = position; vSkN = normal;');
       shader.fragmentShader = shader.fragmentShader
-        // Pores and mottling are laid out on the body itself (three planar projections), because the
-        // UV islands of the arms meet along the forearm and any pattern in UV space breaks there. Skin is
-        // never evenly oily or evenly coloured: patches of a few centimetres, then a finer mottle.
-        .replace('#include <common>', '#include <common>\nvarying vec3 vSkP; varying vec3 vSkN; uniform mat3 normalMatrix;')
+        .replace('#include <common>', `#include <common>
+varying vec3 vSkP; varying vec3 vSkN; uniform mat3 normalMatrix;
+uniform sampler2D uRelief; uniform vec3 uPigment; uniform vec3 uBlood; uniform vec3 uHair; uniform float uGloss;`)
+        .replace('#include <map_fragment>', `
+	vec3 skT = texture2D( map, vMapUv ).rgb;
+	float skHair = skT.b;
+	diffuseColor.rgb *= exp( - uPigment * ( skT.r * 2.0 - 1.0 ) - uBlood * ( skT.g * 2.0 - 1.0 ) );
+	diffuseColor.rgb = mix( diffuseColor.rgb, uHair, min( 1.0, skHair * 1.15 ) );`)
+        // The grain of the skin is laid out on the body itself (three planar projections), so it has one scale
+        // everywhere. The face, whose pores are finer, is oilier than the arms.
         .replace('#include <normal_fragment_maps>', `
 	vec3 skW = pow( abs( normalize( vSkN ) ), vec3( 4.0 ) ); skW /= skW.x + skW.y + skW.z;
-	#define SKIN( s ) ( texture2D( normalMap, vSkP.zy * s ).xyz * skW.x + texture2D( normalMap, vSkP.xz * s ).xyz * skW.y + texture2D( normalMap, vSkP.xy * s ).xyz * skW.z )
-	vec3 skA = SKIN( 1.3 ), skB = SKIN( 5.7 ), skC = SKIN( 24.0 );
-	float mA = ( skA.x + skA.y - 1.0 ) * 1.6, mB = ( skB.x + skB.y - 1.0 ) * 1.2;
-	vec2 px = ( texture2D( normalMap, vSkP.zy * 24.0 ).xy - 0.5 ) * skW.x, py = ( texture2D( normalMap, vSkP.xz * 24.0 ).xy - 0.5 ) * skW.y, pz = ( texture2D( normalMap, vSkP.xy * 24.0 ).xy - 0.5 ) * skW.z;
-	vec3 bumpO = vec3( py.x + pz.x, px.y + pz.y, px.x + py.y );
-	normal = normalize( normal + normalMatrix * bumpO * normalScale.x * faceDirection );
-	roughnessFactor = clamp( roughnessFactor + mA * 0.16 + mB * 0.12, 0.45, 0.92 );
-	diffuseColor.rgb *= vec3( 1.0 ) + mA * vec3( 0.05, 0.07, 0.08 ) + mB * vec3( 0.03, 0.045, 0.05 );`)
+	const mat2 SKG = mat2( 27.0, 19.0, -19.0, 27.0 );   // tiles 3 cm wide, turned so that no row of them lies along the body
+	#define GRAIN( uv ) ( texture2D( normalMap, uv ).xyz * 2.0 - 1.0 )
+	vec3 gx = GRAIN( SKG * vSkP.zy ) * skW.x, gy = GRAIN( SKG * vSkP.xz ) * skW.y, gz = GRAIN( SKG * vSkP.xy ) * skW.z;
+	gx.xy = gx.xy * SKG / 33.0; gy.xy = gy.xy * SKG / 33.0; gz.xy = gz.xy * SKG / 33.0;
+	vec3 skB = ( texture2D( uRelief, vMapUv ).rgb - 0.50196 ) * 2.5 + vec3( gy.x + gz.x, gx.y + gz.y, gx.x + gy.y ) * normalScale.x;
+	normal = normalize( normal + normalMatrix * skB * faceDirection );
+	float skPore = gx.z + gy.z + gz.z;
+	roughnessFactor = clamp( roughnessFactor + ( skT.r - 0.5 ) * 0.30 + ( 0.9 - skPore ) * 0.5 + skHair * 0.25, 0.36, 0.95 );`)
+        // the film of sweat and oil: a second, sharper highlight, thicker in some places than in others
+        .replace('#include <clearcoat_normal_fragment_begin>', 'vec3 clearcoatNormal = normal;')
+        .replace('#include <lights_physical_fragment>', `#include <lights_physical_fragment>
+	material.clearcoat *= uGloss * ( 1.0 - skHair ) * smoothstep( 0.2, 0.75, 1.0 - skT.r ) * smoothstep( 0.35, 0.95, vPart.r );
+	material.specularColor *= uGloss * ( 1.0 - 0.6 * skHair ); material.specularColorBlended *= uGloss * ( 1.0 - 0.6 * skHair );`)
+        // light spreads under the skin, so no shadow on it is as dark or as sharp as on cloth
+        .replace('#include <lights_fragment_begin>', softShade('0.7'))
         .replace('#include <lights_physical_pars_fragment>', `uniform vec3 uWrap;\n${WRAP}`)
         // skin in the shade of the helmet and collar keeps some red
         .replace('reflectedLight.indirectDiffuse *= vPart.r;', 'reflectedLight.indirectDiffuse *= mix( vec3( 1.0 ), vec3( vPart.r ), vec3( 0.8, 1.0, 1.05 ) );');
@@ -79,6 +111,58 @@ export function gearMaps() {
     t.flipY = false; t.anisotropy = 8;            // glTF uvs have their origin at the top left
     return [k, t];
   })).then(Object.fromEntries));
+}
+
+// Tiling grain of skin, 3 cm across: small flat cells parted by fine lines, with pores where the lines meet.
+export function skinGrain() {
+  const N = 512, C = 56, P = [];
+  let seed = 7;
+  const rnd = () => ((seed = (seed * 16807) % 2147483647) / 2147483647);
+  for (let j = 0; j < C; j++) for (let i = 0; i < C; i++) P.push((i + 0.5 + (rnd() - 0.5) * 2.4) / C * N, (j + 0.5 + (rnd() - 0.5) * 2.4) / C * N, 0.75 + rnd() * 0.5);
+  const h = new Float32Array(N * N), S = N / C;
+  for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) {
+    const ci = Math.floor(x / S), cj = Math.floor(y / S);
+    let a = 1e9, b = 1e9, c = 1e9, lift = 0;
+    for (let v = cj - 2; v <= cj + 2; v++) for (let u = ci - 2; u <= ci + 2; u++) {
+      const k = (((v + C) % C) * C + ((u + C) % C)) * 3;
+      let dx = Math.abs(P[k] - x), dy = Math.abs(P[k + 1] - y);
+      if (dx > N / 2) dx = N - dx;
+      if (dy > N / 2) dy = N - dy;
+      const d = Math.hypot(dx, dy);
+      if (d < a) { c = b; b = a; a = d; lift = P[k + 2]; } else if (d < b) { c = b; b = d; } else if (d < c) c = d;
+    }
+    const line = Math.min(1, (b - a) / (S * 0.42)), pore = Math.max(0, 1 - (c - a) / (S * 0.26));
+    h[y * N + x] = lift * (1 - (1 - line) ** 2) * 1.5 - pore * 1.6;
+  }
+  const H = (x, y) => h[((y + N) % N) * N + ((x + N) % N)];
+  const cv = makeCanvas(N, N), ctx = cv.getContext('2d'), img = ctx.createImageData(N, N);
+  for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) {
+    const dx = (H(x + 1, y) - H(x - 1, y)) * 0.9, dy = (H(x, y + 1) - H(x, y - 1)) * 0.9, l = Math.hypot(dx, dy, 1);
+    img.data.set([(-dx / l * 0.5 + 0.5) * 255, (-dy / l * 0.5 + 0.5) * 255, (0.5 / l + 0.5) * 255, 255], (y * N + x) * 4);
+  }
+  ctx.putImageData(img, 0, 0);
+  const t = new THREE.CanvasTexture(cv);
+  t.wrapS = t.wrapT = THREE.RepeatWrapping;
+  return t;
+}
+
+// ─── eyes ─────────────────────────────────────────────────────────────
+// The lids and lashes shade the ball from above and at the corners; without that a perfect glossy ball stares out
+// of the helmet. The map is a straight view of the eye's front, so it is looked up by the normal.
+export function eyeMaterial(map) {
+  return partMaterial({ map, roughness: 0.4, specularIntensity: 0.4, clearcoat: 0.8, clearcoatRoughness: 0.05 }, {
+    key: 'eye3',
+    hook: (shader) => {
+      shader.vertexShader = shader.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vEyeN;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvEyeN = normal;');
+      shader.fragmentShader = shader.fragmentShader
+        .replace('#include <common>', '#include <common>\nvarying vec3 vEyeN;')
+        .replace('#include <map_fragment>', 'vec3 en = normalize( vEyeN );\n\tdiffuseColor *= texture2D( map, en.xy * 0.5 + 0.5 );')
+        .replace('#include <opaque_fragment>', `
+	float lid = mix( 0.16, 1.0, smoothstep( 0.42, 0.06, en.y ) ) * mix( 0.45, 1.0, smoothstep( 0.85, 0.35, abs( en.x ) ) ) * mix( 0.7, 1.0, smoothstep( -0.36, -0.2, en.y ) );
+	outgoingLight *= lid * 0.8;
+#include <opaque_fragment>`);
+    },
+  });
 }
 
 // ─── gloves ───────────────────────────────────────────────────────────

@@ -6,7 +6,8 @@ import { paintTorso, paintSleeveTex, paintPantsTex, paintSocksTex, letteringLaye
 import { collarSpec, yokeCut, paintCollar, collarDetail, collarZones } from './collar.js';
 import { fabricMaterial, setFabric, torsoDetail, torsoZones, sleeveDetail, sleeveZones, pantsDetail, pantsZones, sockZones, partShader } from './fabric.js';
 import { castRay, patchNormal, projectDecal } from './project.js';
-import { partMaterial, skinMaterial, gloveMaterial, cleatMaterial, shoeShade, wristbandMaterial, gearMaps, eyeblackAlpha } from './body.js';
+import { partMaterial, skinMaterial, skinGrain, setSkinTone, eyeMaterial, gloveMaterial, cleatMaterial, shoeShade, wristbandMaterial, gearMaps, eyeblackAlpha } from './body.js';
+export { SKIN_TONES } from './body.js';
 import { buildApplique, imageApplique } from './applique.js';
 import { Helmet } from './helmet.js';
 import { loadLogo, logoKey } from './logos.js';
@@ -20,73 +21,22 @@ import { asset, loadGLB, loadJSON } from '../assets.js';
 // The player: a sculpted athlete (tools/build_player.py → public/models/player.glb)
 // dressed with painted garments and decals for numbers, names and logos.
 
-// Photographic skin (MakeHuman CC0 textures) with a tint for in-between tones.
-// SKIN_TONES are the swatch colours shown in the UI.
-export const SKIN_TONES = ['#7A4B30', '#4E2F1E', '#B98563', '#E2B896'];
-const SKIN = [
-  { tex: 'dark', tint: '#ffffff' },
-  { tex: 'dark', tint: '#9c8a7e' },
-  { tex: 'light', tint: '#c9a080' },
-  { tex: 'light', tint: '#ffffff' },
-];
-const skinTex = {};
-function skinTexture(kind, aniso) {
-  if (!skinTex[kind]) {
-    // `ready` resolves when the photo is in (or failed): untextured skin renders jet black
-    let done; const ready = new Promise((r) => { done = r; });
-    const t = new THREE.TextureLoader().load(asset(`public/models/skin_${kind}.jpg`), () => done(), undefined, () => done());
-    t.userData.ready = ready;
-    t.colorSpace = THREE.SRGBColorSpace;
-    t.anisotropy = aniso;
-    t.flipY = false;   // glTF UVs have their origin at the top left
-    skinTex[kind] = t;
+// The skin's maps (tools/skin_maps.py); every tone is mixed from the same two
+let skinTex = null;
+function skinTextures(aniso) {
+  if (!skinTex) {
+    // `ready` resolves when they are in (or failed): untextured skin renders in the wrong colour
+    const load = (name) => {
+      let done; const ready = new Promise((r) => { done = r; });
+      const t = new THREE.TextureLoader().load(asset(`public/models/skin_${name}.webp`), () => done(), undefined, () => done());
+      t.anisotropy = aniso;
+      t.flipY = false;   // glTF UVs have their origin at the top left
+      return [t, ready];
+    };
+    const [tone, a] = load('tone'), [relief, b] = load('relief');
+    skinTex = { tone, relief, ready: Promise.all([a, b]) };
   }
-  return skinTex[kind];
-}
-// Tiling skin micro-normal: pores and fine creases from layered periodic
-// value noise, repeated many times over the MakeHuman UV layout.
-let skinNormalTex = null;
-function skinNormal() {
-  if (skinNormalTex) return skinNormalTex;
-  const N = 256;
-  let seed = 7;
-  const rnd = () => ((seed = (seed * 16807) % 2147483647) / 2147483647);
-  const h = new Float32Array(N * N);
-  for (const [cells, amp] of [[64, 0.55], [32, 0.3], [16, 0.15]]) {
-    const g = Array.from({ length: cells * cells }, rnd);
-    const at = (i, j) => g[((j + cells) % cells) * cells + ((i + cells) % cells)];
-    for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) {
-      const fx = (x / N) * cells, fy = (y / N) * cells;
-      const i = Math.floor(fx), j = Math.floor(fy), u = fx - i, v = fy - j;
-      const su = u * u * (3 - 2 * u), sv = v * v * (3 - 2 * v);
-      const a = at(i, j) + (at(i + 1, j) - at(i, j)) * su;
-      const b = at(i, j + 1) + (at(i + 1, j + 1) - at(i, j + 1)) * su;
-      h[y * N + x] += (a + (b - a) * sv) * amp;
-    }
-  }
-  // pores: small pits
-  for (let k = 0; k < 2600; k++) {
-    const x = Math.floor(rnd() * N), y = Math.floor(rnd() * N);
-    h[y * N + x] -= 0.5;
-  }
-  const c = document.createElement('canvas'); c.width = c.height = N;
-  const ctx = c.getContext('2d');
-  const img = ctx.createImageData(N, N);
-  const H = (x, y) => h[((y + N) % N) * N + ((x + N) % N)];
-  for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) {
-    const dx = (H(x + 1, y) - H(x - 1, y)) * 1.5, dy = (H(x, y + 1) - H(x, y - 1)) * 1.5;
-    const l = Math.hypot(dx, dy, 1);
-    const o = (y * N + x) * 4;
-    img.data[o] = (-dx / l * 0.5 + 0.5) * 255;
-    img.data[o + 1] = (-dy / l * 0.5 + 0.5) * 255;
-    img.data[o + 2] = (1 / l * 0.5 + 0.5) * 255;
-    img.data[o + 3] = 255;
-  }
-  ctx.putImageData(img, 0, 0);
-  skinNormalTex = new THREE.CanvasTexture(c);
-  skinNormalTex.wrapS = skinNormalTex.wrapT = THREE.RepeatWrapping;
-  skinNormalTex.flipY = false;
-  return skinNormalTex;
+  return skinTex;
 }
 
 const MODEL_URL = 'public/models/player.glb';
@@ -254,7 +204,7 @@ export class Player {
     this.meta = meta;
     const A = this.aniso;
     const pat = meta.pattern;
-    const knitN = (r) => repeatNormal(getFabricNormal(), r);
+    const knitN = (r) => repeatNormal(getFabricNormal(), r), skin = skinTextures(A);
     const SHOE = { key: 'shoe', hook: shoeShade };
     this.cuts = new Map();                                     // construction maps, by cut
     this.mats = {
@@ -269,7 +219,7 @@ export class Player {
       // game pants: satin stretch twill (finish set per pants in setUniform)
       pants: fabric({ micro: ['pantsTwill'], cm: [54, meta.regions.pants.length * 100], shade: [0.35, 1], seams: true, macro: pantsDetail(meta, A), zone: pantsZones(meta, A), ...PANTS_FINISH.cloth, uneven: 0.35, aniso: A }),
       socks: fabric({ micro: ['rib'], pattern: pat.socks, shade: [0.3, 0.3], zone: sockZones(meta), smooth: 0.5, smoothGloss: 0, microStrength: 1.4, cavity: 0.9, roughness: 0.92, specularIntensity: 0.7, sheen: 0.3, aniso: A }),
-      skin: skinMaterial(skinNormal()),
+      skin: skinMaterial(skin.tone, skin.relief, skinGrain()),
       cleat: cleatMaterial(knitN([1, 1]), maps),
       // the moulded plate and studs: satin plastic
       sole: partMaterial({ roughness: 0.46, clearcoat: 0.12, clearcoatRoughness: 0.4 }, SHOE),
@@ -278,7 +228,7 @@ export class Player {
       // the tongue: padded mesh (sheen colour set per uniform from the cleat colour)
       cleatknit: partMaterial({ roughness: 0.9, sheen: 0.5, sheenRoughness: 0.55, normalMap: knitN([2, 2]), normalScale: new THREE.Vector2(0.9, 0.9) }, SHOE),
       glove: gloveMaterial(knitN([1, 1]), maps),
-      eye: new THREE.MeshPhysicalMaterial({ roughness: 0.08, clearcoat: 1, map: tex(eyeCanvas(), this.aniso) }),
+      eye: eyeMaterial(tex(eyeCanvas(), this.aniso)),
       wristband: wristbandMaterial(),
       eyeblack: new THREE.MeshPhysicalMaterial({ color: '#0b0b0c', roughness: 0.62, transparent: true, depthWrite: false, alphaMap: eyeblackAlpha(), polygonOffset: true, polygonOffsetFactor: -2 }),
     };
@@ -344,7 +294,7 @@ export class Player {
     const logos = Object.fromEntries(await Promise.all(logoKeys.map(async (k) => [k, await loadLogo(k)])));
     // the chosen patch (a Super Bowl's or the Thanksgiving one): { id, side: 'left' | 'right' } (the player's own side) or null
     const patchArt = player.patch ? await loadPatchArt(player.patch) : null;
-    await skinTexture((SKIN[player.skin ?? 0] || SKIN[0]).tex, this.aniso).userData.ready;
+    await skinTextures(this.aniso).ready;
     if (token !== this.token) return;
 
     this.disposeUniform();
@@ -384,10 +334,7 @@ export class Player {
     m.jersey.normalMap = this.cutMap(torsoDetail, cut);
     m.jersey.userData.fabric.uZone.value = this.cutMap(torsoZones, cut);
 
-    const sk = SKIN[player.skin ?? 0] || SKIN[0];
-    m.skin.map = skinTexture(sk.tex, this.aniso);
-    m.skin.color.set(sk.tint);
-    m.skin.needsUpdate = true;
+    setSkinTone(m.skin, player.skin ?? 0);
     const glove = player.gloves === 'white' ? '#F4F4F4' : player.gloves === 'black' ? '#141414' : jersey.base;
     m.glove.color.set(glove);
     // the silicone palm: grey on black and white gloves, black on the colours; the pull tab and stitching stand out from the cloth

@@ -4,6 +4,7 @@ Builds the player model (player.glb + player.json).
   python3 tools/build_player.py --mh <makehuman/data> --out <dir> [--cache <dir>]
 
   player_body.py      the athlete, posed (MakeHuman CC0 base mesh)
+  player_arms.py      his arms, sculpted muscle by muscle, and the skin's texture layout
   player_cloth.py     distance fields, cloth solver, pattern flattening, AO
   player_garments.py  pads, jersey / pants / sock patterns and their drape
   player_parts.py     collar, gloves, wristbands, eye black, socks
@@ -32,7 +33,7 @@ import bpy
 from mathutils import Vector
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-import player_body, player_cloth as pc, player_garments as pg, player_parts as pp, cleat as cleat_mod, player_folds
+import player_body, player_arms, player_cloth as pc, player_garments as pg, player_parts as pp, cleat as cleat_mod, player_folds
 from player_cloth import ss
 from glb import write_glb, mesh_arrays
 
@@ -40,14 +41,14 @@ ap = argparse.ArgumentParser()
 ap.add_argument('--mh', required=True)
 ap.add_argument('--out', required=True)
 ap.add_argument('--cache', help='keep the drapes here and reuse them (for work on the later stages)')
-ap.add_argument('--redo', default='', help='comma separated cache stages to rebuild: body,pants,jersey')
+ap.add_argument('--redo', default='', help='comma separated cache stages to rebuild: body,pants,jersey,arms')
 args = ap.parse_args()
 os.makedirs(args.out, exist_ok=True)
 T0 = time.time()
 def log(*a): print('[%5.0fs]' % (time.time() - T0), *a, flush=True)
 
 # each stage is made from the ones before it: rebuilding one rebuilds everything downstream
-ORDER = ['body', 'fields', 'pants', 'jersey']
+ORDER = ['body', 'fields', 'pants', 'jersey', 'arms']
 _redo = {x for x in args.redo.split(',') if x}
 assert _redo <= set(ORDER), f'--redo takes {ORDER}'
 if _redo:
@@ -83,6 +84,8 @@ hull = body_f.with_data(pc.smin(body_f.blur(0.008).d, pads_f.d, 0.012)).blur(0.0
 JP = pg.JerseyPattern()
 jersey = stage('jersey', lambda: pg.jersey_drape(R, JP, hull, col, body_f, waist, pants_f, log))
 log('drapes')
+# the arms get their muscles after the drape: under the sleeve they stay as they were, so the jersey doesn't change with them
+B['verts'], B['arms'] = stage('arms', lambda: player_arms.sculpt(B))
 
 meshes = []          # dicts: name, material, P, N, uv, uv1, color, T
 meta = {'regions': {}, 'pattern': {}}
@@ -381,14 +384,8 @@ log('cleats')
 # ─── gloves, wristbands, eye black, eyes, skin ────────────────────────
 for m in pp.gloves(R, B) + pp.wristbands(R, body_f, B) + pp.eyeblack(R, B):
     meshes.append(m)
-for s in 'LR':
-    bpy.ops.mesh.primitive_uv_sphere_add(segments=24, ring_count=16, radius=0.0118, location=Vector(R.J[f'eye.{s}']['head']))
-    eye = bpy.context.active_object
-    eye.rotation_euler = (math.pi / 2, 0, 0)   # +z pole → -y (forward)
-    bpy.ops.object.transform_apply(rotation=True)
-    eye.data.shade_smooth()
-    meshes += mesh_arrays(eye, material='eye')
-meshes.append(pp.skin(R, B, C))
+meshes += pp.eyes(R)
+meshes += pp.skin(R, B)
 for m in meshes:
     if m.get('color') is None:
         a = np.clip(occlusion(m['P'], m['N'], 0.12) * 1.08, 0, 1) if m['material'] in ('skin', 'glove', 'wristband', 'cleatknit') else np.ones(len(m['P']))
