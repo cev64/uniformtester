@@ -34,7 +34,8 @@ export function untone(hex, exposure = 1) {
   const want = new THREE.Color(hex), c = want.clone();
   for (let i = 0; i < 40; i++) {
     const x = Math.min(c.r, c.g, c.b), peak = Math.max(c.r, c.g, c.b);
-    const toe = TONE.toe * THREE.MathUtils.lerp(TONE.grey, 1, THREE.MathUtils.smoothstep((peak - x) / peak, 0.10, 0.35));
+    const { lerp, smoothstep } = THREE.MathUtils, sat = (peak - x) / Math.max(peak, 1e-4);
+    const toe = TONE.toe * lerp(TONE.grey, 1, smoothstep(sat, 0.10, 0.35)) + 0.13 * smoothstep(sat, 0.80, 0.95);
     const off = toe * (x - 6.25 * x * x);
     c.setRGB(want.r + off, want.g + off, want.b + off);
   }
