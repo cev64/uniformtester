@@ -262,11 +262,11 @@ export class Player {
       // Vapor body knit, perforated side panels, smooth stretch sleeves. The folds are in the mesh;
       // the maps add only construction: seams, hems, panels
       jersey: fabric({ micro: ['knit', 'perf'], pattern: pat.jersey, seams: true, macro: this.cutMap(torsoDetail, { y: 'v', tack: true }), zone: this.cutMap(torsoZones, { y: 'v', tack: true }),
-        microStrength: 0.7, cavity: 0.75, smooth: 0.8, smoothGloss: 0.05, roughness: 0.82, specularIntensity: 0.8, sheen: 0.45, aniso: A }),
+        microStrength: 0.7, cavity: 0.75, smooth: 0.8, smoothGloss: 0.05, roughness: 0.82, specularIntensity: 0.8, sheen: 0.45, uneven: 0.35, aniso: A }),
       collar: this.collarCloth('fuse', { micro: ['stretch', 'insertMesh'], microStrength: 0.6, cavity: 0.6, perfRough: 0.1 }),
       collarknit: this.collarCloth('knit', { micro: ['collarRib'], microStrength: 0.8, cavity: 0.5 }),
       sleeve: fabric({ micro: ['stretch'], pattern: pat.sleeve, seams: true, macro: sleeveDetail(meta, A), zone: sleeveZones(meta, A),
-        microStrength: 0.9, cavity: 0.8, smooth: 0.3, smoothGloss: 0, roughness: 0.78, specularIntensity: 0.8, sheen: 0.45, aniso: A }),
+        microStrength: 0.9, cavity: 0.8, smooth: 0.3, smoothGloss: 0, roughness: 0.78, sheen: 0.45, uneven: 0.35, aniso: A }),
       // game pants: satin stretch twill (finish set per pants in setUniform)
       pants: fabric({ micro: ['pantsTwill'], pattern: pat.pants, shade: [0.35, 1], seams: true, macro: pantsDetail(meta, A), zone: pantsZones(meta, A), ...PANTS_FINISH.cloth, aniso: A }),
       socks: fabric({ micro: ['rib'], pattern: pat.socks, shade: [0.3, 0.3], zone: sockZones(meta), smooth: 0.5, smoothGloss: 0, microStrength: 1.4, cavity: 0.9, roughness: 0.9, sheen: 0.35, aniso: A }),

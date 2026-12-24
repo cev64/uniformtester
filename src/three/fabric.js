@@ -204,30 +204,31 @@ function satin(threads) {
       const end = Math.min(g, 1 - g) * 12;
       const v = Math.sin(f * Math.PI) ** 0.7 * Math.min(1, end);
       h[y * N + x] = v;
-      cav[y * N + x] = 0.78 + 0.22 * v;
+      cav[y * N + x] = 0.6 + 0.4 * v;
     }
   }
   return { h, cav };
 }
 
+// pitch: cm between the marks one sees (holes, ribs)
 const MICRO_DEFS = {
   // body of the game jersey: a double knit full of pinholes, 0.8 mm loops, holes 0.9 mm wide and 2.3 mm apart; tile = 3.2 cm
-  knit: { cm: 3.2, make: () => pierced(knit(40, { gap: 0.45 }), 10, 20, 0.0135, { dark: 0.16 }), strength: 2.6 },
+  knit: { cm: 3.2, pitch: 0.23, make: () => pierced(knit(40, { gap: 0.45 }), 10, 20, 0.0135, { dark: 0.16 }), strength: 2.6 },
   // side panels: open mesh, 2 mm holes
-  perf: { cm: 3.2, make: () => pierced(knit(40, { gap: 0.4, seed: 5 }), 8, 16, 0.029, { deep: 1.8, dark: 0.04, tall: 1.25 }), strength: 2.6 },
+  perf: { cm: 3.2, pitch: 0.28, make: () => pierced(knit(40, { gap: 0.4, seed: 5 }), 8, 16, 0.029, { deep: 1.8, dark: 0.04, tall: 1.25 }), strength: 2.6 },
   // sleeves: a closer stretch knit, tucked every third loop into a fine grain of dimples 1.7 mm apart
-  stretch: { cm: 1.7, make: () => pierced(knit(30, { gap: 0.4, seed: 2 }), 10, 20, 0.024, { deep: 0.35, dark: 0.5, tall: 0.8 }), strength: 2.2 },
+  stretch: { cm: 1.7, pitch: 0.12, make: () => pierced(knit(30, { gap: 0.4, seed: 2 }), 10, 20, 0.024, { deep: 0.35, dark: 0.5, tall: 0.8 }), strength: 2.2 },
   // game pants: stretch twill, ~0.7 mm ribs
-  pantsTwill: { cm: 1.6, make: () => twill(22, { dir: 2, yarn: 0.3, sharp: 0.8 }), strength: 2.4 },
+  pantsTwill: { cm: 1.6, pitch: 0.07, make: () => twill(22, { dir: 2, yarn: 0.3, sharp: 0.8 }), strength: 2.4 },
   // socks: 1x1 rib, 2.7 mm columns
-  rib: { cm: 1.6, make: () => rib(6, 24), strength: 1.7 },
+  rib: { cm: 1.6, pitch: 0.27, make: () => rib(6, 24), strength: 1.7 },
   // collar: finer rib, its ribs across the band; the mesh of the F.U.S.E. insert's windows
-  collarRib: { cm: 0.8, make: () => rib(6, 14), strength: 1.4 },
-  insertMesh: { cm: 1.2, make: () => pierced(knit(24, { gap: 0.4 }), 6, 12, 0.036, { deep: 2, dark: 0.03 }), strength: 2.6 },
+  collarRib: { cm: 0.8, pitch: 0.13, make: () => rib(6, 14), strength: 1.4 },
+  insertMesh: { cm: 1.2, pitch: 0.14, make: () => pierced(knit(24, { gap: 0.4 }), 6, 12, 0.036, { deep: 2, dark: 0.03 }), strength: 2.6 },
   // tackle twill appliqué: 2/1 twill, 0.9 mm ribs, the other diagonal
-  tackle: { cm: 1.8, make: () => twill(20, { dir: -1, yarn: 0.4, sharp: 0.9, seed: 7 }), strength: 2.6 },
+  tackle: { cm: 1.8, pitch: 0.09, make: () => twill(20, { dir: -1, yarn: 0.4, sharp: 0.9, seed: 7 }), strength: 2.6 },
   // satin-stitch embroidery (logos, the collar shield)
-  satin: { cm: 0.8, make: () => satin(12), strength: 2.6 },
+  satin: { cm: 0.8, pitch: 0.07, make: () => satin(12), strength: 2.6 },
 };
 
 const microCache = {};
@@ -242,6 +243,7 @@ export function microTexture(key, aniso = 8) {
     t.anisotropy = aniso;
     t.colorSpace = THREE.NoColorSpace;
     t.userData.cm = def.cm;
+    t.userData.pitch = def.pitch;
     t.userData.mean = cav.reduce((a, v) => a + v, 0) / cav.length;
     microCache[key] = t;
   }
@@ -351,11 +353,11 @@ ${GLSL_BLACK}	// black cloth shows its folds by what little it reflects, so that
 	// light that gets into a pore or a hole doesn't come back as a highlight
 	float fshine = min( fcav * fcav, 1.5 ) * ( 1.0 + uUneven * 2.0 * ( fyarn.a - 0.5 ) );
 #ifdef USE_SHEEN
-	material.sheenColor *= mix( diffuseColor.rgb / max( max( diffuseColor.r, max( diffuseColor.g, diffuseColor.b ) ), 0.02 ), vec3( 1.0 ), 0.35 ) * mix( 0.10, 1.0, dyeK ) * fshine;
+	material.sheenColor *= mix( diffuseColor.rgb / max( max( diffuseColor.r, max( diffuseColor.g, diffuseColor.b ) ), 0.02 ), vec3( 1.0 ), 0.35 ) * mix( 0.17, 1.0, dyeK ) * fshine;
 #endif
-	material.specularColor *= mix( 0.62, 1.0, dyeK ) * fshine;
-	material.specularColorBlended *= mix( 0.62, 1.0, dyeK ) * fshine;
-	material.specularF90 *= mix( 0.40, 1.0, dyeK ) * fshine;
+	material.specularColor *= mix( 0.8, 1.0, dyeK ) * fshine;
+	material.specularColorBlended *= mix( 0.8, 1.0, dyeK ) * fshine;
+	material.specularF90 *= mix( 0.55, 1.0, dyeK ) * fshine;
 `;
 
 // One leg throws the edge of its shadow straight down the shin of the other, which reads as a crease. `shade`
@@ -383,7 +385,6 @@ const SEAM_CM = 0.9, ROW_CM = 0.3;                              // reach of the 
 const FRAG_THREAD = /* glsl */`
 	float fsa = fzone.a * 2.0 - 1.0;
 	if ( abs( fsa ) > 0.15 ) {
-		float fpx = max( length( dFdx( fcm ) ), length( dFdy( fcm ) ) );                         // cm a pixel covers
 		float fseen = 1.0 - smoothstep( 0.07, 0.22, fpx );
 		float frow = abs( ${SEAM_CM.toFixed(2)} * ( 1.0 - abs( fsa ) ) - ${ROW_CM.toFixed(2)} );                    // cm from the thread
 		float fs = fract( ( fsa > 0.0 ? fcm.x : fcm.y ) / 0.3 );                               // along a stitch
@@ -409,6 +410,9 @@ const FRAG_MAPS = /* glsl */`
 #ifdef TWO_WEAVES
 	fm = mix( fm, texture2D( uMicroB, fcm / uTile.y ), fzone.r );
 #endif
+	// a weave finer than two or three pixels is noise: it fades into its average before it can beat against them
+	float fpx = max( length( dFdx( fcm ) ), length( dFdy( fcm ) ) );                          // cm a pixel covers
+	float fnear = 1.0 - smoothstep( 0.45, 0.95, fpx / uPitch );
 	vec4 fyarn = texture2D( uYarn, fcm / ${YARN_CM.toFixed(1)} );
 	vec3 fmN = fm.xyz * 2.0 - 1.0;
 	float fsmall = uMicro * ( 1.0 - uSmooth * fzone.b );
@@ -416,7 +420,7 @@ const FRAG_MAPS = /* glsl */`
 	// into the roughness instead, so cloth stays matt and doesn't shimmer
 	float flen = min( length( fmN ), 1.0 );
 	float fscatter = min( ( 1.0 - flen ) / max( flen, 0.3 ) * fsmall * fsmall, 0.35 );
-	fmN = normalize( fmN );
+	fmN = normalize( fmN ); fmN.xy *= fnear;
 	vec2 fwave = ( fyarn.rg - 0.5 ) * uUneven;
 #ifdef CLOTH_PATTERN
 	float fdraw = 1.0 - vPart.g;                    // plain cloth where a knot of it would crush the pattern
@@ -430,9 +434,9 @@ const FRAG_MAPS = /* glsl */`
 	// whiteout blend of macro and micro detail
 	vec3 fN = normalize( vec3( mapN.xy + fmN.xy + fwave, mapN.z * fmN.z ) );
 #ifdef CLOTH_PATTERN
-	float fdye = uCavity * fplain;
+	float fdye = uCavity * fplain * fnear;
 #else
-	float fdye = uCavity;
+	float fdye = uCavity * fnear;
 #endif
 	// the weave's own shade, its average taken out: the cloth as a whole keeps the team colour
 	float fcav = mix( 1.0, mix( fm.a / uMean, 1.0, 0.6 * uSmooth * fzone.b ), fdye ) * mix( 1.0, fzone.g, uAO ) * ( 1.0 + uUneven * 0.5 * ( fyarn.b - 0.5 ) );
@@ -481,7 +485,7 @@ export function fabricMaterial({
     uMicro: { value: microStrength }, uCavity: { value: cavity }, uAO: { value: ao },
     uSmooth: { value: smooth }, uSmoothGloss: { value: smoothGloss }, uPerfRough: { value: perfRough },
     uShade: { value: new THREE.Vector2(...shade) }, uYarn: { value: yarnTexture() }, uUneven: { value: uneven },
-    uMean: { value: A.userData.mean }, uThread: { value: 1.1 },
+    uMean: { value: A.userData.mean }, uPitch: { value: A.userData.pitch }, uThread: { value: 1.1 },
   };
   const defs = `${micro[1] ? '#define TWO_WEAVES\n' : ''}${seams ? '#define SEAMS\n' : ''}`;
   mat.userData.fabric = U;
@@ -493,7 +497,7 @@ export function fabricMaterial({
       .replace('#include <normalmap_pars_fragment>', `#include <normalmap_pars_fragment>
 ${defs}uniform sampler2D uMicroA; uniform sampler2D uMicroB; uniform sampler2D uZone; uniform sampler2D uYarn;
 uniform vec2 uCm; uniform vec2 uTile;
-uniform float uMicro; uniform float uCavity; uniform float uAO; uniform float uSmooth; uniform float uSmoothGloss; uniform float uPerfRough; uniform vec2 uShade; uniform float uUneven; uniform float uMean; uniform float uThread;`)
+uniform float uMicro; uniform float uCavity; uniform float uAO; uniform float uSmooth; uniform float uSmoothGloss; uniform float uPerfRough; uniform vec2 uShade; uniform float uUneven; uniform float uMean; uniform float uPitch; uniform float uThread;`)
       .replace('#include <lights_physical_pars_fragment>', DIFFUSE)
       .replace('#include <lights_fragment_begin>', SHADED)
       .replace('#include <normal_fragment_maps>', FRAG_MAPS);
@@ -510,7 +514,7 @@ export function setFabric(mat, { micro, cm, microStrength, cavity } = {}) {
     const A = microTexture(micro[0]), B = microTexture(micro[1] || micro[0]);
     U.uMicroA.value = A; U.uMicroB.value = B;
     U.uTile.value.set(A.userData.cm, B.userData.cm);
-    U.uMean.value = A.userData.mean;
+    U.uMean.value = A.userData.mean; U.uPitch.value = A.userData.pitch;
   }
   if (cm) U.uCm.value.set(...cm);
   if (microStrength != null) U.uMicro.value = microStrength;
