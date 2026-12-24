@@ -78,6 +78,11 @@ const VIEWS = {
   neckin: { theta: 0.0, phi: 0.95, r: 0.6, target: [0, 1.58, 0] },
   neckback: { theta: Math.PI, phi: 1.35, r: 0.85, target: [0, 1.56, 0] },
   sideR: { theta: -Math.PI / 2, phi: 1.45, r: 1.5, target: [-0.1, 1.4, 0] },
+  // the bare arm, elbow to wrist and from behind; the eyes through the facemask
+  armL: { theta: 0.95, phi: 1.5, r: 0.95, target: [0.27, 1.3, 0.06] },
+  armback: { theta: 2.4, phi: 1.5, r: 0.95, target: [0.27, 1.3, 0.04] },
+  armR: { theta: -0.35, phi: 1.5, r: 0.95, target: [-0.28, 1.3, 0.06] },
+  face: { theta: 0.22, phi: 1.52, r: 0.62, target: [0.0, 1.85, 0.1] },
   shouldertop: { theta: 0.15, phi: 0.75, r: 1.3, target: [0, 1.55, 0] },
 };
 

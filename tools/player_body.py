@@ -12,6 +12,7 @@ helmet is fitted to.
 build_body(mh) returns a dict of numpy arrays:
   verts, faces (quads), uv (per loop), J (joint -> head/tail), arm/leg/head/
   hand weight sums per vertex, all in metres, z up, facing -y.
+The arms are still smooth here; player_arms.py sculpts them.
 """
 import json, math, os
 import numpy as np

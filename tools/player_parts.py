@@ -6,6 +6,7 @@ from mathutils import Vector
 from mathutils.bvhtree import BVHTree
 import player_cloth as pc
 import player_garments as pg
+import player_arms as pa
 from player_cloth import ss
 from player_garments import SG, unit, lerp
 from glb import mesh_arrays
@@ -333,27 +334,93 @@ def eyeblack(R, B):
     return out
 
 
-def skin(R, B, C):
-    """the visible skin: head, neck and upper chest inside the collar, arms from the sleeve to the glove"""
+EYE_R = 0.0125
+def eye_centre(R, s):
+    """the eyeball sits right behind the lids: a little in front of the joint, below and outside it"""
+    return np.array(R.J[f'eye.{s}']['head']) + [SG[s] * 0.0007, -0.0030, -0.0016]
+
+
+def eyes(R):
+    """the front half of each eyeball"""
+    out = []
+    for s in 'LR':
+        a, b = np.meshgrid(np.linspace(0, np.pi / 2, 9), np.arange(25) / 24 * 2 * np.pi, indexing='ij')
+        n = np.stack([np.sin(a) * np.cos(b), -np.cos(a), np.sin(a) * np.sin(b)], -1); c = eye_centre(R, s); P = (c + n * EYE_R).reshape(-1, 3)
+        q = outward(P, grid(n), c); T = quad_t(q); T = T[V_area(P, np.stack([T[:, 0], T[:, 1], T[:, 2], T[:, 2]], 1)) > 1e-12]
+        out.append(dict(name='eye', material='eye', P=P, N=n.reshape(-1, 3), uv=n.reshape(-1, 3)[:, [0, 2]] / 2 + 0.5, T=T))
+    return out
+
+
+def lid_line(P, T, E, sg):
+    """the edges of the lids as seen from the front: x (outward from the eye's middle), upper z, lower z"""
+    bvh = BVHTree.FromPolygons([Vector(p) for p in P], T.tolist()); xs, up, lo = [], [], []
+    for x in np.arange(-0.0170, 0.0205, 0.0005):
+        z = np.arange(-0.012, 0.012, 0.0002); o = []
+        for k in z:
+            h = bvh.ray_cast(Vector((E[0] + sg * x, E[1] - 0.1, E[2] + k)), Vector((0, 1, 0)), 0.3)
+            o.append(h[0] is None or h[0].y > E[1] - 0.008)
+        # the run of open rays that belongs to the eye, not a gap beside it
+        i = np.where(o)[0]; mid = np.interp(x, [-0.0170, 0, 0.0205], [-0.003, -0.002, -0.0005])
+        i = [r for r in np.split(i, np.where(np.diff(i) > 1)[0] + 1) if len(r) > 3 and abs(z[r].mean() - mid) < 0.004]
+        if i:
+            xs.append(x); up.append(z[i[0].max()]); lo.append(z[i[0].min()])
+    xs = np.array(xs); c = np.argmin(np.abs(xs)); gap = np.where(np.diff(xs) > 0.0008)[0]
+    a, b = max([k + 1 for k in gap if k < c], default=0), min([k + 1 for k in gap if k >= c], default=len(xs))
+    return xs[a:b], np.array(up)[a:b], np.array(lo)[a:b]
+
+
+def open_eyes(R, P):
+    """The base mesh's lids hang half shut: the upper one is lifted, less toward the corners"""
+    P = P.copy()
+    for s, sg in SG.items():
+        E = np.array(R.J[f'eye.{s}']['head']); x, z = (P[:, 0] - E[0]) * sg, P[:, 2] - E[2]
+        k = np.exp(-((x - 0.001) / 0.0105) ** 2) * ss(-0.0035, 0.0005, z) * (1 - ss(0.003, 0.0125, z)) * (P[:, 1] < E[1] - 0.004)
+        P[:, 2] += 0.0012 * k
+    return P
+
+
+def lashes(R, P, T):
+    """upper lashes: thin blades of skin material whose uv lies on the all-hair corner of the atlas"""
+    out = []; rng = np.random.default_rng(5)
+    for s, sg in SG.items():
+        E = np.array(R.J[f'eye.{s}']['head']); xs, up, _ = lid_line(P, T, E, sg)
+        bvh = BVHTree.FromPolygons([Vector(p) for p in P], T.tolist()); V, F, N = [], [], []
+        for x in np.linspace(xs[2], xs[-2], 46) + rng.normal(0, 0.0001, 46):
+            z = np.interp(x, xs, up) + 0.0005; h = bvh.ray_cast(Vector((E[0] + sg * x, E[1] - 0.1, E[2] + z)), Vector((0, 1, 0)), 0.3)
+            if h[0] is None or h[0].y > E[1] - 0.008: continue
+            a = np.array(h[0]) + [0, 0.0006, -0.0002]; fan = x / 0.018 + rng.normal(0, 0.12); l = rng.uniform(0.0052, 0.0080) * (0.75 + 0.35 * ss(-0.012, 0.010, x))
+            d = unit(np.array([sg * fan * 0.8, -1, -0.10])); side = unit(np.cross(d, [0, 0, 1])) * 0.00022
+            m1 = a + d * l * 0.5 + [0, 0, 0.0002]; tip = a + d * l * 0.9 + [0, 0, l * 0.42]; k = len(V)
+            V += [a - side, a + side, m1 - side * 0.8, m1 + side * 0.8, tip]; N += [np.array([0, -0.5, 0.85])] * 5
+            F += [[k, k + 1, k + 3], [k, k + 3, k + 2], [k + 2, k + 3, k + 4]]; F += [t[::-1] for t in F[-3:]]
+        out.append(dict(name='skin', material='skin', P=np.array(V), N=np.array(N), uv=np.full((len(V), 2), (pa.ATLAS - 3) / pa.ATLAS) * [1, 0] + [0, 0.004], T=np.array(F)))
+    return out
+
+
+def skin(R, B):
+    """the visible skin: head, neck and upper chest inside the collar, arms from inside the sleeve to the glove"""
     me = bpy.data.meshes.new('Body')
-    V = B['verts'].copy(); F = B['faces']
+    V = B['verts']; F = B['faces']
     me.from_pydata(V.tolist(), [], F.tolist())
     uv = me.uv_layers.new(name='UVMap'); uv.data.foreach_set('uv', B['uv'].astype(np.float32).ravel())
     ob = bpy.data.objects.new('Body', me); bpy.context.collection.objects.link(ob)
     ob.data.materials.append(bpy.data.materials.new('skin')); me.shade_smooth()
-    md = ob.modifiers.new('S', 'SUBSURF'); md.levels = md.render_levels = 1
+    md = ob.modifiers.new('S', 'SUBSURF'); md.levels = md.render_levels = 2
     m = mesh_arrays(ob, 'skin')[0]
-    P = m['P']; keep = np.zeros(len(P), bool)
-    from scipy.spatial import cKDTree
-    hv, _, ha, _ = hi_body(B, 1)
-    arm = ha['arm'][cKDTree(hv).query(P)[1]] > 0.3
-    top = (P[:, 2] > R.SHZ - 0.055) & (np.abs(P[:, 0]) < 0.125)
-    keep |= top
-    for s, sg in SG.items():
-        t = (P - R.SH[s]) @ R.ARM[s]; w = (P - R.WR[s]) @ R.FORE[s]
-        keep |= arm & (P[:, 0] * sg > 0) & (t > pg.SLEEVE_LEN - 0.05) & (w < 0.0)
-    T = m['T'][keep[m['T']].all(1)]
-    u, inv = np.unique(T, return_inverse=True)
-    m.update(P=P[u], N=m['N'][u], uv=m['uv'][u], T=inv.reshape(-1, 3))
     bpy.data.objects.remove(ob)
-    return m
+    P, U = open_eyes(R, m['P']), m['uv']
+    T = m['T'][((P[:, 2] > R.SHZ - 0.055) & (np.abs(P[:, 0]) < 0.125))[m['T']].all(1)]
+    head = pa.on_head(U)[T].all(1); W = np.where(pa.on_head(U)[:, None], pa.head_uv(U), pa.chest_uv(P, R.SHZ))
+    # the chest's strip is cut at the back: triangles across the cut get their own points
+    k = np.where(~head & (np.ptp(W[T][..., 0], axis=1) > 0.05))[0]; n = len(P)
+    X = T[k].ravel(); w = W[X].copy(); w[:, 0] = np.where(w[:, 0] < (pa.CHEST_X + pa.ATLAS) / 2 / pa.ATLAS, w[:, 0] + (pa.ATLAS - pa.CHEST_X - 12) / pa.ATLAS, w[:, 0])
+    P, N, W = np.concatenate([P, P[X]]), np.concatenate([m['N'], m['N'][X]]), np.concatenate([W, w]); T[k] = n + np.arange(len(X)).reshape(-1, 3)
+    u, inv = np.unique(T, return_inverse=True)
+    out = [dict(name='skin', material='skin', P=P[u], N=N[u], uv=W[u], T=inv.reshape(-1, 3))]; out += lashes(R, out[0]['P'], out[0]['T'])
+    for s, arm in B['arms'].items():
+        ts = np.linspace(pa.ARM_T[0], arm.L1 + arm.L2 - 0.022, 190)
+        P, w, _ = arm.strip(ts, np.arange(145) / 144); q = grid(P); c = np.repeat(arm.frame(ts)[0], 145, 0)
+        N = pc.normals(P[:, :-1].reshape(-1, 3), grid(P[:, :-1], closed=True)).reshape(190, 144, 3); N = np.concatenate([N, N[:, :1]], 1).reshape(-1, 3)
+        P = P.reshape(-1, 3); N = N if np.einsum('ij,ij->i', N, P - c).mean() > 0 else -N
+        out.append(dict(name='skin', material='skin', P=P, N=N, uv=w.reshape(-1, 2), T=quad_t(outward(P, q, c))))
+    return out
