@@ -365,16 +365,18 @@ ${GLSL_BLACK}	// black cloth shows its folds by what little it reflects, so that
 // One leg throws the edge of its shadow straight down the shin of the other, which reads as a crease. `shade`
 // lets a garment take less of the shadows cast on it.
 export const softShade = (k) => THREE.ShaderChunk.lights_fragment_begin.replace(/(\w+LightShadow)\.shadowIntensity/g, `$1.shadowIntensity * ${k}`);
+// The lights behind the player (all but the first) cast no shadows: k says how much of them a spot gets.
+export const openRims = (chunk, k) => chunk.replace('getDirectionalLightInfo( directionalLight, directLight );', `$&
+		#if UNROLLED_LOOP_INDEX > 0
+		directLight.color *= ${k};
+		#endif`);
 const SHADED = `#ifdef USE_NORMALMAP
 	float fshade = mix( uShade.x, uShade.y, smoothstep( 0.0, 0.6, vNormalMapUv.y ) );
 #else
 	float fshade = 1.0;
 #endif
-	float fopen = smoothstep( 0.3, 0.85, vPart.r );   // the lights from behind cast no shadows: keep them out of armholes and creases
-` + softShade('fshade').replace('getDirectionalLightInfo( directionalLight, directLight );', `$&
-		#if UNROLLED_LOOP_INDEX > 0
-		directLight.color *= fopen;
-		#endif`);
+	float fopen = smoothstep( 0.3, 0.85, vPart.r );   // keeps the lights from behind out of armholes and creases
+` + openRims(softShade('fshade'), 'fopen');
 
 // Cloth is rough in the large: light goes in between the yarns, so a lit fold is flatter than a painted ball and its
 // shaded side falls off sooner (Oren-Nayar, Fujii's form, scaled to keep the brightness of cloth facing the light).

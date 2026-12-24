@@ -42,7 +42,9 @@ for (const mesh of doc.getRoot().listMeshes()) for (const prim of mesh.listPrimi
   }
   // the sleeve's hem stays whole too: a trim a few millimetres wide is drawn along it
   const hem = prim.getMaterial()?.getName().startsWith('sleeve') ? get('TEXCOORD_0') : null;
-  const lock = Uint8Array.from({ length: nv }, (_, i) => (owners.get(at(get('POSITION'), i)) === 'shared' || (hem && hem.getElement(i, el)[1] > 0.93) ? 1 : 0));
+  // and so does the line where a wristband closes, or the edge is nicked there
+  const close = name === 'wristband' ? get('TEXCOORD_0') : null, shut = (i) => { const u = close.getElement(i, el)[0]; return u < 1e-4 || u > 3.9999; };
+  const lock = Uint8Array.from({ length: nv }, (_, i) => (owners.get(at(get('POSITION'), i)) === 'shared' || (hem && hem.getElement(i, el)[1] > 0.93) || (close && shut(i)) ? 1 : 0));
   const [out] = MeshoptSimplifier.simplifyWithAttributes(idx, P, 3, attr, stride, weights, lock, want * 3, 1, name === 'skin' ? ['Regularize'] : []);   // on bare skin a sliver shows as a scratch
   // A few slivers in tight folds are turned over against their own shading normals. The cloth is drawn from both
   // sides and lights a back face with its normal reversed, so they'd show as bright dots: turn them round.

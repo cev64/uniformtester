@@ -1,6 +1,6 @@
 // Materials of the player outside the uniform cloth: skin, gloves, sweatbands, cleats, eye black.
 import * as THREE from 'three';
-import { partShader, softShade, GLSL_BLACK } from './fabric.js';
+import { partShader, softShade, openRims, GLSL_BLACK } from './fabric.js';
 import { makeCanvas } from './paint.js';
 import { asset } from '../assets.js';
 
@@ -93,7 +93,7 @@ uniform sampler2D uRelief; uniform vec3 uPigment; uniform vec3 uBlood; uniform v
 	material.clearcoat *= uGloss * ( 1.0 - skHair ) * smoothstep( 0.2, 0.75, 1.0 - skT.r ) * smoothstep( 0.35, 0.95, vPart.r );
 	material.specularColor *= uGloss * ( 1.0 - 0.6 * skHair ); material.specularColorBlended *= uGloss * ( 1.0 - 0.6 * skHair );`)
         // light spreads under the skin, so no shadow on it is as dark or as sharp as on cloth
-        .replace('#include <lights_fragment_begin>', softShade('0.7'))
+        .replace('#include <lights_fragment_begin>', openRims(softShade('0.7'), '0.55 * smoothstep( 0.4, 0.95, vPart.r )'))
         .replace('#include <lights_physical_pars_fragment>', `uniform vec3 uWrap;\n${WRAP}`)
         // skin in the shade of the helmet and collar keeps some red
         .replace('reflectedLight.indirectDiffuse *= vPart.r;', 'reflectedLight.indirectDiffuse *= mix( vec3( 1.0 ), vec3( vPart.r ), vec3( 0.8, 1.0, 1.05 ) );');

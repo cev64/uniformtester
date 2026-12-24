@@ -409,11 +409,21 @@ def skin(R, B):
     k = np.where(~head & (np.ptp(W[T][..., 0], axis=1) > 0.05))[0]; n = len(P)
     X = T[k].ravel(); w = W[X].copy(); w[:, 0] = np.where(w[:, 0] < (pa.CHEST_X + pa.ATLAS) / 2 / pa.ATLAS, w[:, 0] + (pa.ATLAS - pa.CHEST_X - 12) / pa.ATLAS, w[:, 0])
     P, N, W = np.concatenate([P, P[X]]), np.concatenate([m['N'], m['N'][X]]), np.concatenate([W, w]); T[k] = n + np.arange(len(X)).reshape(-1, 3)
+    # the lips stand a hair apart: close the mouth a little way in, or what is behind the head shows through
+    e = np.sort(np.concatenate([T[:, [0, 1]], T[:, [1, 2]], T[:, [2, 0]]]), 1); e, c = np.unique(e, axis=0, return_counts=True); e = e[c == 1]
+    mid = P[e].mean(1); eye = np.array(R.J['eye.L']['head'])
+    e = e[(np.abs(mid[:, 0]) < .045) & (mid[:, 2] < eye[2] - .04) & (mid[:, 2] > eye[2] - .11) & (mid[:, 1] < eye[1] + .045)]; r = np.unique(e)
+    print('  mouth: rim of', len(e), 'edges', np.round((P[r].min(0) - eye) * 1e3), np.round((P[r].max(0) - eye) * 1e3))
+    n = len(P); P, N, W = np.concatenate([P, P[r].mean(0)[None] + [[0, .006, 0]]]), np.concatenate([N, [[0, -1, 0]]]), np.concatenate([W, W[r].mean(0)[None]])
+    t = np.concatenate([e, np.full((len(e), 1), n)], 1); g = np.cross(P[t[:, 1]] - P[t[:, 0]], P[t[:, 2]] - P[t[:, 0]]); t[g[:, 1] > 0] = t[g[:, 1] > 0][:, [1, 0, 2]]; T = np.concatenate([T, t])
     u, inv = np.unique(T, return_inverse=True)
     out = [dict(name='skin', material='skin', P=P[u], N=N[u], uv=W[u], T=inv.reshape(-1, 3))]; out += lashes(R, out[0]['P'], out[0]['T'])
     for s, arm in B['arms'].items():
         ts = np.linspace(pa.ARM_T[0], arm.L1 + arm.L2 - 0.022, 190)
         P, w, _ = arm.strip(ts, np.arange(145) / 144); q = grid(P); c = np.repeat(arm.frame(ts)[0], 145, 0)
+        # the wristband presses the tendons flat (it is fitted to the plain arm, see wristbands())
+        X = P.reshape(-1, 3); t = (X - R.WR[s]) @ R.FORE[s]; d, g = arm_field(R, B, s).grad(X); k = ss(-.127, -.119, t) * (1 - ss(-.059, -.051, t))
+        P = (X - g * (np.clip(d + .0016, 0, .008) * k)[:, None]).reshape(P.shape); print('  wristband: skin pressed in, mm', round(float((d * (k > .5)).max() * 1e3), 1))
         N = pc.normals(P[:, :-1].reshape(-1, 3), grid(P[:, :-1], closed=True)).reshape(190, 144, 3); N = np.concatenate([N, N[:, :1]], 1).reshape(-1, 3)
         P = P.reshape(-1, 3); N = N if np.einsum('ij,ij->i', N, P - c).mean() > 0 else -N
         out.append(dict(name='skin', material='skin', P=P, N=N, uv=w.reshape(-1, 2), T=quad_t(outward(P, q, c))))
