@@ -35,7 +35,7 @@ export const VIEWS = {
 
 export const PAGE = '#0a0b0d';
 const EXPOSURE = 1.28;
-const RIM = new THREE.Color(0xe6efff), RIM_L = 4.8, RIM_R = 4.0;
+const RIM = new THREE.Color(0xedf3ff), RIM_L = 4.8, RIM_R = 4.0;
 
 const reducedMotion = () => typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches;
 const ease = (t) => (t < 0.5 ? 4 * t * t * t : 1 - (-2 * t + 2) ** 3 / 2);
