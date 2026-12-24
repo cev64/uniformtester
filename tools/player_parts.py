@@ -6,6 +6,7 @@ from mathutils import Vector
 from mathutils.bvhtree import BVHTree
 import player_cloth as pc
 import player_garments as pg
+import glove
 from player_cloth import ss
 from player_garments import SG, unit, lerp
 from glb import mesh_arrays
@@ -186,70 +187,39 @@ def palm(R, s):
     return (n if n @ curl > 0 else -n), f, x
 
 
-def seg_dist(P, a, b):
-    d = b - a; t = np.clip((P - a) @ d / (d @ d), 0, 1)
-    return np.linalg.norm(P - a - t[:, None] * d, axis=1)
-
-
-def palm_side(R, s, P, N):
-    """how far the surface faces the palm side, -1..1, measured against the bone it lies on, so on a curled
-    finger the line between palm and back runs down the middle of its sides"""
-    J = R.J; g = lambda n, e='head': np.array(J[f'{n}.{s}'][e])
-    pn, fd, xd = palm(R, s); D, M = [], []
-    for f in (2, 3, 4, 5):
-        D.append(seg_dist(P, lerp(R.WR[s], g(f'finger{f}-1'), 0.12), g(f'finger{f}-1'))); M.append(pn)
-        prev = pn
-        for k in (1, 2, 3):
-            a, b = g(f'finger{f}-{k}'), g(f'finger{f}-{k}', 'tail')
-            n = unit(np.cross(unit(b - a), xd)); n = n if n @ prev > 0 else -n
-            D.append(seg_dist(P, a, b)); M.append(n); prev = n
-    tip = g('finger2-2')
-    for k in (1, 2, 3):
-        a, b = g(f'finger1-{k}'), g(f'finger1-{k}', 'tail'); d = unit(b - a)
-        n = unit(tip - (a + b) / 2) + 0.7 * pn; n = unit(n - d * (n @ d))
-        D.append(seg_dist(P, a, b)); M.append(n)
-    D, M = np.array(D), np.array(M)
-    w = np.exp(-(D - D.min(0)) / 0.0035); w /= w.sum(0)
-    n = w.T @ M; n /= np.maximum(np.linalg.norm(n, axis=1, keepdims=True), 1e-9)
-    return np.einsum('ij,ij->i', N, n)
-
-
 def gloves(R, B):
-    """receiver gloves: a skin-tight shell with a tacky palm and a wrist cuff closed by a strap.
-    Masks: g = 0.5 on the palm's edge, more on the palm; b = .35 cuff, .8 strap, 1 the strap's pull tab"""
+    """receiver gloves: a close shell (its make-up is in glove.py) and a wrist cuff closed by a strap.
+    Mask b: 0 shell, .35 cuff, .5 its binding, .8 strap, 1 the strap's pull tab"""
     out = []
-    V, Q, A, N = hi_body(B, 2)
     for s, sg in SG.items():
         ax, a, b = arm_frame(R, s); pn, fd, xd = palm(R, s)
-        side = V[:, 0] * sg > 0
-        t = (V - R.WR[s]) @ ax
-        m = (A['arm'] > 0.4) & side & (t > -0.012) & (np.linalg.norm(V - R.WR[s], axis=1) < 0.24)
-        f = Q[m[Q].all(1)]
-        used, inv = np.unique(f, return_inverse=True); f = inv.reshape(-1, 4)
-        P = V[used]; n0 = N[used]
-        # the nails and tendons disappear under the glove
-        P = pc.smooth(P, f, 8, 0.5, mu=-0.42) + n0 * 0.0014
-        n = pc.normals(P, f)
-        along = (P - R.WR[s]) @ fd; across = (P - R.WR[s]) @ xd
-        ptr, adj = pc.neighbours(f, len(P)); row = np.repeat(np.arange(len(P)), np.diff(ptr))
-        nn = pc.normals(pc.smooth(P, f, 6, 0.5), f)
-        pm = np.minimum(palm_side(R, s, P, nn) - 0.08, (along - 0.014) * 22)
-        for _ in range(10):
-            pm = 0.35 * pm + 0.65 * np.bincount(row, pm[adj], len(P)) / np.maximum(np.diff(ptr), 1)
-        out.append(dict(name='glove', material='glove', P=P, N=n, uv=np.stack([across, along], 1) * 12, T=quad_t(f),
-                        mask=(np.clip(0.5 + 0.5 * pm, 0, 1), 0 * pm)))
-        # cuff
+        P, X, f, U = glove.hand_mesh(B, s); q = glove.rest_of(B, s, X, f)
+        # the nails disappear under the glove; a big man's fingers are thicker than the base mesh's
+        P = pc.smooth(P, f, 8, 0.5, mu=-0.42); P = P + pc.normals(pc.smooth(P, f, 2, 0.5), f) * (0.0015 + 0.0011 * q.on)[:, None]
+        P = P + pc.normals(pc.smooth(P, f, 3, 0.5), f) * glove.shape(q)[:, None]
+        n = pc.normals(P, f); k = ((P - R.WR[s]) @ ax > -0.012)[f].all(1); f, U = f[k], U[k]
+        key = np.concatenate([f.reshape(-1, 1), np.round(U.reshape(-1, 2) * 1e5)], 1).astype(np.int64)
+        _, i, inv = np.unique(key, axis=0, return_index=True, return_inverse=True); v = f.ravel()[i]
+        out.append(dict(name='glove', material='glove', P=P[v], N=n[v], uv=U.reshape(-1, 2)[i], T=quad_t(inv.reshape(-1, 4)), mask=(0 * v, 0 * v)))
+        # the cuff: bound at its edge, drawn in under the strap, stitched on over the end of the shell
         fld = arm_field(R, B, s)
-        ts = [-0.0385, -0.0405, -0.0412, -0.0405, -0.0385, -0.034, -0.026, -0.018, -0.010, -0.002, 0.005, 0.0075, 0.008]
-        hs = [0.0004, 0.0008, 0.0018, 0.0029, 0.0033, 0.0031, 0.0029, 0.0028, 0.0028, 0.0028, 0.0027, 0.0021, 0.0008]
+        ts = [-0.0395, -0.0418, -0.0428, -0.0428, -0.0418, -0.0400, -0.0386, -0.0380, -0.0374, -0.0345, -0.0310, -0.0280, -0.0230, -0.0180, -0.0130, -0.0095, -0.0060, -0.0020, 0.0030, 0.0070, 0.0084, 0.0088]
+        hs = [0.0004, 0.0006, 0.0013, 0.0026, 0.0035, 0.0037, 0.0033, 0.0026, 0.0026, 0.0030, 0.0030, 0.0024, 0.0022, 0.0022, 0.0024, 0.0031, 0.0034, 0.0032, 0.0029, 0.0027, 0.0021, 0.0008]
         G, ctr, d, th = tube(R, fld, s, ts, hs)
+        i = np.arange(len(ts)); w = (ss(7, 9, i) * (1 - ss(17, 20, i)))[:, None]           # the elastic gathers the cloth into small pleats
+        pl = 0.00045 * w * np.sin(23 * th + 1.3 * np.sin(3 * th)) * (0.6 + 0.4 * np.sin(5 * th + 1)) + 0.0004 * w * np.sin(2 * th + 0.9 * i[:, None])
+        G = G + d[None] * pl[..., None]
         q = grid(G, closed=True); C = G.reshape(-1, 3); q = outward(C, q, ctr)
         M = G.shape[1]; uu = np.tile(np.arange(M) / M * 2.4, (len(ts), 1)); vv = np.tile(np.array(ts)[:, None] * 12, (1, M))
-        out.append(dict(name='glove', material='glove', P=C, N=pc.normals(C, q), uv=np.stack([uu, vv], -1).reshape(-1, 2), T=quad_t(q),
-                        mask=(0 * C[:, 0], 0 * C[:, 0] + 0.35)))
+        # the binding meets the cuff in a crisp groove: its rows are doubled so that the mask changes at once
+        e = 7; J = np.arange(len(C)).reshape(len(ts), M); nn = pc.normals(C, q)
+        for rows, mk in ((slice(0, e + 1), 0.5), (slice(e, None), 0.35)):
+            j = J[rows].ravel(); o = j[0]; sel = (q >= o).all(1) & (q <= j[-1]).all(1)
+            out.append(dict(name='glove', material='glove', P=C[j], N=nn[j], uv=np.stack([uu, vv], -1).reshape(-1, 2)[j], T=quad_t(q[sel] - o),
+                            mask=(0 * C[j, 0], 0 * C[j, 0] + mk)))
         # the strap: 2 cm of webbing out of the cuff at the inside of the wrist, round the thumb side and
         # stuck down flat on the back, ending in a rounded tab
-        back = math.atan2(-pn @ b, -pn @ a); mid = -0.0195; half = 0.0098; rad = 0.031
+        back = math.atan2(-pn @ b, -pn @ a); mid = -0.0205; half = 0.0098; rad = 0.031
         a0, a1 = -2.75, 0.55
         an = np.concatenate([np.linspace(a0, a1 - 0.36, 34), a1 - 0.36 * (1 - np.linspace(0, 1, 15)[1:]) ** 1.6])
         tt = np.array([-1, -0.985, -0.93, -0.8, -0.4, 0, 0.4, 0.8, 0.93, 0.985, 1])
@@ -261,7 +231,7 @@ def gloves(R, B):
             x = ((back + sg * q_ - th[0]) % (2 * np.pi)) / (2 * np.pi) * M; i0 = int(x) % M; fr_ = x - int(x)
             for j, k in enumerate(tt):
                 tq = mid + k * w
-                col = lambda c: np.array([np.interp(tq, ts[4:11], G[4:11, c, e_]) for e_ in range(3)])
+                col = lambda c: np.array([np.interp(tq, ts[8:19], G[8:19, c, e_]) for e_ in range(3)])
                 p = lerp(col(i0), col((i0 + 1) % M), fr_)
                 h = 0.0019 * min(rim, 1 if w < 1e-6 else min(1.0, (1 - abs(k)) * w / 0.0008)) ** 0.5
                 S[j, i] = p + unit(p - (R.WR[s] + ax * tq)) * (h - 0.0001)

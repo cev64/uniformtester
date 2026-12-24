@@ -6,7 +6,7 @@ import { paintTorso, paintSleeveTex, paintPantsTex, paintSocksTex, letteringLaye
 import { collarSpec, yokeCut, paintCollar, collarDetail, collarZones } from './collar.js';
 import { fabricMaterial, setFabric, torsoDetail, torsoZones, sleeveDetail, sleeveZones, pantsDetail, partShader, softShade } from './fabric.js';
 import { castRay, patchNormal, projectDecal } from './project.js';
-import { partMaterial, skinMaterial, gloveMaterial, terryNormal, eyeblackAlpha } from './body.js';
+import { partMaterial, skinMaterial, gloveMaterial, gearMaps, terryNormal, eyeblackAlpha } from './body.js';
 import { buildApplique, imageApplique } from './applique.js';
 import { Helmet } from './helmet.js';
 import { loadLogo, logoKey } from './logos.js';
@@ -247,10 +247,10 @@ export class Player {
     this.loaded = false;
     this.helmet = new Helmet();
     this.group.add(this.helmet.group);
-    this.ready = loadModel().then(([gltf, meta]) => this.install(gltf.scene.clone(true), meta));
+    this.ready = Promise.all([loadModel(), gearMaps()]).then(([[gltf, meta], maps]) => this.install(gltf.scene.clone(true), meta, maps));
   }
 
-  install(root, meta) {
+  install(root, meta, maps) {
     this.meta = meta;
     const A = this.aniso;
     const pat = meta.pattern;
@@ -280,7 +280,7 @@ export class Player {
       lace: partMaterial({ roughness: 0.88, sheen: 0.5, sheenRoughness: 0.6 }, SHOE),
       // knit sock collar of the cleat (sheen colour set per uniform from the cleat colour)
       cleatknit: partMaterial({ roughness: 0.9, sheen: 0.5, sheenRoughness: 0.55, normalMap: knitN([2, 1]), normalScale: new THREE.Vector2(0.8, 0.8) }, SHOE),
-      glove: gloveMaterial(knitN([1, 1])),
+      glove: gloveMaterial(knitN([1, 1]), maps),
       eye: new THREE.MeshPhysicalMaterial({ roughness: 0.08, clearcoat: 1, map: tex(eyeCanvas(), this.aniso) }),
       wristband: partMaterial({ color: '#f2f2f0', roughness: 0.95, sheen: 0.8, sheenRoughness: 0.7, sheenColor: new THREE.Color(0.6, 0.6, 0.6), normalMap: repeatNormal(terryNormal(), [3, 1.6]), normalScale: new THREE.Vector2(1, 1) }),
       eyeblack: new THREE.MeshPhysicalMaterial({ color: '#0b0b0c', roughness: 0.62, transparent: true, depthWrite: false, alphaMap: eyeblackAlpha(), polygonOffset: true, polygonOffsetFactor: -2 }),
@@ -391,11 +391,10 @@ export class Player {
     m.skin.needsUpdate = true;
     const glove = player.gloves === 'white' ? '#F4F4F4' : player.gloves === 'black' ? '#141414' : jersey.base;
     m.glove.color.set(glove);
-    // white palm on dark gloves, black on light and bright ones; the pull tab and stitching match it
+    // the silicone palm: grey on black and white gloves, black on the colours; the pull tab and stitching stand out from the cloth
     const L = luminance(glove), light = L > 0.35;
-    const accent = L < 0.09 ? '#E9EAEB' : '#101113';
     const G = m.glove.userData.u;
-    G.uPalm.value.set(accent);
+    G.uPalm.value.set(L > 0.7 ? '#C4C7CB' : L < 0.02 ? '#3B3D41' : '#17181A');
     G.uTrim.value.set(light ? shade(glove, -0.12) : L < 0.02 ? '#26272A' : shade(glove, 0.12));
     G.uTab.value.set(L > 0.6 ? '#101113' : '#F1F1F1');
     const cleat = player.cleats === 'auto'

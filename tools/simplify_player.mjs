@@ -7,7 +7,7 @@ import { ALL_EXTENSIONS } from '@gltf-transform/extensions';
 import { MeshoptSimplifier } from 'meshoptimizer';
 
 const BUDGET = {   // triangles
-  jersey: 42000, sleeve: 13000, collar: 3600, pants: 27000, socks: 9000, skin: 18000, glove: 14000, wristband: 1800,
+  jersey: 42000, sleeve: 13000, collar: 3600, pants: 27000, socks: 9000, skin: 18000, glove: 18000, wristband: 1800,
   cleat: 9000, sole: 6000, stud: 3600, lace: 3200, cleatknit: 3600, eyeblack: 500, eye: 700,
 };
 

@@ -2,7 +2,7 @@
 The athlete under the uniform: MakeHuman base mesh (CC0) + macro targets,
 rigged with the MakeHuman default skeleton and posed in a relaxed, chest-up
 stance (weight on the player's right leg, left foot out and slightly
-forward, arms hanging clear of the body, hands loosely closed).
+forward, arms hanging clear of the body, hands relaxed).
 
 The rib cage, shoulders and head stay square to the front and centred on
 x = 0; the asymmetry of the pose is all below the ribs and in the arms, so
@@ -11,7 +11,7 @@ helmet is fitted to.
 
 build_body(mh) returns a dict of numpy arrays:
   verts, faces (quads), uv (per loop), J (joint -> head/tail), arm/leg/head/
-  hand weight sums per vertex, all in metres, z up, facing -y.
+  hand weight sums per vertex, all in metres, z up, facing -y; rest / rest_J: the same points and joints before posing.
 """
 import json, math, os
 import numpy as np
@@ -157,6 +157,7 @@ def build_body(mh):
         sums[k] /= np.maximum(tot, 1e-6)
     md = ob.modifiers.new('A', 'ARMATURE'); md.object = rig
 
+    rest_J = {b.name: {'head': np.array(b.head_local), 'tail': np.array(b.tail_local)} for b in ad.bones}
     _pose(rig)
 
     bpy.context.view_layer.update()
@@ -173,7 +174,7 @@ def build_body(mh):
     remap = -np.ones(n_v, int); remap[used] = np.arange(len(used))
     faces = remap[np.array([f for f, b in zip(F, is_body) if b])]
     uv = UV[np.array([f for f, b in zip(FU, is_body) if b])]
-    return {'verts': Q[used], 'faces': faces, 'uv': uv, 'J': J, **{k: v[used] for k, v in sums.items()}}
+    return {'verts': Q[used], 'rest': P[used], 'rest_J': rest_J, 'faces': faces, 'uv': uv, 'J': J, **{k: v[used] for k, v in sums.items()}}
 
 
 def _pose(rig):
@@ -286,34 +287,25 @@ def _pose(rig):
         turn(f'lowerarm01.{s}', ax, a * 0.38)
         turn(f'lowerarm02.{s}', ax, a * 0.5)
 
-    # hands: loosely closed, more curl toward the little finger
-    curls = {'L': {2: (30, 42, 24), 3: (38, 50, 28), 4: (44, 55, 30), 5: (48, 58, 30)},
-             'R': {2: (40, 54, 30), 3: (47, 60, 34), 4: (52, 64, 36), 5: (56, 66, 36)}}
-    for s, sx in (('L', 1), ('R', -1)):
+    # hands: relaxed, as they hang at the side of someone standing ready: each finger bends a little more than the one
+    # before it, mostly at the middle joint, and the thumb lies along the index finger without touching it
+    hands = {   # finger: sideways (degrees, + = toward the thumb), then the bend at each joint; thumb: toward the fingers' tips, thumb side, palm
+        'L': dict(f={2: (3, 14, 27, 13), 3: (0, 23, 34, 16), 4: (-3, 30, 38, 18), 5: (-9, 32, 35, 17)},
+                  thumb=((0.80, 0.42, 0.42), (0.93, 0.16, 0.33), (0.97, -0.02, 0.25))),
+        'R': dict(f={2: (4, 21, 33, 16), 3: (0, 29, 42, 20), 4: (-3, 35, 46, 22), 5: (-8, 40, 42, 20)},
+                  thumb=((0.80, 0.40, 0.46), (0.92, 0.12, 0.38), (0.95, -0.06, 0.32)))}
+    for s in 'LR':
         upd()
-        d3 = (pbs[f'finger3-1.{s}'].tail - pbs[f'finger3-1.{s}'].head).normalized()
-        for f, k in ((2, 0.55), (4, 0.6), (5, 0.6)):
-            pb = pbs[f'finger{f}-1.{s}']
-            aim(pb.name, (pb.tail - pb.head).normalized() * (1 - k) + d3 * k)
-        kn = (pbs[f'finger2-1.{s}'].head - pbs[f'finger5-1.{s}'].head).normalized()
-        kc = (pbs[f'finger2-1.{s}'].head + pbs[f'finger5-1.{s}'].head) / 2
-        th = pbs[f'finger1-3.{s}'].tail.copy()
-        for tb in ('finger1-1', 'finger1-2'):
-            pb = pbs[f'{tb}.{s}']
-            td = (pb.tail - pb.head).normalized()
-            idx = (pbs[f'finger2-1.{s}'].tail - pbs[f'finger2-1.{s}'].head).normalized()
-            aim(pb.name, td * 0.42 + idx * 0.58)
-        for f, ang in curls[s].items():
-            for j, a in enumerate(ang, 1):
-                pb = pbs[f'finger{f}-{j}.{s}']
-                d = (pb.tail - pb.head).normalized()
-                p = kn.cross(d).normalized()
-                if (th - kc).dot(p) < 0:
-                    p = -p
-                turn(pb.name, d.cross(p).normalized(), a)
         pn = palm_normal(s)
-        for tb, a in (('finger1-1', 8), ('finger1-2', 16), ('finger1-3', 22)):
-            pb = pbs[f'{tb}.{s}']
-            d = (pb.tail - pb.head).normalized()
-            turn(pb.name, d.cross(pn).normalized(), a)
+        fd = (pbs[f'finger3-1.{s}'].head - pbs[f'wrist.{s}'].head).normalized(); fd = (fd - pn * fd.dot(pn)).normalized()
+        xd = pn.cross(fd).normalized()
+        if xd.dot(pbs[f'finger2-1.{s}'].head - pbs[f'finger5-1.{s}'].head) < 0:
+            xd = -xd
+        for f, (side, *bend) in hands[s]['f'].items():
+            d = fd * math.cos(math.radians(side)) + xd * math.sin(math.radians(side)); a = 0
+            for j, b in enumerate(bend, 1):
+                a += math.radians(b)
+                aim(f'finger{f}-{j}.{s}', d * math.cos(a) + pn * math.sin(a))
+        for j, (u, v, w) in enumerate(hands[s]['thumb'], 1):
+            aim(f'finger1-{j}.{s}', fd * u + xd * v + pn * w)
     bpy.ops.object.mode_set(mode='OBJECT')

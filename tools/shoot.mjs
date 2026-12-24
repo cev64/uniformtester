@@ -51,6 +51,12 @@ const VIEWS = {
   cleatside: { theta: Math.PI / 2, phi: 1.53, r: 0.62, target: [0.12, 0.065, 0.02] },
   cleatsideR: { theta: -Math.PI / 2, phi: 1.53, r: 0.62, target: [-0.12, 0.065, 0.02] },
   cleat34: { theta: 0.85, phi: 1.2, r: 0.7, target: [0.12, 0.06, 0.03] },
+  // the hands: from the front, from outside, and the palm side
+  handL: { theta: 0.35, phi: 1.5, r: 0.75, target: [0.37, 0.86, 0.08] },
+  handLside: { theta: 1.45, phi: 1.5, r: 0.75, target: [0.37, 0.86, 0.08] },
+  handR: { theta: -0.35, phi: 1.5, r: 0.75, target: [-0.39, 0.86, 0.12] },
+  handRpalm: { theta: 0.75, phi: 1.45, r: 0.75, target: [-0.39, 0.86, 0.12] },
+  handback: { theta: 2.6, phi: 1.5, r: 0.75, target: [0.37, 0.86, 0.08] },
   towel: { theta: -0.35, phi: 1.5, r: 1.1, target: [-0.08, 0.88, 0] },
   // close-ups for cloth, stitching and branding detail
   numclose: { theta: 0.25, phi: 1.5, r: 0.9, target: [0.04, 1.32, 0] },
