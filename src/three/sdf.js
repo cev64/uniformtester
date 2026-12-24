@@ -30,30 +30,24 @@ function dt1(f, n, d, v, z) {
 }
 
 // Euclidean distance (px) from every pixel to the nearest pixel where
-// inside(i) is true.
-function edt(W, H, inside) {
-  const g = new Float64Array(W * H);
-  for (let i = 0; i < W * H; i++) g[i] = inside(i) ? 0 : INF;
-  const n = Math.max(W, H);
-  const f = new Float64Array(n), d = new Float64Array(n), v = new Int32Array(n), z = new Float64Array(n + 1);
-  for (let x = 0; x < W; x++) {
-    for (let y = 0; y < H; y++) f[y] = g[y * W + x];
-    dt1(f, H, d, v, z);
-    for (let y = 0; y < H; y++) g[y * W + x] = d[y];
-  }
-  const out = new Float32Array(W * H);
+// (a >= 0.5) === want. The first pass counts steps up and down the columns, a row at a time.
+function edt(W, H, a, want) {
+  const g = new Float32Array(W * H), FAR = 1e4;
+  for (let i = 0; i < W * H; i++) g[i] = (a[i] >= 0.5) === want ? 0 : i < W ? FAR : g[i - W] + 1;
+  for (let i = W * (H - 1) - 1; i >= 0; i--) if (g[i + W] + 1 < g[i]) g[i] = g[i + W] + 1;
+  const f = new Float64Array(W), d = new Float64Array(W), v = new Int32Array(W), z = new Float64Array(W + 1);
   for (let y = 0; y < H; y++) {
-    for (let x = 0; x < W; x++) f[x] = g[y * W + x];
+    for (let x = 0; x < W; x++) f[x] = g[y * W + x] ** 2;
     dt1(f, W, d, v, z);
-    for (let x = 0; x < W; x++) out[y * W + x] = Math.sqrt(d[x]);
+    for (let x = 0; x < W; x++) g[y * W + x] = Math.sqrt(d[x]);
   }
-  return out;
+  return g;
 }
 
 // Signed distance to the 0.5 iso-line of an alpha field: < 0 inside.
 export function signedDistance(a, W, H) {
-  const dOut = edt(W, H, (i) => a[i] >= 0.5);
-  const dIn = edt(W, H, (i) => a[i] < 0.5);
+  const dOut = edt(W, H, a, true);
+  const dIn = edt(W, H, a, false);
   const s = new Float32Array(W * H);
   for (let i = 0; i < W * H; i++) s[i] = a[i] >= 0.5 ? -(dIn[i] - 0.5) : dOut[i] - 0.5;
   return s;

@@ -96,8 +96,8 @@ The interface has three layouts, set by `main.js` as `data-layout` on the page: 
 - **Cloth**: every garment is built like Nike's Vapor F.U.S.E. game gear.
   The jersey has the real panel layout (chest yoke, front and back panel
   seams, back nameplate yoke, side vents, mesh insert under the collar) as
-  sewn seams with cover stitching, a fine double knit with laser-perforated
-  vent panels and smooth stretch shoulders, all at true scale; pants are
+  sewn seams with cover stitching, a fine pinhole knit with open mesh side
+  panels and smooth stretch shoulders, all at true scale; pants are
   stretch twill with a stitched waistband under the bloused jersey; socks and
   collar are rib knit. Numbers, names and wordmarks are built as tackle
   twill (stacked cloth layers with zig-zag stitched edges) or heat-pressed

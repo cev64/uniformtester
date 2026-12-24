@@ -14,16 +14,17 @@
 // Both canvases are meant for textures uploaded with flipY = true (the
 // default for decals), so canvas row 0 is the top of the decal.
 
-import { heightToNormal } from './fabric.js';
+import { blur, heightToNormal } from './fabric.js';
 import { signedDistance, alphaOf, cpuCanvas, grow } from './sdf.js';
 
 const STYLE = {
   // thick: relief per layer; bevel: cut-edge width (mm); pillow: the cloth's
   // gentle doming over `pillowMm`; ao/halo: shading cast on the layer below /
-  // on the jersey within aoMm, dropped by `drop` mm (light from above).
-  twill: { thick: 1, bevel: 0.6, pillow: 0.6, pillowMm: 3, stitch: true, ao: 0.4, aoMm: 0.8, halo: 0.32, drop: 0.45 },
-  pressed: { thick: 0.22, bevel: 0.2, pillow: 0, pillowMm: 0, stitch: false, ao: 0.25, aoMm: 0.5, halo: 0.22, drop: 0.15 },
-  embroidered: { thick: 1, bevel: 1.0, pillow: 0.5, pillowMm: 1.5, stitch: false, ao: 0.35, aoMm: 0.9, halo: 0.45, drop: 0.3, edge: true },
+  // on the jersey within aoMm, dropped by `drop` mm (light from above);
+  // wide: the part of it that reaches 4 x as far; pucker: how much sewing it down has drawn the cloth up (px).
+  twill: { thick: 1, bevel: 0.6, pillow: 0.6, pillowMm: 3, stitch: true, ao: 0.3, aoMm: 0.6, halo: 0.45, drop: 0.6, wide: 0.3, pucker: 1.2 },
+  pressed: { thick: 0.3, bevel: 0.25, pillow: 0, pillowMm: 0, stitch: false, ao: 0.3, aoMm: 0.4, halo: 0.32, drop: 0.2, wide: 0.15 },
+  embroidered: { thick: 0.8, bevel: 0.6, pillow: 0.4, pillowMm: 1.2, stitch: false, ao: 0.35, aoMm: 0.9, halo: 0.45, drop: 0.3, edge: true, wide: 0.2 },
   print: { thick: 0, bevel: 0, pillow: 0, pillowMm: 0, stitch: false, ao: 0, aoMm: 0, halo: 0, drop: 0 },
 };
 export const APPLIQUE_STYLES = Object.keys(STYLE);
@@ -97,13 +98,29 @@ export function contours(a, W, H, step = 2) {
       const next = nb.find((k) => k !== prev && !seen.has(k));
       prev = cur; cur = next;
     }
-    if (line.length > 4) lines.push(line);
+    if (line.length <= 4) continue;
+    // which side of the line the shape is on, asked at a few points along it
+    let vote = 0;
+    for (let k = 1; k < 8; k++) {
+      const m = Math.max(1, Math.floor((line.length - 1) * k / 8)), [ax, ay] = line[m - 1], [bx, by] = line[m + 1], l = 2 * step / (Math.hypot(bx - ax, by - ay) || 1);
+      const qx = Math.round(line[m][0] - (by - ay) * l), qy = Math.round(line[m][1] + (bx - ax) * l);
+      vote += a[Math.min(H - 1, Math.max(0, qy)) * W + Math.min(W - 1, Math.max(0, qx))] > T ? 1 : -1;
+    }
+    line.inward = Math.sign(vote);
+    lines.push(line);
   }
   return lines;
 }
 
-// Zig-zag (or satin) stitch along a polyline: amplitude/pitch in px.
-function zigzag(ctx, line, amp, pitch) {
+// Zig-zag stitches along the outlines of a piece, as one path: amplitude/pitch in px. They bite well into the piece they
+// hold down and only just reach over its edge onto the cloth below.
+// bite: how far in and out they go, x amp.
+function zigzags(lines, amp, pitch, bite = [1.4, -0.6]) {
+  const path = new Path2D();
+  for (const ln of lines) zigzag(path, ln, amp, pitch, bite);
+  return path;
+}
+function zigzag(path, line, amp, pitch, bite) {
   // resample by arc length
   const n = line.length;
   const acc = [0];
@@ -121,18 +138,15 @@ function zigzag(ctx, line, amp, pitch) {
   };
   const steps = Math.max(6, Math.round(L / (pitch / 2)));
   const ds = L / steps;
-  ctx.beginPath();
   for (let k = 0; k <= steps; k++) {
     const s = k * ds;
     const p = at(s), pa = at(s - pitch), pb = at(s + pitch);
     let nx = -(pb[1] - pa[1]), ny = pb[0] - pa[0];
     const l = Math.hypot(nx, ny) || 1;
     nx /= l; ny /= l;
-    const side = k % 2 ? 1 : -1;
-    const x = p[0] + nx * amp * side, y = p[1] + ny * amp * side;
-    k ? ctx.lineTo(x, y) : ctx.moveTo(x, y);
+    const reach = amp * line.inward * bite[k % 2];
+    path[k ? 'lineTo' : 'moveTo'](p[0] + nx * reach, p[1] + ny * reach);
   }
-  ctx.stroke();
 }
 
 // Stitches (drawn by `draw`) coloured by the artwork next to them: the art, spread `r` px outward, seen through them.
@@ -168,7 +182,7 @@ export function buildApplique(layers, { style = 'twill', pxPerMm = 2, halo = tru
   const ctx = out.getContext('2d');
 
   // stitch thread relief
-  const thread = S.stitch ? cpuCanvas(W, H) : null;
+  const thread = S.stitch || (S.edge && pxPerMm > 4) ? cpuCanvas(W, H) : null;
   const tctx = thread?.getContext('2d');
 
   // composite colours, with each layer's stitching drawn on top of it
@@ -190,25 +204,28 @@ export function buildApplique(layers, { style = 'twill', pxPerMm = 2, halo = tru
         g.restore();
       }
     } else if (S.stitch && l.stitch !== false) {
-      const amp = Math.max(1, 0.85 * pxPerMm), pitch = Math.max(2, 0.95 * pxPerMm);
-      const lw = Math.max(0.6, 0.26 * pxPerMm);
+      // a close zig-zag about 2.5 mm wide on the big numbers, 1.7 on letters
+      const big = sstep(60, 160, H / pxPerMm);
+      const amp = Math.max(1, (0.85 + 0.4 * big) * pxPerMm), pitch = Math.max(2.4, (0.95 + 0.25 * big) * pxPerMm);
+      const lw = Math.max(0.7, (0.3 + 0.1 * big) * pxPerMm);
       const lines = contours(alphas[i], W, H, Math.max(1, Math.round(pxPerMm * 0.6)));
       // the thread: layer colour, a hair lighter, with a faint shadow under it
       ctx.save();
       ctx.lineJoin = 'miter'; ctx.lineCap = 'butt';
-      ctx.strokeStyle = 'rgba(0,0,0,0.12)'; ctx.lineWidth = lw * 1.7;
-      for (const ln of lines) zigzag(ctx, ln, amp, pitch);
+      ctx.strokeStyle = 'rgba(0,0,0,0.1)'; ctx.lineWidth = lw * 1.8;
+      const sewn = zigzags(lines, amp, pitch);
+      ctx.stroke(sewn);
       ctx.lineWidth = lw;
       if (l.face && !l.thread) {
         // artwork: the thread matches the colour of the art it holds down
-        const t = artThread(l.face, amp + lw, (g) => { g.lineWidth = lw; g.lineJoin = 'miter'; for (const ln of lines) zigzag(g, ln, amp, pitch); });
+        const t = artThread(l.face, amp + lw, (g) => { g.lineWidth = lw; g.lineJoin = 'miter'; g.stroke(sewn); });
         ctx.drawImage(t, 0, 0);
       } else {
         ctx.strokeStyle = l.thread || l.color || '#fff';
-        for (const ln of lines) zigzag(ctx, ln, amp, pitch);
+        ctx.stroke(sewn);
       }
-      ctx.globalAlpha = 0.18; ctx.strokeStyle = '#fff'; ctx.lineWidth = lw * 0.45;
-      for (const ln of lines) zigzag(ctx, ln, amp, pitch);
+      ctx.globalAlpha = 0.25; ctx.strokeStyle = '#fff'; ctx.lineWidth = lw * 0.45;
+      ctx.stroke(sewn);
       ctx.restore();
       tctx.save();
       // this piece covers the stitching of the pieces under it
@@ -216,8 +233,12 @@ export function buildApplique(layers, { style = 'twill', pxPerMm = 2, halo = tru
       tctx.drawImage(l.mask, 0, 0);
       tctx.globalCompositeOperation = 'source-over';
       tctx.strokeStyle = '#fff'; tctx.lineWidth = lw; tctx.lineJoin = 'miter';
-      for (const ln of lines) zigzag(tctx, ln, amp, pitch);
+      tctx.stroke(sewn);
       tctx.restore();
+    } else if (S.edge && thread) {
+      // embroidery ends in a border of satin stitches laid square to the edge, side by side
+      tctx.strokeStyle = '#fff'; tctx.lineWidth = 0.27 * pxPerMm; tctx.lineJoin = 'miter';
+      tctx.stroke(zigzags(contours(alphas[i], W, H, Math.max(1, Math.round(pxPerMm * 0.45))), pxPerMm, 0.6 * pxPerMm, [1.4, 0]));
     }
   });
 
@@ -266,15 +287,31 @@ export function buildApplique(layers, { style = 'twill', pxPerMm = 2, halo = tru
           const p = y * W + x;
           if (a[p] >= 1) continue;
           const d = Math.max(0, sd[ys + x]);
-          const o = k * Math.exp(-d / aoPx) * (1 - a[p]) * (1 - above[i][p]);
+          if (d > aoPx * 16) continue;
+          const o = k * ((1 - S.wide) * Math.exp(-d / aoPx) + S.wide * Math.exp(-d / aoPx / 4)) * (1 - a[p]) * (1 - above[i][p]);
           if (o > occl[p]) occl[p] = o;
         }
       }
     }
   });
+  if (S.pucker) {
+    // cloth sewn down round its edge: short waves that start at the stitching and die out toward the middle
+    const low = pucker(), r = 7 * pxPerMm, k = 256 / (38 * pxPerMm);
+    for (let y = 0; y < H; y++) {
+      const row = ((y * k) & 255) << 8;
+      for (let x = 0; x < W; x++) {
+        const p = y * W + x, d = -sds[0][p];
+        if (d > 0 && d < r) h[p] += S.pucker * low[row | ((x * k) & 255)] * (1 - d / r);
+      }
+    }
+  }
   if (thread) {
     const ta = alphaOf(thread);
-    for (let p = 0; p < N; p++) h[p] += ta[p] * S.thick * 0.6;
+    for (let p = 0; p < N; p++) h[p] += ta[p] * S.thick * (S.edge ? 1.2 : 0.4);
+    if (S.edge) {
+      const wide = 1.35 * pxPerMm, sd = sds[sds.length - 1];
+      for (let p = 0; p < N; p++) if (sd[p] < 0 && sd[p] > -wide) occl[p] = Math.max(occl[p], 0.15 * (1 - ta[p]));
+    }
   }
 
   // apply occlusion: darken covered pixels, add a soft contact shadow outside
@@ -299,6 +336,17 @@ export function buildApplique(layers, { style = 'twill', pxPerMm = 2, halo = tru
 
   const normal = heightToNormal(h, W, H, { strength: 1.4, flipY: true });
   return { color: out, normal };
+}
+
+// a tile of soft waves about 6 mm long, -1 .. 1
+let waves = null;
+function pucker() {
+  if (waves) return waves;
+  const n = 256, r = Float32Array.from({ length: n * n }, (_, i) => (Math.imul(i + 1, 2654435761) >>> 8) / 16777216 - 0.5);
+  waves = blur(r, n, n, 9, 3, true);
+  const top = waves.reduce((a, v) => Math.max(a, Math.abs(v)), 0);
+  for (let i = 0; i < waves.length; i++) waves[i] /= top;
+  return waves;
 }
 
 // Single-layer appliqué from artwork (a logo image or a drawn canvas).
