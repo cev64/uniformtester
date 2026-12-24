@@ -233,8 +233,12 @@ MAKEHUMAN_DATA=<dir>/makehuman/data npm run build:model
 Helpers that are not part of that script:
 
 - `tools/player_{body,garments,cloth,folds,parts}.py`: the stages of `build_player.py`.
-- `tools/cleat.py`: the Nike Vapor-style football cleat (subdivision cage,
-  sole plate, studs, knit collar, laces). Imported by `build_player.py`.
+- `tools/cleat.py`: the Nike Vapor-style football cleat (upper, sole plate,
+  studs, tongue, laces); `tools/glove.py`: the receiver gloves. Imported by
+  `build_player.py`.
+- `tools/gear_maps.py --cache <build_player's cache>`: bakes the detail maps of
+  the gloves and cleats (`public/models/{glove,cleat}_{n,m}.webp`). Run it after
+  changing a relief or the hand mesh.
 - `tools/fix_skin.py in.jpg out.jpg`: evens out the baked lighting and the
   head/body tone step in a MakeHuman skin photo texture.
 - `tools/paint_brows.py --mh <data> in.jpg out.jpg`: the MakeHuman skin photos

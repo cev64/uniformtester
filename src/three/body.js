@@ -158,7 +158,7 @@ export function cleatMaterial(knitNormal, maps) {
         .replace('#include <normalmap_pars_fragment>', '#include <normalmap_pars_fragment>\nuniform vec3 uSwoosh; uniform vec3 uFilm; uniform sampler2D uGearN; uniform sampler2D uGearM;')
         .replace('#include <lights_physical_fragment>', `#include <lights_physical_fragment>
 	material.sheenColor *= diffuseColor.rgb * ( 1.0 - film );
-	material.specularColor *= mix( 1.0, 0.55, film ); material.specularColorBlended *= mix( 1.0, 0.55, film );`);
+	material.specularColor *= 0.5; material.specularColorBlended *= 0.5;`);
       shoeShade(shader);
     },
   });

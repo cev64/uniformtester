@@ -7,7 +7,7 @@ Builds the player model (player.glb + player.json).
   player_cloth.py     distance fields, cloth solver, pattern flattening, AO
   player_garments.py  pads, jersey / pants / sock patterns and their drape
   player_parts.py     collar, gloves, wristbands, eye black, socks
-  cleat.py            the cleats
+  cleat.py, glove.py  the cleats, the gloves' shape and relief (gear_maps.py bakes their detail maps)
 
 Vertex data of every mesh:
   uv0    the layout the painters in src/three/garments.js work in (see below)
