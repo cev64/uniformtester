@@ -56,6 +56,7 @@ Plain JavaScript + [three.js](https://threejs.org), bundled with Vite.
 | `src/three/surface.js` | Where each texel of a garment sits on the body (stripes at true height) |
 | `src/three/numerals.js`, `src/three/fonts.js` | Per-team numeral styles; lettering fonts |
 | `src/three/applique.js`, `src/three/sdf.js` | Numbers, letters and logos as twill, pressed film or embroidery |
+| `src/three/stage-shadow.js` | The key light's shadow, soft with distance like a softbox's |
 | `src/three/helmet.js` | The helmet: paint, finish, stripes, vinyl decals, bumpers |
 | `src/three/logos.js` | Loads and recolours team marks |
 | `tools/`, `research/` | Model pipeline, screenshot script, logo and reference tooling (below) |

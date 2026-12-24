@@ -4,6 +4,7 @@ import { Player } from './player.js';
 import { buildEnvironment } from './stage-env.js';
 import { StageSet } from './stage-set.js';
 import { StagePost, untone } from './stage-post.js';
+import { softShadows, TAPS } from './stage-shadow.js';
 import { LEVELS, STILL, RES, quality, guessLevel, FrameWatch } from './stage-quality.js';
 
 // ─── cameras ──────────────────────────────────────────────────────────
@@ -34,7 +35,7 @@ export const VIEWS = {
 
 export const PAGE = '#0a0b0d';
 const EXPOSURE = 1.28;
-const RIM = new THREE.Color(0xf0f5ff), RIM_L = 2.2, RIM_R = 1.8;
+const RIM = new THREE.Color(0xedf3ff), RIM_L = 6.4, RIM_R = 5.2;
 
 const reducedMotion = () => typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches;
 const ease = (t) => (t < 0.5 ? 4 * t * t * t : 1 - (-2 * t + 2) ** 3 / 2);
@@ -64,8 +65,6 @@ export class Stage {
     const renderer = new THREE.WebGLRenderer({ antialias: false, alpha: false, depth: false, stencil: false, powerPreference: 'high-performance' });
     renderer.outputColorSpace = THREE.SRGBColorSpace;
     renderer.toneMapping = THREE.NoToneMapping;
-    renderer.shadowMap.enabled = true;
-    renderer.shadowMap.type = THREE.PCFShadowMap;
     renderer.shadowMap.autoUpdate = false;     // the pose is fixed: redraw only when the light or outfit moves
     renderer.setClearColor(PAGE, 1);
     renderer.domElement.style.background = PAGE;
@@ -161,17 +160,12 @@ export class Stage {
     };
     // The key comes from high front right, low enough to rake across the
     // cloth and bring out folds, seams and the thickness of the twill.
-    const key = this.key = dir(0xfffefc, 2.65, 3.5, 3.8, 2.9);
-    key.castShadow = true;
-    key.shadow.mapSize.set(2048, 2048);
-    Object.assign(key.shadow.camera, { left: -1.25, right: 1.25, top: 1.3, bottom: -1.35, near: 2, far: 10 });
-    key.shadow.bias = -0.0004;
-    key.shadow.normalBias = 0.012;
-    key.shadow.radius = 5;
+    const key = this.key = dir(0xfffdfa, 5.3, 3.4, 4.0, 2.75);
+    softShadows(this.renderer, key);
     // Two hard lights from the floodlight banks behind: a clean edge that
     // lifts black uniforms off the black background.
-    this.rimL = dir(RIM, RIM_L, -3.2, 2.9, -3.1);
-    this.rimR = dir(RIM, RIM_R, 3.4, 2.7, -3.0);
+    this.rimL = dir(RIM, RIM_L, -3.3, 3.0, -3.0);
+    this.rimR = dir(RIM, RIM_R, 3.5, 2.6, -3.0);
   }
 
   // ─── public controls ────────────────────────────────────────────────
@@ -561,6 +555,7 @@ export class Stage {
     }
     if (this.lastQ !== q) { this.post.trim(q); this.lastQ = q; }
     r.transmissionResolutionScale = q.transmission;
+    this.key.shadow.radius = still ? TAPS.still : TAPS.moving[quality.level];
 
     // the rig follows the camera around the player
     const az = this.controls.getAzimuthalAngle();
@@ -600,6 +595,7 @@ export class Stage {
     const reflect = q.reflect > 0 && this.player.loaded && this.player.group.visible && this.set.reflectionInView(this.camera);
     if (reflect) this.set.renderReflection(this.scene, this.camera, this.player, pw, ph, q.reflect);
     this.set.update({ camera: this.camera, rig: this.rig, key: this.key, shear: this.shear, spots, peerTint, pulse: p, bankX: this.bankX, reflect });
+    this.post.key.copy(this.key.position).normalize().transformDirection(this.rig.matrixWorld).transformDirection(this.camera.matrixWorldInverse);
     this.frameEdges();
     this.post.render(this.scene, this.camera, pw, ph, q);
     this.drawnOnce = true;

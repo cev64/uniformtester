@@ -3,7 +3,7 @@
 // logo in a thumbnail is the real one. One small off-screen renderer, one
 // dressing at a time.
 import * as THREE from 'three';
-import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
+import { buildEnvironment } from '../three/stage-env.js';
 import { Player } from '../three/player.js';
 
 // Meshes that make up each shot, by the material keys of player.js / helmet.js
@@ -36,18 +36,20 @@ export class Booth {
     this.renderer = renderer;
 
     const scene = new THREE.Scene();
-    const pmrem = new THREE.PMREMGenerator(renderer);
-    scene.environment = pmrem.fromScene(new RoomEnvironment(), 0.04).texture;
-    scene.environmentIntensity = 0.65;
+    // the stage's studio, with a softer key and more fill: small pictures have to read at a glance
+    scene.environment = buildEnvironment(renderer).texture;
+    scene.environmentIntensity = 2.3;
     const light = (hex, k, x, y, z) => {
       const l = new THREE.DirectionalLight(hex, k);
       l.position.set(x, y, z);
-      scene.add(l);
+      this.rig.add(l);
     };
-    light(0xffffff, 2.1, 2.2, 3.4, 4);
-    light(0xffffff, 0.5, -3, 1.6, 3);
-    light(0xffffff, 1.6, -2.4, 3, -3);
-    light(0xffffff, 1.2, 3, 2.2, -3);
+    this.rig = new THREE.Group();
+    scene.add(this.rig);
+    light(0xfffdfa, 3.1, 3.1, 3.4, 3.4);
+    light(0xf4f7ff, 0.55, -3, 1.2, 3.2);
+    light(0xedf3ff, 4.2, -3.5, 2.8, -2.7);
+    light(0xedf3ff, 3.4, 3.5, 2.6, -3);
     this.scene = scene;
     this.camera = new THREE.PerspectiveCamera(FOV, 1, 0.1, 60);
     this.player = new Player(renderer);
@@ -121,6 +123,8 @@ export class Booth {
     cam.position.copy(c).addScaledVector(dir, half / Math.tan(THREE.MathUtils.degToRad(FOV / 2)));
     cam.up.set(0, 1, 0);
     cam.lookAt(c);
+    // the lamps stand around the camera, as on the stage
+    this.rig.rotation.y = this.scene.environmentRotation.y = yaw;
     this.renderer.setSize(w, h, false);
     this.renderer.render(this.scene, cam);
     const out = document.createElement('canvas');
