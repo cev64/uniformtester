@@ -16,6 +16,7 @@ top line; the same two are the sheet's uvs, so one map (gear_maps.py, relief() b
 """
 import math
 import numpy as np
+from scipy.ndimage import gaussian_filter
 from scipy.interpolate import PchipInterpolator, CubicSpline
 import player_cloth as pc
 from player_cloth import ss
@@ -222,7 +223,8 @@ def uppers(F, halves, na=150, nv=44):
         e = lambda c, w: bell((a - c)[None] * 330 + 9 * (1 - v[:, None]) ** 2, w)
         d = -0.9 * e(.672, 2.6) + .45 * e(.655, 3) + .45 * e(.69, 3) - .6 * e(.715, 2.4); P = P + n * (d * ss(.45, .8, v)[:, None] * 1e-3)[..., None]
         # and round the collar it keeps clear of the sock (lower down the sock gives way, see sock_foot)
-        P = P + n * np.minimum(np.maximum(0, .0042 - F.f(P.reshape(-1, 3))), .003).reshape(nv, na, 1) * (ss(.55, .8, v)[:, None] * (1 - ss(.42, .5, a)))[..., None]; G.append(P)
+        out = np.minimum(np.maximum(0, .0042 - F.f(P.reshape(-1, 3))), .003).reshape(nv, na) * ss(.55, .8, v)[:, None] * (1 - ss(.42, .5, a))
+        G.append(P + n * gaussian_filter(out, (4, 7))[..., None])
     # both halves sewn together: the toe is blocked smooth over the last, and the normals run on across the seams
     r = a >= KNOT_A[3]
     for at in (np.s_[-1, r], np.s_[:, -1], np.s_[:, 0]):
@@ -299,27 +301,29 @@ def studs(halves):
     P = np.concatenate(V); return part('stud', P, np.concatenate(N), P[:, :2] * 40, np.concatenate(Q))
 
 
-def tongue_line(F):
-    """the tongue's middle line, from under the vamp up over the instep and along the front of the ankle"""
-    z = np.array([.128, .135, .142, .148]); o = np.column_stack([0 * z + .07, 0 * z + .005, z]); r = ray(F.f, o, np.tile([1.0, 0, 0], (4, 1)))
-    top = o + np.array([1.0, 0, 0]) * (r[:, None] + .0052) + np.array([[0, 0, 0], [0, 0, 0], [.0003, 0, 0], [.0014, 0, 0]])
+def tongue_line(sock):
+    """the tongue's middle line, from under the vamp up over the instep and along the front of the sock"""
+    z = np.array([.128, .135, .142, .148]); P = sock['P'].reshape(-1, 3); q = P[np.abs(P[:, 1] - .005) < .009]
+    top = np.column_stack([[q[np.abs(q[:, 2] - h) < .004, 0].max() for h in z] + np.array([.0056, .0058, .0062, .0072]), 0 * z + .005, z])
     x = np.array([.228, .212, .196, .180, .164, .150]); low = np.column_stack([x, ridge(x), crown(x) - .0042])
     return curve(np.concatenate([low, top[1:]]), 300)
 
 
-def tongue(F, n=70, m=21):
-    f, L, _ = tongue_line(F); s = np.linspace(0, L[-1], n); C = f(s); t = unit_(np.gradient(C, axis=0)); nr = unit_(np.cross(t, [0, 1.0, 0])); nr = nr * np.sign(nr[:, :1] + nr[:, 2:3])
-    hw = np.interp(s / L[-1], [0, .5, .8, .93, 1], [.018, .021, .0225, .0215, .0175]); w = np.linspace(-1, 1, m)
+def tongue(sock, n=70, m=21):
+    f, L, _ = tongue_line(sock); s = np.linspace(0, L[-1], n); C = f(s); t = unit_(np.gradient(C, axis=0)); nr = unit_(np.cross(t, [0, 1.0, 0])); nr = nr * np.sign(nr[:, :1] + nr[:, 2:3])
+    hw = np.interp(s / L[-1], [0, .5, .8, 1], [.018, .021, .0225, .0215]); w = np.linspace(-1, 1, m)
     rows = []
     for i in range(n):
         y = w * hw[i]; e = s[i] / L[-1]; drop = (9.0 + 7.0 * ss(.55, .85, e)) * y * y; pad = .0022 * (1 - w ** 4) * (1 - .55 * ss(.6, .72, e) * bell((L[-1] - s[i]) * 1e3 % 8.5 - 4.2, 1.3))
-        rows.append(C[i] + np.array([0, 1.0, 0]) * y[:, None] + nr[i] * (pad - drop)[:, None])
+        # the corners of the free end are rounded off
+        back = .009 * ss(.45, 1, np.abs(w)) ** 2 * ss(L[-1] - .03, L[-1], s[i])
+        rows.append(f(s[i] - back) + np.array([0, 1.0, 0]) * y[:, None] + nr[i] * (pad - drop)[:, None])
     G = np.stack(rows); nn = grid_normals(G); nn = nn * np.sign(nn[n // 2, m // 2, 2]); th = .0042
     # a rolled edge down both sides and over the top
     side = lambda j, k: [G[:, j] + np.array([0, k * .0009, 0]) - nn[:, j] * th * .4, G[:, j] - nn[:, j] * th]
     G2 = np.concatenate([np.stack(side(0, -1)[::-1], 1), G, np.stack(side(-1, 1), 1)], 1)
-    last = G2[-1]; nl = np.concatenate([nn[-1, :1], nn[-1, :1], nn[-1], nn[-1, -1:], nn[-1, -1:]]); tt = t[-1]
-    G2 = np.concatenate([G2, [last + tt * .0010 - nl * .0009, last + tt * .0009 - nl * .0024, last - tt * .004 - nl * .0034, last - tt * .02 - nl * .0036]])
+    last = G2[-1]; mid = last * [1, 0, 1] + G[-1, m // 2] * [0, 1, 0]; nl = nn[-1, m // 2]; tt = t[-1]
+    G2 = np.concatenate([G2, [mid + (last - mid) * k + tt * u - nl * d for k, u, d in ((1, .0010, .0009), (.99, .0009, .0024), (.93, -.003, .0034), (.80, -.010, .0036))]])
     N2 = grid_normals(G2); N2 = N2 * np.sign(N2[n // 2, m // 2, 2])
     uv = np.stack([np.tile(np.linspace(-.024, .024, m + 4), (n + 4, 1)), np.tile(np.concatenate([s, s[-1] + np.arange(1, 5) * .001])[:, None], (1, m + 4))], -1) * 40
     return part('cleatknit', G2, N2, uv, quads(n + 4, m + 4)), (f, L)
@@ -344,7 +348,7 @@ def bez(p, n):
     return sum(math.comb(k, i) * t ** i * (1 - t) ** (k - i) * p[i] for i in range(k + 1))
 
 
-def laces(F, halves, tg):
+def laces(halves, tg):
     out = []; E = {}
     for h in halves:
         a, v = eyelets(h); P, n = [], []
@@ -378,17 +382,20 @@ def laces(F, halves, tg):
     return out
 
 
-def sock_foot(F, ring, ring_n, uv0, scale, rows=22):
+def sock_foot(F, halves, ring, ring_n, uv0, scale, rows=22):
     """the player's sock on from its last ring (M + 1 points, the last = the first): round the ankle and into the shoe"""
     M = len(ring) - 1; c0 = ring[:-1].mean(0); u = np.arange(M + 1) / M; k = np.linspace(0, 1, rows) ; R = [ring]
     dd = unit_((ring - c0) * [1, 1, 0]); c1 = np.array([.070, .004, .068]); r0 = np.linalg.norm((ring - c0) * [1, 1, 0], axis=1)
     hold = ray(F.f, np.tile(c0, (M + 1, 1)), dd); ease = r0 - hold
+    # the collar's height all round: below it the sock draws in, out of the way of the shoe
+    T = np.concatenate([h.top(h.ts(np.linspace(0, KNOT_A[2], 60))) for h in halves]); az = lambda p: np.arctan2(p[:, 1] - .003, p[:, 0] - .066); o = np.argsort(az(T))
+    rim = lambda p: np.interp(az(p), az(T)[o], T[o, 2], period=2 * np.pi)
     for t in k[1:]:
         c = c0 + (c1 - c0) * t; tilt = math.radians(34) * ss(.1, 1, t); d = np.stack([dd[:, 0] * math.cos(tilt), dd[:, 1], dd[:, 0] * math.sin(tilt)], 1)
         r = ray(F.f, np.tile(c, (M + 1, 1)), d, 0, .16); f = np.fft.rfft(r[:-1]); f *= np.exp(-(np.arange(len(f)) / 11.0) ** 2); r = np.fft.irfft(f, M); r = np.append(r, r[0])
         thick = ease * (1 - ss(0, .35, t)) + .0021 * ss(0, .35, t)
         # the knit gathers in front, where the ankle bends
-        g = .0011 * bell(dd[:, 0] - 1, .55) * math.sin(t * 34) * ss(.05, .2, t) * (1 - ss(.55, .8, t)); R.append(c + d * (r + thick + g - .0100 * ss(.50, .95, t))[:, None])
+        g = .0011 * bell(dd[:, 0] - 1, .55) * math.sin(t * 34) * ss(.05, .2, t) * (1 - ss(.55, .8, t)); p = c + d * (r + thick + g)[:, None]; R.append(p - d * (.0110 * ss(.002, .013, rim(p) - p[:, 2]))[:, None])
     G = np.stack(R); n = grid_normals(G); q = np.gradient(G[:, :-1], axis=1); nn = unit_(np.cross((np.roll(G[:, :-1], -1, 1) - np.roll(G[:, :-1], 1, 1)), np.gradient(G[:, :-1], axis=0)))
     nn = nn * np.sign((nn[3, 0] * dd[0]).sum()); n = np.concatenate([nn, nn[:, :1]], 1)
     f = (1 - ss(0, .12, k))[:, None, None]; n = unit_(n * (1 - f) + ring_n * f)
@@ -400,12 +407,12 @@ def build_cleat(s, V, N, ank, ring, uv0, scale, ground):
     """V, N: the fine leg mesh of side s; ring: the points, normals and shade of the sock's last kept row, uv0 = (its row, its v, the sock's length)"""
     F = Foot(V, N, ank, SG[s], ground); H = [Half(F, 1), Half(F, -1)]
     parts = uppers(F, H) + [plate(h) for h in H] + [studs(H)]
-    tg, line = tongue(F); parts += [tg] + laces(F, H, line) + [sock_foot(F, F.into(ring[0]), ring[1] @ F.M.T, uv0, scale)]
+    sock = sock_foot(F, H, F.into(ring[0]), ring[1] @ F.M.T, uv0, scale); tg, line = tongue(sock); parts += [tg, sock] + laces(H, line)
     # contact shadows inside the shoe itself: under the laces, along the tongue, where the sock goes in
-    allP = np.concatenate([p['P'] for p in parts]); allN = np.concatenate([p['N'] for p in parts])
-    f = pc.mesh_field(np.concatenate([allP, F.top]), np.concatenate([allN, unit_(F.f.grad(F.top)[1])]), (-.02, -.06, 0), (.33, .1, .22), .0022)
+    used = [np.unique(p['T']) for p in parts]
+    f = pc.mesh_field(np.concatenate([p['P'][u] for p, u in zip(parts, used)]), np.concatenate([p['N'][u] for p, u in zip(parts, used)]), (-.02, -.06, 0), (.33, .1, .22), .0022)
     for p in parts:
-        ao = pc.ambient_occlusion(p['P'], p['N'], f, tmax=.03); ao = np.clip(ao * 1.12, .25, 1)
+        ao = pc.ambient_occlusion(p['P'], p['N'], f, tmax=.03); ao = np.clip(ao * 1.12, .25, 1) ** (1 if p['material'] == 'socks' else 1.6)
         if p['material'] == 'socks':
             k = ss(0, .35, np.linspace(0, 1, len(ao) // len(ring[2])))[:, None]; ao = (ao.reshape(len(k), -1) * k + ring[2] * (1 - k)).ravel()
         p['color'] = np.stack([ao, 0 * ao, 0 * ao], 1)

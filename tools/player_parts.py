@@ -195,7 +195,8 @@ def gloves(R, B):
         ax, a, b = arm_frame(R, s); pn, fd, xd = palm(R, s)
         P, X, f, U = glove.hand_mesh(B, s); q = glove.rest_of(B, s, X, f)
         # the nails disappear under the glove; a big man's fingers are thicker than the base mesh's
-        P = pc.smooth(P, f, 8, 0.5, mu=-0.42); P = P + pc.normals(pc.smooth(P, f, 2, 0.5), f) * (0.0015 + 0.0011 * q.on)[:, None]
+        P = pc.smooth(P, f, 8, 0.5, mu=-0.42); tip = np.array([0] + [q.len[k] for k in (1, 2, 3, 4, 5)])[q.f]
+        P = P + (pc.smooth(P, f, 40, 0.5, mu=-0.51) - P) * ss(tip - 30, tip - 20, q.sf)[:, None]; P = P + pc.normals(pc.smooth(P, f, 2, 0.5), f) * (0.0015 + 0.0011 * q.on)[:, None]
         P = P + pc.normals(pc.smooth(P, f, 3, 0.5), f) * glove.shape(q)[:, None]
         n = pc.normals(P, f); k = ((P - R.WR[s]) @ ax > -0.012)[f].all(1); f, U = f[k], U[k]
         key = np.concatenate([f.reshape(-1, 1), np.round(U.reshape(-1, 2) * 1e5)], 1).astype(np.int64)

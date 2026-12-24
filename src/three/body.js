@@ -19,6 +19,10 @@ export function partMaterial(params, { maps = null, hook = null, uniforms = {}, 
   return mat;
 }
 
+// mapN on a surface whose uvs are stretched: both axes made unit length, safe where a sliver has none
+const UNIT_TBN = /* glsl */`vec2 tl = inversesqrt( max( vec2( dot( tbn[ 0 ], tbn[ 0 ] ), dot( tbn[ 1 ], tbn[ 1 ] ) ), 1e-5 ) );
+	normal = normalize( mat3( tbn[ 0 ] * tl.x, tbn[ 1 ] * tl.y, tbn[ 2 ] ) * mapN );`;
+
 // ─── skin ─────────────────────────────────────────────────────────────
 // Cheap subsurface scattering: light wraps past the terminator, red furthest,
 // so shadow edges turn warm and soft instead of grey. The oily layer is a second
@@ -96,12 +100,12 @@ export function gloveMaterial(knitNormal, maps) {
 	vec2 mm = vNormalMapUv * mix( 1000.0 / 12.0, 410.0, shell );
 	float px = max( length( fwidth( mm ) ), 1e-4 );
 	vec3 mapN = texture2D( normalMap, mm * 0.108 ).xyz * 2.0 - 1.0;
-	mapN.xy *= normalScale * ( 1.0 - 0.85 * palm ) * ( 1.0 - 0.6 * gm.b ) * ( 1.0 + 0.8 * strip ) * ( 1.0 - 0.5 * tab );
+	mapN.xy *= normalScale * ( 1.0 - 0.85 * palm ) * ( 1.0 - min( 1.0, 1.2 * gm.b ) ) * ( 1.0 + 0.8 * strip ) * ( 1.0 - 0.5 * tab );
 	mapN.xy += ( gn.rg * 2.0 - 1.0 ) * 1.25;
 	// ribs: down the elastic cuff, across the binding and the strap's tab
 	float rib = mix( mix( mm.x / 2.1, mm.x / 1.5, bind ), mm.x / 2.4, tab ), near = 1.0 - smoothstep( 0.35, 1.1, px );
 	mapN.x += sin( rib * 6.2832 ) * ( cuff * 0.34 + bind * 0.28 + tab * 0.4 ) * near;
-	normal = normalize( mat3( normalize( tbn[ 0 ] ), normalize( tbn[ 1 ] ), tbn[ 2 ] ) * mapN );
+	${UNIT_TBN}
 ${GLSL_BLACK}	vec3 cloth = diffuseColor.rgb;
 	diffuseColor.rgb = mix( cloth, mix( cloth, uTrim, 0.75 ), max( strip, gm.b ) );
 	diffuseColor.rgb = mix( diffuseColor.rgb, uPalm, palm );
@@ -142,8 +146,8 @@ export function cleatMaterial(knitNormal, maps) {
 	vec3 mapN = texture2D( normalMap, vNormalMapUv * vec2( 345.0, 62.0 ) * 0.13 ).xyz * 2.0 - 1.0;
 	mapN.xy *= normalScale * ( 1.0 - 0.8 * film );
 	mapN.xy += ( gn.rg * 2.0 - 1.0 ) * 1.3;
-	normal = normalize( mat3( normalize( tbn[ 0 ] ), normalize( tbn[ 1 ] ), tbn[ 2 ] ) * mapN );
-	vec3 yarn = diffuseColor.rgb * mix( 0.72, 1.12, gm.b );
+	${UNIT_TBN}
+	vec3 yarn = diffuseColor.rgb * mix( 0.70, 1.04, gm.b );
 	diffuseColor.rgb = mix( mix( yarn, uFilm, gm.g ), uSwoosh, gm.r );
 	diffuseColor.rgb *= clamp( gn.b * 2.0, 0.0, 1.0 );
 	diffuseColor.rgb = mix( diffuseColor.rgb, vec3( 0.5 ), 0.16 * clamp( gn.b * 2.0 - 1.0, 0.0, 1.0 ) );
@@ -200,7 +204,7 @@ export function wristbandMaterial() {
 	mapN.xy *= 1.1 * ( 1.0 - welt );
 	float rib = vNormalMapUv.x * 50.0 / 1.7 * 6.2832, near = 1.0 - smoothstep( 0.4, 1.0, px );
 	mapN.x += sin( rib ) * 0.55 * welt * near;
-	normal = normalize( mat3( normalize( tbn[ 0 ] ), normalize( tbn[ 1 ] ), tbn[ 2 ] ) * mapN );
+	${UNIT_TBN}
 	diffuseColor.rgb *= 1.0 - welt * near * 0.22 * smoothstep( 0.2, 1.0, - cos( rib ) );
 `,
   });

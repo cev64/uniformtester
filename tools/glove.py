@@ -171,9 +171,12 @@ def relief(q, pd, bd):
                 y = np.abs(q.sf + 0.55 * x - (a + b) / 2) - (b - a) / 2
                 bar = np.minimum(np.minimum(-y, 5.2 - x), np.abs((q.sf + 0.55 * x - a) % 3.4 - 1.7) - 0.45)
                 rib = np.maximum(rib, m * ss(-0.1, 0.35, bar))
+    # a cap of film over the end of each finger, cut to a point behind the nail
+    x = np.abs(q.sidef * 8.5); cap = q.sf - (np.array([q.len[k] for k in (1, 2, 3, 4, 5)])[q.f - 1] - 21 + 0.45 * x)
+    fine += 0.25 * ss(-.3, .3, cap) * ss(0, 1, bd); rib = np.maximum(rib, 0.8 * ss(-.3, .3, cap) * ss(-.2, .5, bd))
     # an open mesh: rows of holes down the middle of the hand, smaller toward the edges, and fine ones in the strips
     u, v = q.across, q.along; row = np.floor(v / 2.6); du = ((u + 1.5 * (row % 2)) / 3.0 % 1 - 0.5) * 3.0; dv = (v / 2.6 - row - 0.5) * 2.6
     size = 1.0 * ss(12, 20, v) * (1 - ss(38, 66, v - 0.75 * np.abs(u - 5))) * (1 - ss(20, 38, np.abs(u - 4) + 0.12 * (60 - v))) * ss(0.35, 0.7, q.c) * (1 - q.on)
     hole = (1 - ss(size - 0.35, size + 0.15, np.hypot(du, dv))) * (size > 0.3)
-    fine += 0.45 * rib - 0.28 * hole
+    fine += 0.45 * rib * (cap < -1) - 0.28 * hole
     return fine, thread, rib, hole
