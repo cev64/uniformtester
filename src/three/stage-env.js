@@ -38,15 +38,15 @@ const PANELS = [
   { w: 2.8, h: 2.4, az: 44, el: 38, d: 5, i: 5.0, c: 0xfffefc, soft: 0.35 },
   { w: 3.2, h: 3.0, az: -50, el: 12, d: 5, i: 0.55, c: 0xdfe9ff, soft: 0.45 },
   // low and frontal: reaches the face under the helmet
-  { w: 1.6, h: 0.9, az: 8, el: -12, d: 5, i: 1.2, c: 0xfffaf4, soft: 0.45 },
+  { w: 1.6, h: 0.9, az: 8, el: -12, d: 5, i: 1.9, c: 0xfffaf4, soft: 0.45 },
   // long strips either side: the clean vertical highlights down helmet and thighs
-  { w: 0.40, h: 5.0, az: 92, el: 14, d: 4.4, i: 5.0, c: 0xffffff, soft: 0.25 },
+  { w: 0.40, h: 5.0, az: 88, el: 14, d: 4.4, i: 4.2, c: 0xffffff, soft: 0.25 },
   { w: 0.40, h: 5.0, az: -98, el: 14, d: 4.4, i: 5.5, c: 0xf0f5ff, soft: 0.25 },
   // kickers from behind, for the edge of dark cloth
-  { w: 1.2, h: 4.2, az: 142, el: 18, d: 5, i: 12, c: 0xf0f5ff, soft: 0.25 },
-  { w: 1.2, h: 4.2, az: -138, el: 18, d: 5, i: 14, c: 0xf0f5ff, soft: 0.25 },
+  { w: 1.2, h: 4.2, az: 142, el: 18, d: 5, i: 6.5, c: 0xf0f5ff, soft: 0.25 },
+  { w: 1.2, h: 4.2, az: -138, el: 18, d: 5, i: 9, c: 0xf0f5ff, soft: 0.25 },
   // top light over the crown
-  { w: 1.1, h: 3.2, az: 0, el: 88, d: 4.2, i: 5, c: 0xffffff, soft: 0.3 },
+  { w: 1.1, h: 3.2, az: 0, el: 88, d: 4.2, i: 3.6, c: 0xffffff, soft: 0.3 },
   // stadium banks far out front: small lamp grids that glint in the clear coat
   { w: 1.5, h: 0.62, az: 17, el: 24, d: 8, i: 16, c: 0xffffff, cells: [7, 3] },
   { w: 1.5, h: 0.62, az: -21, el: 24, d: 8, i: 13, c: 0xffffff, cells: [7, 3] },

@@ -8,7 +8,7 @@ import * as THREE from 'three';
 
 const SPAN = 2.6, NEAR = 2, FAR = 10;      // metres the map covers across, and in depth
 const SIZE = 0.115;                        // half the width of the light over its distance
-export const TAPS = { still: 32, moving: [16, 12, 8, 6, 6] };
+export const TAPS = { still: 32, moving: [12, 9, 6, 5, 5] };
 
 const K = { toUv: (1 / SPAN).toFixed(5), depth: (FAR - NEAR).toFixed(1), size: SIZE.toFixed(3) };
 
@@ -17,13 +17,15 @@ float shadowNoise( vec2 p ) { return fract( 52.9829189 * fract( dot( p, vec2( 0.
 
 		float getShadow( sampler2D shadowMap, vec2 shadowMapSize, float shadowIntensity, float shadowBias, float shadowRadius, vec4 shadowCoord ) {
 
+			// the lamp is aimed at his chest and falls off toward the feet
+			float beam = mix( 0.66, 1.0, smoothstep( 0.08, 0.72, shadowCoord.y ) );
 			shadowCoord.z += shadowBias;
-			if ( shadowCoord.x < 0.0 || shadowCoord.x > 1.0 || shadowCoord.y < 0.0 || shadowCoord.y > 1.0 || shadowCoord.z > 1.0 ) return 1.0;
+			if ( shadowCoord.x < 0.0 || shadowCoord.x > 1.0 || shadowCoord.y < 0.0 || shadowCoord.y > 1.0 || shadowCoord.z > 1.0 ) return beam;
 
 			float phi = shadowNoise( gl_FragCoord.xy ) * 6.2831853;
 			float reach = 0.30 * ${K.size} * ${K.toUv};          // the half shadow of something 30 cm away
 			float sum = 0.0, n = 0.0;
-			float probes = max( 6.0, 0.5 * shadowRadius );
+			float probes = max( 5.0, 0.5 * shadowRadius );
 			for ( int i = 0; i < 16; i ++ ) {
 				if ( float( i ) >= probes ) break;
 				// closest together in the middle, where a bar of the facemask could slip between them
@@ -31,7 +33,7 @@ float shadowNoise( vec2 p ) { return fract( 52.9829189 * fract( dot( p, vec2( 0.
 				float gap = shadowCoord.z - texture2D( shadowMap, shadowCoord.xy + vec2( cos( a ), sin( a ) ) * r * reach ).r;
 				if ( gap > 0.0 ) { sum += gap; n += 1.0; }
 			}
-			if ( n < 0.5 ) { if ( shadowRadius < 20.0 ) return 1.0; n = 1.0; }
+			if ( n < 0.5 ) { if ( shadowRadius < 20.0 ) return beam; n = 1.0; }
 
 			float R = clamp( sum / n * ${K.depth} * ${K.size} * ${K.toUv}, 1.6 / shadowMapSize.x, reach );
 			// what lies closer than the filter's own slope is the surface itself
@@ -42,7 +44,7 @@ float shadowNoise( vec2 p ) { return fract( 52.9829189 * fract( dot( p, vec2( 0.
 				float gap = shadowCoord.z - texture2D( shadowMap, shadowCoord.xy + vec2( cos( a ), sin( a ) ) * r * R ).r;
 				dark += clamp( gap / ( slack * r + 0.00025 ), 0.0, 1.0 );
 			}
-			return mix( 1.0, 1.0 - dark / shadowRadius, shadowIntensity );
+			return beam * mix( 1.0, 1.0 - dark / shadowRadius, shadowIntensity );
 
 		}`;
 
