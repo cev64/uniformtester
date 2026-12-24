@@ -24,6 +24,8 @@ How it is built (numpy / scipy; Blender only for its 2D Delaunay)
   * All loose parts (pads, bumpers, clips, straps, buckles) are patches on, or
     sweeps along, the same surface.
 
+Occlusion (COLOR_0) is ray cast for every vertex among all these parts and a stand-in for the head.
+
 UVs on the shell: an equidistant chart centred on the crown (see chart_uv). The
 painter in src/three/helmet.js draws stripes and patterns in it; the chart's
 constants and the centre-line radius go along in the GLB's scene extras.
@@ -42,6 +44,7 @@ from scipy.spatial import cKDTree
 from scipy.special import sph_harm_y
 import bpy  # noqa: F401  (provides mathutils)
 from mathutils import Vector
+from mathutils.bvhtree import BVHTree
 from mathutils.geometry import delaunay_2d_cdt
 
 ap = argparse.ArgumentParser()
@@ -1306,12 +1309,52 @@ def build_chin():
     ribbon('Hardware', 'hardware', A(lever), nor(lever, out_n), .0150, .0024, r=.0011)
 
 
+# ─── occlusion ─────────────────────────────────────────────────────────
+def head_stand_in(n=28, m=18):
+    """an egg where the head is and a neck under it: enough to darken what lies between them and the shell"""
+    a, b = np.meshgrid(np.linspace(0, 2 * math.pi, n, endpoint=False), np.linspace(0, math.pi, m), indexing='ij')
+    d = np.stack([np.sin(b) * np.sin(a), np.sin(b) * np.cos(a), np.cos(b)], -1)
+    egg = d * A([.074, .094, .118]) + A([0, .004, -.012])
+    h = np.linspace(-.06, -.24, m)[None, :, None]
+    neck = np.concatenate([.060 * np.sin(a)[..., None], .062 * np.cos(a)[..., None] + .030, np.broadcast_to(h, a.shape + (1,))], -1)
+    F = grid_faces(n, m, wrap_n=True)
+    return [(egg.reshape(-1, 3), F), (neck.reshape(-1, 3), F)]
+
+
+class Occluders:
+    """Everything worn on the head, for the light that gets lost between shell, pads and face."""
+    def __init__(self, reach=.11, rays=72):
+        V, F, o = [], [], 0
+        extra = [(v, f) for (name, _), parts in MESH.items() if name[:4] not in ('M2EG', 'M3BD') for v, n, u, f in parts]
+        for v, f in extra + head_stand_in():
+            V.append(v); F.append(f + o); o += len(v)
+        self.tree = BVHTree.FromPolygons(np.vstack(V).tolist(), np.vstack(F).tolist())
+        i = np.arange(rays) + .5
+        r, t = np.sqrt(i / rays), i * math.pi * (3 - math.sqrt(5))
+        self.dirs = np.stack([r * np.cos(t), r * np.sin(t), np.sqrt(1 - i / rays)], 1)     # cosine-weighted
+        self.reach = reach
+
+    def __call__(self, V, N):
+        out = np.ones(len(V))
+        cast, R = self.tree.ray_cast, self.reach
+        for k, (v, n) in enumerate(zip(V, N)):
+            x = unit(np.cross(n, [0, 0, 1.0] if abs(n[2]) < .9 else [1.0, 0, 0]))
+            D = self.dirs @ np.stack([x, np.cross(n, x), n])
+            p, lost = Vector(v + n * .0007), 0.0
+            for d in D.tolist():
+                hit = cast(p, d, R)[3]
+                if hit is not None:
+                    lost += 1 - (hit / R) ** 2 * .6
+            out[k] = 1 - lost / len(D)
+        return out
+
+
 # ─── export ────────────────────────────────────────────────────────────
 def write_glb(path, extras):
     """plain GLB writer: one node per mesh name + material, y up"""
     buf, views, accs, meshes, nodes, mats = bytearray(), [], [], [], [], []
 
-    def acc(a, ctype, kind, target, mm=False):
+    def acc(a, ctype, kind, target, mm=False, norm=False):
         while len(buf) % 4:
             buf.append(0)
         b = a.tobytes()
@@ -1320,9 +1363,12 @@ def write_glb(path, extras):
         d = dict(bufferView=len(views) - 1, componentType=ctype, count=len(a), type=kind)
         if mm:
             d.update(min=a.min(0).tolist(), max=a.max(0).tolist())
+        if norm:
+            d['normalized'] = True
         accs.append(d)
         return len(accs) - 1
 
+    occlusion = Occluders()
     # every facemask style is one mesh: the bars they share plus its own
     common = MESH.pop(('MALL_Frame', 'mask')) + MESH.pop(('MALL_Bar', 'mask'))
     for st in ('2BD', '2EG', '3BD'):
@@ -1340,11 +1386,14 @@ def write_glb(path, extras):
         F = F[(F[:, 0] != F[:, 1]) & (F[:, 1] != F[:, 2]) & (F[:, 0] != F[:, 2])]
         if mat not in mats:
             mats.append(mat)
+        ao = np.round(np.clip(occlusion(V, N), 0, 1) * 255).astype(np.uint8)
         yup = lambda a: np.stack([a[:, 0], a[:, 2], -a[:, 1]], 1).astype('<f4')
         prim = dict(attributes=dict(POSITION=acc(yup(V), 5126, 'VEC3', 34962, True), NORMAL=acc(yup(N), 5126, 'VEC3', 34962)),
                     indices=acc(F.ravel().astype('<u4'), 5125, 'SCALAR', 34963), material=mats.index(mat))
         if np.ptp(U) > 0:
             prim['attributes']['TEXCOORD_0'] = acc(U.astype('<f4'), 5126, 'VEC2', 34962)
+        # red = occlusion
+        prim['attributes']['COLOR_0'] = acc(np.stack([ao, ao, ao, np.full_like(ao, 255)], 1), 5121, 'VEC4', 34962, norm=True)
         full = f'{name}__{mat}'
         meshes.append(dict(name=full, primitives=[prim])); nodes.append(dict(name=full, mesh=len(meshes) - 1))
         print(f'   {full:28s} {len(V):7d} v {len(F):7d} f')

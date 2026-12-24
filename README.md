@@ -56,6 +56,7 @@ Plain JavaScript + [three.js](https://threejs.org), bundled with Vite.
 | `src/three/surface.js` | Where each texel of a garment sits on the body (stripes at true height) |
 | `src/three/numerals.js`, `src/three/fonts.js` | Per-team numeral styles; lettering fonts |
 | `src/three/applique.js`, `src/three/sdf.js` | Numbers, letters and logos as twill, pressed film or embroidery |
+| `src/three/stage-shadow.js` | The key light's shadow, soft with distance like a softbox's |
 | `src/three/helmet.js` | The helmet: paint, finish, stripes, vinyl decals, bumpers |
 | `src/three/logos.js` | Loads and recolours team marks |
 | `tools/`, `research/` | Model pipeline, screenshot script, logo and reference tooling (below) |
@@ -68,7 +69,7 @@ The interface has three layouts, set by `main.js` as `data-layout` on the page: 
   (armpit tension, drag lines, gathers at the waist) are modelled, not painted;
   the collar is Nike's flat Vapor F.U.S.E. band with its V insert (or the older
   knit collar for the Packers); gloves, wristbands and Nike Vapor-style cleats
-  are separate meshes. About 155k triangles.
+  are separate meshes. About 200k triangles.
 - **Helmet**: a Riddell SpeedFlex modelled from product photography: flex panel,
   vents, bumpers, SpeedFlex facemasks (`maskStyle`: `2BD`, `2EG`, `3BD`) on clear
   clips, chin strap, liner and pads. Paint comes as gloss, matte, satin, metallic
@@ -96,8 +97,8 @@ The interface has three layouts, set by `main.js` as `data-layout` on the page: 
 - **Cloth**: every garment is built like Nike's Vapor F.U.S.E. game gear.
   The jersey has the real panel layout (chest yoke, front and back panel
   seams, back nameplate yoke, side vents, mesh insert under the collar) as
-  sewn seams with cover stitching, a fine double knit with laser-perforated
-  vent panels and smooth stretch shoulders, all at true scale; pants are
+  sewn seams with cover stitching, a fine pinhole knit with open mesh side
+  panels and smooth stretch shoulders, all at true scale; pants are
   stretch twill with a stitched waistband under the bloused jersey; socks and
   collar are rib knit. Numbers, names and wordmarks are built as tackle
   twill (stacked cloth layers with zig-zag stitched edges) or heat-pressed
@@ -203,8 +204,10 @@ that every logo key has a file. Run it with `npm run build` before a push.
 ## Model pipeline
 
 `public/models/` holds `player.glb`, `helmet.glb`, their `player.json` /
-`helmet.json` metadata, `helmet_detail.png` (baked bump map) and the two skin
-textures `skin_dark.jpg` / `skin_light.jpg`. Rebuilding them is only needed
+`helmet.json` metadata, `helmet_detail.png` (baked bump map), `folds.webp`
+(baked creases of the jersey and pants) and the two skin
+maps shared by all skin tones: `skin_tone.webp` (pigment, blood and hair) and
+`skin_relief.webp` (veins, creases, wrinkles). Rebuilding them is only needed
 when the geometry changes.
 
 ```bash
@@ -219,28 +222,33 @@ MAKEHUMAN_DATA=<dir>/makehuman/data npm run build:model
    MakeHuman base mesh and macro targets, rigged and posed with relaxed arms;
    generates the shoulder pads, jersey, pants, socks and gloves from the posed
    body, lays out their UVs, adds the cleats and exports `player.glb` +
-   `player.json`. `MAKEHUMAN_DATA` defaults to `/tmp/mh/makehuman/data`.
+   `player.json` + `folds.webp`. `MAKEHUMAN_DATA` defaults to `/tmp/mh/makehuman/data`.
 2. `tools/build_helmet.py --out /tmp/uniformlab-model`: the SpeedFlex shell,
    facemasks, chin strap and interior; exports `helmet.glb`, `helmet.json` and
    `helmet_detail.png`.
-3. `tools/simplify_player.mjs`: reduces the player to about 155k triangles.
+3. `tools/simplify_player.mjs`: reduces the player to about 200k triangles.
 4. `gltf-transform meshopt` on both `.glb` files into `public/models/`
    (the app loads them with the meshopt decoder).
-5. Copies `player.json`, `helmet.json` and `helmet_detail.png` to `public/models/`.
+5. Copies `player.json`, `folds.webp`, `helmet.json` and `helmet_detail.png` to `public/models/`.
 6. `tools/build_collar.mjs`: replaces the collars in `player.glb`. Run it alone
    (`node tools/build_collar.mjs`) after changing only the collar's shape.
 
 Helpers that are not part of that script:
 
 - `tools/player_{body,garments,cloth,folds,parts}.py`: the stages of `build_player.py`.
-- `tools/cleat.py`: the Nike Vapor-style football cleat (subdivision cage,
-  sole plate, studs, knit collar, laces). Imported by `build_player.py`.
-- `tools/fix_skin.py in.jpg out.jpg`: evens out the baked lighting and the
-  head/body tone step in a MakeHuman skin photo texture.
-- `tools/paint_brows.py --mh <data> in.jpg out.jpg`: the MakeHuman skin photos
-  have no eyebrows, so this projects a brow curve onto the base mesh and paints
-  hundreds of hair strokes into the texture. Run it on the output of
-  `fix_skin.py`; the results are `skin_dark.jpg` / `skin_light.jpg`.
+- `tools/cleat.py`: the Nike Vapor-style football cleat (upper, sole plate,
+  studs, tongue, laces); `tools/glove.py`: the receiver gloves. Imported by
+  `build_player.py`.
+- `tools/gear_maps.py --cache <build_player's cache>`: bakes the detail maps of
+  the gloves and cleats (`public/models/{glove,cleat}_{n,m}.webp`). Run it after
+  changing a relief or the hand mesh.
+- `tools/player_arms.py`: sculpts the bare arms muscle by muscle after the
+  jersey is draped (stage `arms` of `build_player.py`).
+- `tools/skin_maps.py --cache <dir> --photo <skin.png> --out public/models`:
+  bakes the two skin maps. `<dir>` is the stage cache of `build_player.py`, the
+  photo is a skin from MakeHuman's CC0 system assets
+  (`young_lightskinned_male_diffuse2.png`). Run it again after any change to the
+  arms or the face: the maps follow the model's shape.
 - `tools/preview.py`: Cycles turntable previews of a `.blend` or `.glb`.
 - `tools/build_preview.py`: packs `dist-single/` plus models and logos into one
   shareable HTML file (after `npm run build:single`).

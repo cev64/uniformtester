@@ -6,6 +6,8 @@ from mathutils import Vector
 from mathutils.bvhtree import BVHTree
 import player_cloth as pc
 import player_garments as pg
+import glove
+import player_arms as pa
 from player_cloth import ss
 from player_garments import SG, unit, lerp
 from glb import mesh_arrays
@@ -32,18 +34,24 @@ def outward(P, Q, ref):
 
 
 # ─── hems ─────────────────────────────────────────────────────────────
-def hem_facing(mat, X, N, Q, ring, prev, uv_v=0.0, depth=0.02):
-    """the cloth turned back inside a hem: a rounded lip and a strip up the inside"""
+def hem_facing(mat, X, N, Q, ring, prev, uv_v=0.0, depth=0.02, thick=0.0026, up=()):
+    """the cloth turned back inside a hem: a rounded lip, thick across, and a strip up the inside. up: the rings of the
+    cloth above the hem; the strip then lies along it instead of straight up, which would come out through a gathered hem"""
     ptr, adj = pc.neighbours(Q, len(X))
     A = lambda v: set(adj[ptr[v]:ptr[v + 1]].tolist())
-    loop, up = [], []
+    loop, rise = [], []
     m = len(ring)
     for i in range(m):
         a, b = int(ring[i]), int(ring[(i + 1) % m]); d0 = X[prev[i]] - X[a]; d1 = X[prev[(i + 1) % m]] - X[b]
-        loop += [a, (A(a) & A(b)).pop()]; up += [d0, d0 + d1]
+        loop += [a, (A(a) & A(b)).pop()]; rise += [d0, d0 + d1]
     p, n = X[loop], N[loop]
-    d = np.array(up); d -= n * np.einsum('ij,ij->i', d, n)[:, None]; d /= np.linalg.norm(d, axis=1, keepdims=True)
-    rows = np.stack([p, p - n * 0.0009 - d * 0.0007, p - n * 0.0022 + d * 0.0003, p - n * 0.0026 + d * depth])
+    d = np.array(rise); d -= n * np.einsum('ij,ij->i', d, n)[:, None]; d /= np.linalg.norm(d, axis=1, keepdims=True)
+    top = p - n * thick + d * depth
+    if len(up):
+        C = np.stack([np.stack([X[g] - N[g] * thick, (X[g] + X[np.roll(g, -1)] - (N[g] + N[np.roll(g, -1)]) * thick) / 2], 1).reshape(-1, 3) for g in (ring, *up)])
+        L = np.concatenate([np.zeros((1, len(loop))), np.cumsum(np.linalg.norm(np.diff(C, axis=0), axis=2), 0)])
+        top = np.stack([[np.interp(depth, L[:, i], C[:, i, k]) for k in range(3)] for i in range(len(loop))])
+    rows = np.stack([p, p - n * 0.35 * thick - d * 0.0008, p - n * 0.85 * thick + d * 0.0003, top])
     Q2 = grid(rows, closed=True); V = rows.reshape(-1, 3)
     M = len(loop); u = np.tile(np.arange(M) / M, 4); k = np.repeat(np.arange(4), M)
     nn = pc.normals(V, Q2)
@@ -96,9 +104,14 @@ def collar_mesh(C, K=118, ME=9):
 
 
 # ─── socks ────────────────────────────────────────────────────────────
-def socks(R, B, pants_hem, NR=100, M=80, INTO=6):
+# (place down the leg, height, spread and middle round the leg, lean) of a sock's slack rolls
+SLACK = [(0.775, 0.0010, 0.8, -1.2, 0.012), (0.815, 0.0016, 1.1, 0.9, -0.010), (0.850, 0.0021, 1.2, -2.0, 0.010), (0.884, 0.0025, 1.3, 1.5, 0.008),
+         (0.915, 0.0023, 1.1, -1.3, -0.007)]
+
+
+def socks(R, B, pants_hem, NR=130, M=80, INTO=8):
     """Knit socks, skin tight: the leg's own section with the shin's edge and the hollows beside the Achilles tendon
-    drawn a little, two faint creases where the ankle bends, and INTO rows that go on down inside the shoe."""
+    drawn a little, a little slack bunched at the ankle, and INTO rows that go on down inside the shoe."""
     V, Q, A, N = hi_body(B); out = {}; Ls = []
     leg = A['leg'] > 0.5
     f = pc.mesh_field(V[leg], N[leg], (-0.36, -0.36, 0.02), (0.36, 0.16, 0.74), 0.004)
@@ -122,8 +135,10 @@ def socks(R, B, pants_hem, NR=100, M=80, INTO=6):
         r = r + 0.0018 * win(0.10, 0.22, 0.66, 0.86) * (ang(F, 0.20) - 0.7 * ang(F - 0.62, 0.34) - 0.5 * ang(F + 0.62, 0.34))
         r = r + win(0.62, 0.78, 0.97, 1.05) * (0.0012 * ang(K, 0.30) - 0.0030 * (ang(K - 0.85, 0.34) + ang(K + 0.85, 0.34)))
         r = r - 0.0016 * win(0.10, 0.24, 0.40, 0.56) * ang(K + 0.08, 0.16)        # between the two heads of the calf
-        for c, k, w in ((0.885, 0.0011, 0.9), (0.915, 0.0008, 0.7)):
-            r = r + k * ang(np.pi / 2, w) * (np.exp(-((T - c) / 0.007) ** 2) - np.exp(-((T - c - 0.013) / 0.008) ** 2))
+        # it bunches a little over the shoe: slack rolls that lean and run out part of the way round, with a sharp valley under each
+        for c, k, w, at, lean in SLACK:
+            q = (T - c - lean * np.sin(a - at)[None]) / 0.0115
+            r = r + k * (0.25 + 0.75 * ang(at + (sg < 0) * 0.7, w)) * (np.exp(-np.where(q < 0, q / 1.5, q) ** 2) - 0.8 * np.exp(-((q - 1.5) / 0.55) ** 2))
         r = r + 0.0022 - 0.0030 * (1 - ss(0.100, 0.135, jj))[:, None] - (0.0034 * ss(0.978, 0.996, jj) + 0.0040 * ss(0.995, 1 + INTO / NR, jj))[:, None]
         P = cen[:, None] + d[None] * r[:, :, None]
         X = P.reshape(-1, 3); Q = outward(X, grid(P, closed=True), np.repeat(cen, M, 0)); N = pc.normals(X, Q)
@@ -136,7 +151,7 @@ def socks(R, B, pants_hem, NR=100, M=80, INTO=6):
         out[s] = dict(name='socks', material='socks', P=X2.reshape(-1, 3), N=N2.reshape(-1, 3), uv=np.stack([u, v], -1).reshape(-1, 2),
                       uv1=np.stack([u * 0.36, (1 - jj)[:, None] * L + 0 * u], -1).reshape(-1, 2) / 0.6, T=quad_t(Q2))
         Ls.append((L, circ))
-    out.update(rv=1 - np.arange(NR + 1) / NR, rc=Ls[0][1], length=Ls[0][0], scale=0.6)
+    out.update(rv=1 - np.arange(NR + 1) / NR, rc=Ls[0][1], length=Ls[0][0], scale=0.6, rows=NR)
     return out
 
 
@@ -186,70 +201,40 @@ def palm(R, s):
     return (n if n @ curl > 0 else -n), f, x
 
 
-def seg_dist(P, a, b):
-    d = b - a; t = np.clip((P - a) @ d / (d @ d), 0, 1)
-    return np.linalg.norm(P - a - t[:, None] * d, axis=1)
-
-
-def palm_side(R, s, P, N):
-    """how far the surface faces the palm side, -1..1, measured against the bone it lies on, so on a curled
-    finger the line between palm and back runs down the middle of its sides"""
-    J = R.J; g = lambda n, e='head': np.array(J[f'{n}.{s}'][e])
-    pn, fd, xd = palm(R, s); D, M = [], []
-    for f in (2, 3, 4, 5):
-        D.append(seg_dist(P, lerp(R.WR[s], g(f'finger{f}-1'), 0.12), g(f'finger{f}-1'))); M.append(pn)
-        prev = pn
-        for k in (1, 2, 3):
-            a, b = g(f'finger{f}-{k}'), g(f'finger{f}-{k}', 'tail')
-            n = unit(np.cross(unit(b - a), xd)); n = n if n @ prev > 0 else -n
-            D.append(seg_dist(P, a, b)); M.append(n); prev = n
-    tip = g('finger2-2')
-    for k in (1, 2, 3):
-        a, b = g(f'finger1-{k}'), g(f'finger1-{k}', 'tail'); d = unit(b - a)
-        n = unit(tip - (a + b) / 2) + 0.7 * pn; n = unit(n - d * (n @ d))
-        D.append(seg_dist(P, a, b)); M.append(n)
-    D, M = np.array(D), np.array(M)
-    w = np.exp(-(D - D.min(0)) / 0.0035); w /= w.sum(0)
-    n = w.T @ M; n /= np.maximum(np.linalg.norm(n, axis=1, keepdims=True), 1e-9)
-    return np.einsum('ij,ij->i', N, n)
-
-
 def gloves(R, B):
-    """receiver gloves: a skin-tight shell with a tacky palm and a wrist cuff closed by a strap.
-    Masks: g = 0.5 on the palm's edge, more on the palm; b = .35 cuff, .8 strap, 1 the strap's pull tab"""
+    """receiver gloves: a close shell (its make-up is in glove.py) and a wrist cuff closed by a strap.
+    Mask b: 0 shell, .35 cuff, .5 its binding, .8 strap, 1 the strap's pull tab"""
     out = []
-    V, Q, A, N = hi_body(B, 2)
     for s, sg in SG.items():
         ax, a, b = arm_frame(R, s); pn, fd, xd = palm(R, s)
-        side = V[:, 0] * sg > 0
-        t = (V - R.WR[s]) @ ax
-        m = (A['arm'] > 0.4) & side & (t > -0.012) & (np.linalg.norm(V - R.WR[s], axis=1) < 0.24)
-        f = Q[m[Q].all(1)]
-        used, inv = np.unique(f, return_inverse=True); f = inv.reshape(-1, 4)
-        P = V[used]; n0 = N[used]
-        # the nails and tendons disappear under the glove
-        P = pc.smooth(P, f, 8, 0.5, mu=-0.42) + n0 * 0.0014
-        n = pc.normals(P, f)
-        along = (P - R.WR[s]) @ fd; across = (P - R.WR[s]) @ xd
-        ptr, adj = pc.neighbours(f, len(P)); row = np.repeat(np.arange(len(P)), np.diff(ptr))
-        nn = pc.normals(pc.smooth(P, f, 6, 0.5), f)
-        pm = np.minimum(palm_side(R, s, P, nn) - 0.08, (along - 0.014) * 22)
-        for _ in range(10):
-            pm = 0.35 * pm + 0.65 * np.bincount(row, pm[adj], len(P)) / np.maximum(np.diff(ptr), 1)
-        out.append(dict(name='glove', material='glove', P=P, N=n, uv=np.stack([across, along], 1) * 12, T=quad_t(f),
-                        mask=(np.clip(0.5 + 0.5 * pm, 0, 1), 0 * pm)))
-        # cuff
+        P, X, f, U = glove.hand_mesh(B, s); q = glove.rest_of(B, s, X, f)
+        # the nails disappear under the glove; a big man's fingers are thicker than the base mesh's
+        P = pc.smooth(P, f, 8, 0.5, mu=-0.42); tip = np.array([0] + [q.len[k] for k in (1, 2, 3, 4, 5)])[q.f]
+        P = P + (pc.smooth(P, f, 40, 0.5, mu=-0.51) - P) * ss(tip - 30, tip - 20, q.sf)[:, None]; P = P + pc.normals(pc.smooth(P, f, 2, 0.5), f) * (0.0015 + 0.0011 * q.on)[:, None]
+        P = P + pc.normals(pc.smooth(P, f, 3, 0.5), f) * glove.shape(q)[:, None]
+        n = pc.normals(P, f); k = ((P - R.WR[s]) @ ax > -0.012)[f].all(1); f, U = f[k], U[k]
+        key = np.concatenate([f.reshape(-1, 1), np.round(U.reshape(-1, 2) * 1e5)], 1).astype(np.int64)
+        _, i, inv = np.unique(key, axis=0, return_index=True, return_inverse=True); v = f.ravel()[i]
+        out.append(dict(name='glove', material='glove', P=P[v], N=n[v], uv=U.reshape(-1, 2)[i], T=quad_t(inv.reshape(-1, 4)), mask=(0 * v, 0 * v)))
+        # the cuff: bound at its edge, drawn in under the strap, stitched on over the end of the shell
         fld = arm_field(R, B, s)
-        ts = [-0.0385, -0.0405, -0.0412, -0.0405, -0.0385, -0.034, -0.026, -0.018, -0.010, -0.002, 0.005, 0.0075, 0.008]
-        hs = [0.0004, 0.0008, 0.0018, 0.0029, 0.0033, 0.0031, 0.0029, 0.0028, 0.0028, 0.0028, 0.0027, 0.0021, 0.0008]
+        ts = [-0.0395, -0.0418, -0.0428, -0.0428, -0.0418, -0.0400, -0.0386, -0.0380, -0.0374, -0.0345, -0.0310, -0.0280, -0.0230, -0.0180, -0.0130, -0.0095, -0.0060, -0.0020, 0.0030, 0.0070, 0.0084, 0.0088]
+        hs = [0.0004, 0.0006, 0.0013, 0.0026, 0.0035, 0.0037, 0.0033, 0.0026, 0.0026, 0.0030, 0.0030, 0.0024, 0.0022, 0.0022, 0.0024, 0.0031, 0.0034, 0.0032, 0.0029, 0.0027, 0.0021, 0.0008]
         G, ctr, d, th = tube(R, fld, s, ts, hs)
+        i = np.arange(len(ts)); w = (ss(7, 9, i) * (1 - ss(17, 20, i)))[:, None]           # the elastic gathers the cloth into small pleats
+        pl = 0.00045 * w * np.sin(23 * th + 1.3 * np.sin(3 * th)) * (0.6 + 0.4 * np.sin(5 * th + 1)) + 0.0004 * w * np.sin(2 * th + 0.9 * i[:, None])
+        G = G + d[None] * pl[..., None]
         q = grid(G, closed=True); C = G.reshape(-1, 3); q = outward(C, q, ctr)
         M = G.shape[1]; uu = np.tile(np.arange(M) / M * 2.4, (len(ts), 1)); vv = np.tile(np.array(ts)[:, None] * 12, (1, M))
-        out.append(dict(name='glove', material='glove', P=C, N=pc.normals(C, q), uv=np.stack([uu, vv], -1).reshape(-1, 2), T=quad_t(q),
-                        mask=(0 * C[:, 0], 0 * C[:, 0] + 0.35)))
+        # the binding meets the cuff in a crisp groove: its rows are doubled so that the mask changes at once
+        e = 7; J = np.arange(len(C)).reshape(len(ts), M); nn = pc.normals(C, q)
+        for rows, mk in ((slice(0, e + 1), 0.5), (slice(e, None), 0.35)):
+            j = J[rows].ravel(); o = j[0]; sel = (q >= o).all(1) & (q <= j[-1]).all(1)
+            out.append(dict(name='glove', material='glove', P=C[j], N=nn[j], uv=np.stack([uu, vv], -1).reshape(-1, 2)[j], T=quad_t(q[sel] - o),
+                            mask=(0 * C[j, 0], 0 * C[j, 0] + mk)))
         # the strap: 2 cm of webbing out of the cuff at the inside of the wrist, round the thumb side and
         # stuck down flat on the back, ending in a rounded tab
-        back = math.atan2(-pn @ b, -pn @ a); mid = -0.0195; half = 0.0098; rad = 0.031
+        back = math.atan2(-pn @ b, -pn @ a); mid = -0.0205; half = 0.0098; rad = 0.031
         a0, a1 = -2.75, 0.55
         an = np.concatenate([np.linspace(a0, a1 - 0.36, 34), a1 - 0.36 * (1 - np.linspace(0, 1, 15)[1:]) ** 1.6])
         tt = np.array([-1, -0.985, -0.93, -0.8, -0.4, 0, 0.4, 0.8, 0.93, 0.985, 1])
@@ -261,7 +246,7 @@ def gloves(R, B):
             x = ((back + sg * q_ - th[0]) % (2 * np.pi)) / (2 * np.pi) * M; i0 = int(x) % M; fr_ = x - int(x)
             for j, k in enumerate(tt):
                 tq = mid + k * w
-                col = lambda c: np.array([np.interp(tq, ts[4:11], G[4:11, c, e_]) for e_ in range(3)])
+                col = lambda c: np.array([np.interp(tq, ts[8:19], G[8:19, c, e_]) for e_ in range(3)])
                 p = lerp(col(i0), col((i0 + 1) % M), fr_)
                 h = 0.0019 * min(rim, 1 if w < 1e-6 else min(1.0, (1 - abs(k)) * w / 0.0008)) ** 0.5
                 S[j, i] = p + unit(p - (R.WR[s] + ax * tq)) * (h - 0.0001)
@@ -271,6 +256,10 @@ def gloves(R, B):
         tab = np.tile(np.where((a1 - an) * rad < 0.0125, 1.0, 0.8), len(tt))
         out.append(dict(name='glove', material='glove', P=C2, N=pc.normals(C2, q), uv=uv, T=quad_t(q), mask=(0 * C2[:, 0], tab)))
     return out
+
+
+def unit_rows(v):
+    return v / np.linalg.norm(v, axis=-1, keepdims=True)
 
 
 def V_area(V, Q):
@@ -285,18 +274,23 @@ def hand_back(R, B, s):
 
 
 def wristbands(R, field, B):
-    """terry sweatbands: thick towelling, full in the middle and rolling in softly at both edges, not quite even"""
+    """terry sweatbands: towelling between two ribbed welts that grip the arm; it gives where the arm bends.
+    Mask g = 1 on the welts"""
     out = []; rng = np.random.default_rng(4)
     for s in 'LR':
-        fld = arm_field(R, B, s); t0, t1 = -0.112, -0.060
-        x = np.concatenate([[0.012, 0.004, 0.0], 0.5 - 0.5 * np.cos(np.linspace(0.32, np.pi - 0.32, 13)), [1.0, 0.996, 0.988]])
-        f = np.clip(1 - np.abs(2 * np.clip(x, 0, 1) - 1) ** 3.2, 0, 1) ** 0.42
-        ts = t0 + (t1 - t0) * x; hs = 0.0016 + 0.0042 * f; hs[[0, -1]] = 0.0002; hs[[1, -2]] = 0.0010
+        fld = arm_field(R, B, s); t0, t1 = -0.118, -0.060
+        # half of the section, mm from the edge and off the skin: the rolled edge, the welt, the towelling
+        e = np.array([(1.2, -.6), (.3, .1), (0, .9), (.4, 1.9), (1.4, 2.5), (3, 2.7), (4.6, 2.5), (5.4, 2.4), (6.2, 2.9), (7.4, 3.8), (9.5, 4.5), (13, 4.9), (18, 5.0), (23.5, 4.9)]) * 1e-3
+        W = t1 - t0; x = np.concatenate([e[:, 0], [W / 2], W - e[::-1, 0]]) / W; ts = t0 + W * x; hs = np.concatenate([e[:, 1], [.0048], e[::-1, 1]])
+        f = np.clip((hs - .0024) / .0024, 0, 1); welt = np.minimum(x, 1 - x) * W < .0052
         G, ctr, d, th = tube(R, fld, s, ts, hs, M=80, blur=3.5)
         c = ctr.reshape(G.shape); r = G - c; k = np.zeros((len(ts), len(th)))
         for m in (2, 3, 5, 7):                              # squeezed a little here and there, the edges lean
             k += rng.uniform(.4, 1) / m * np.sin(m * th[None] + rng.uniform(0, 6) + rng.uniform(-1.5, 1.5) * x[:, None])
         G = c + r * (1 + 0.012 * k * (0.35 + 0.65 * f[:, None]))[..., None]
+        # two shallow creases that run part of the way round
+        for x0, a0, lean in ((.36, 1.2, .10), (.66, 3.9, -.07)):
+            a = (th[None] - a0 + np.pi) % (2 * np.pi) - np.pi; G = G - unit_rows(r) * (.0011 * f[:, None] * np.exp(-((x[:, None] - x0 - lean * a) / .055) ** 2) * np.exp(-(a / .9) ** 2))[..., None]
         G += (R.FORE[s] * 0.0011)[None, None] * (np.sin(2 * th + rng.uniform(0, 6)) + 0.6 * np.sin(3 * th + rng.uniform(0, 6)))[None, :, None]
         C = G.reshape(-1, 3); q = grid(G, closed=True); q = outward(C, q, ctr); n = pc.normals(C, q)
         M = G.shape[1]
@@ -304,7 +298,8 @@ def wristbands(R, field, B):
         L = np.concatenate([[0], np.cumsum(np.linalg.norm(np.diff(G, axis=0), axis=2).mean(1))])
         uv = np.stack([np.tile(np.arange(M + 1) / M * 4, (len(ts), 1)), np.tile(L[:, None] / 0.054, (1, M + 1))], -1).reshape(-1, 2)
         q2 = grid(G2); q2 = outward(G2.reshape(-1, 3), q2, np.concatenate([c, c[:, :1]], 1).reshape(-1, 3))
-        out.append(dict(name='wristband', material='wristband', P=G2.reshape(-1, 3), N=N2.reshape(-1, 3), uv=uv, T=quad_t(q2)))
+        out.append(dict(name='wristband', material='wristband', P=G2.reshape(-1, 3), N=N2.reshape(-1, 3), uv=uv, T=quad_t(q2),
+                        mask=(np.repeat(welt, M + 1).astype(float), np.zeros(len(uv)))))
     return out
 
 
@@ -333,27 +328,103 @@ def eyeblack(R, B):
     return out
 
 
-def skin(R, B, C):
-    """the visible skin: head, neck and upper chest inside the collar, arms from the sleeve to the glove"""
+EYE_R = 0.0125
+def eye_centre(R, s):
+    """the eyeball sits right behind the lids: a little in front of the joint, below and outside it"""
+    return np.array(R.J[f'eye.{s}']['head']) + [SG[s] * 0.0007, -0.0030, -0.0016]
+
+
+def eyes(R):
+    """the front half of each eyeball"""
+    out = []
+    for s in 'LR':
+        a, b = np.meshgrid(np.linspace(0, np.pi / 2, 9), np.arange(25) / 24 * 2 * np.pi, indexing='ij')
+        n = np.stack([np.sin(a) * np.cos(b), -np.cos(a), np.sin(a) * np.sin(b)], -1); c = eye_centre(R, s); P = (c + n * EYE_R).reshape(-1, 3)
+        q = outward(P, grid(n), c); T = quad_t(q); T = T[V_area(P, np.stack([T[:, 0], T[:, 1], T[:, 2], T[:, 2]], 1)) > 1e-12]
+        out.append(dict(name='eye', material='eye', P=P, N=n.reshape(-1, 3), uv=n.reshape(-1, 3)[:, [0, 2]] / 2 + 0.5, T=T))
+    return out
+
+
+def lid_line(P, T, E, sg):
+    """the edges of the lids as seen from the front: x (outward from the eye's middle), upper z, lower z"""
+    bvh = BVHTree.FromPolygons([Vector(p) for p in P], T.tolist()); xs, up, lo = [], [], []
+    for x in np.arange(-0.0170, 0.0205, 0.0005):
+        z = np.arange(-0.012, 0.012, 0.0002); o = []
+        for k in z:
+            h = bvh.ray_cast(Vector((E[0] + sg * x, E[1] - 0.1, E[2] + k)), Vector((0, 1, 0)), 0.3)
+            o.append(h[0] is None or h[0].y > E[1] - 0.008)
+        # the run of open rays that belongs to the eye, not a gap beside it
+        i = np.where(o)[0]; mid = np.interp(x, [-0.0170, 0, 0.0205], [-0.003, -0.002, -0.0005])
+        i = [r for r in np.split(i, np.where(np.diff(i) > 1)[0] + 1) if len(r) > 3 and abs(z[r].mean() - mid) < 0.004]
+        if i:
+            xs.append(x); up.append(z[i[0].max()]); lo.append(z[i[0].min()])
+    xs = np.array(xs); c = np.argmin(np.abs(xs)); gap = np.where(np.diff(xs) > 0.0008)[0]
+    a, b = max([k + 1 for k in gap if k < c], default=0), min([k + 1 for k in gap if k >= c], default=len(xs))
+    return xs[a:b], np.array(up)[a:b], np.array(lo)[a:b]
+
+
+def open_eyes(R, P):
+    """The base mesh's lids hang half shut: the upper one is lifted, less toward the corners"""
+    P = P.copy()
+    for s, sg in SG.items():
+        E = np.array(R.J[f'eye.{s}']['head']); x, z = (P[:, 0] - E[0]) * sg, P[:, 2] - E[2]
+        k = np.exp(-((x - 0.001) / 0.0105) ** 2) * ss(-0.0035, 0.0005, z) * (1 - ss(0.003, 0.0125, z)) * (P[:, 1] < E[1] - 0.004)
+        P[:, 2] += 0.0012 * k
+    return P
+
+
+def lashes(R, P, T):
+    """upper lashes: thin blades of skin material whose uv lies on the all-hair corner of the atlas"""
+    out = []; rng = np.random.default_rng(5)
+    for s, sg in SG.items():
+        E = np.array(R.J[f'eye.{s}']['head']); xs, up, _ = lid_line(P, T, E, sg)
+        bvh = BVHTree.FromPolygons([Vector(p) for p in P], T.tolist()); V, F, N = [], [], []
+        for x in np.linspace(xs[2], xs[-2], 46) + rng.normal(0, 0.0001, 46):
+            z = np.interp(x, xs, up) + 0.0005; h = bvh.ray_cast(Vector((E[0] + sg * x, E[1] - 0.1, E[2] + z)), Vector((0, 1, 0)), 0.3)
+            if h[0] is None or h[0].y > E[1] - 0.008: continue
+            a = np.array(h[0]) + [0, 0.0006, -0.0002]; fan = x / 0.018 + rng.normal(0, 0.12); l = rng.uniform(0.0052, 0.0080) * (0.75 + 0.35 * ss(-0.012, 0.010, x))
+            d = unit(np.array([sg * fan * 0.8, -1, -0.10])); side = unit(np.cross(d, [0, 0, 1])) * 0.00022
+            m1 = a + d * l * 0.5 + [0, 0, 0.0002]; tip = a + d * l * 0.9 + [0, 0, l * 0.42]; k = len(V)
+            V += [a - side, a + side, m1 - side * 0.8, m1 + side * 0.8, tip]; N += [np.array([0, -0.5, 0.85])] * 5
+            F += [[k, k + 1, k + 3], [k, k + 3, k + 2], [k + 2, k + 3, k + 4]]; F += [t[::-1] for t in F[-3:]]
+        out.append(dict(name='skin', material='skin', P=np.array(V), N=np.array(N), uv=np.full((len(V), 2), (pa.ATLAS - 3) / pa.ATLAS) * [1, 0] + [0, 0.004], T=np.array(F)))
+    return out
+
+
+def skin(R, B):
+    """the visible skin: head, neck and upper chest inside the collar, arms from inside the sleeve to the glove"""
     me = bpy.data.meshes.new('Body')
-    V = B['verts'].copy(); F = B['faces']
+    V = B['verts']; F = B['faces']
     me.from_pydata(V.tolist(), [], F.tolist())
     uv = me.uv_layers.new(name='UVMap'); uv.data.foreach_set('uv', B['uv'].astype(np.float32).ravel())
     ob = bpy.data.objects.new('Body', me); bpy.context.collection.objects.link(ob)
     ob.data.materials.append(bpy.data.materials.new('skin')); me.shade_smooth()
-    md = ob.modifiers.new('S', 'SUBSURF'); md.levels = md.render_levels = 1
+    md = ob.modifiers.new('S', 'SUBSURF'); md.levels = md.render_levels = 2
     m = mesh_arrays(ob, 'skin')[0]
-    P = m['P']; keep = np.zeros(len(P), bool)
-    from scipy.spatial import cKDTree
-    hv, _, ha, _ = hi_body(B, 1)
-    arm = ha['arm'][cKDTree(hv).query(P)[1]] > 0.3
-    top = (P[:, 2] > R.SHZ - 0.055) & (np.abs(P[:, 0]) < 0.125)
-    keep |= top
-    for s, sg in SG.items():
-        t = (P - R.SH[s]) @ R.ARM[s]; w = (P - R.WR[s]) @ R.FORE[s]
-        keep |= arm & (P[:, 0] * sg > 0) & (t > pg.SLEEVE_LEN - 0.05) & (w < 0.0)
-    T = m['T'][keep[m['T']].all(1)]
-    u, inv = np.unique(T, return_inverse=True)
-    m.update(P=P[u], N=m['N'][u], uv=m['uv'][u], T=inv.reshape(-1, 3))
     bpy.data.objects.remove(ob)
-    return m
+    P, U = open_eyes(R, m['P']), m['uv']
+    T = m['T'][((P[:, 2] > R.SHZ - 0.055) & (np.abs(P[:, 0]) < 0.125) & ((U[:, 1] > 0.16) | (P[:, 1] > np.array(R.J['eye.L']['head'])[1] + .06)))[m['T']].all(1)]          # (below: the inside of the mouth)
+    head = pa.on_head(U)[T].all(1); W = np.where(pa.on_head(U)[:, None], pa.head_uv(U), pa.chest_uv(P, R.SHZ))
+    # the chest's strip is cut at the back: triangles across the cut get their own points
+    k = np.where(~head & (np.ptp(W[T][..., 0], axis=1) > 0.05))[0]; n = len(P)
+    X = T[k].ravel(); w = W[X].copy(); w[:, 0] = np.where(w[:, 0] < (pa.CHEST_X + pa.ATLAS) / 2 / pa.ATLAS, w[:, 0] + (pa.ATLAS - pa.CHEST_X - 12) / pa.ATLAS, w[:, 0])
+    P, N, W = np.concatenate([P, P[X]]), np.concatenate([m['N'], m['N'][X]]), np.concatenate([W, w]); T[k] = n + np.arange(len(X)).reshape(-1, 3)
+    # the lips stand a hair apart: close the mouth a little way in, or what is behind the head shows through
+    e = np.sort(np.concatenate([T[:, [0, 1]], T[:, [1, 2]], T[:, [2, 0]]]), 1); e, c = np.unique(e, axis=0, return_counts=True); e = e[c == 1]
+    mid = P[e].mean(1); eye = np.array(R.J['eye.L']['head'])
+    e = e[(np.abs(mid[:, 0]) < .045) & (mid[:, 2] < eye[2] - .04) & (mid[:, 2] > eye[2] - .11) & (mid[:, 1] < eye[1] + .045)]; r = np.unique(e)
+    print('  mouth: rim of', len(e), 'edges', np.round((P[r].min(0) - eye) * 1e3), np.round((P[r].max(0) - eye) * 1e3))
+    n = len(P); P, N, W = np.concatenate([P, P[r].mean(0)[None] + [[0, .006, 0]]]), np.concatenate([N, [[0, -1, 0]]]), np.concatenate([W, W[r].mean(0)[None]])
+    t = np.concatenate([e, np.full((len(e), 1), n)], 1); g = np.cross(P[t[:, 1]] - P[t[:, 0]], P[t[:, 2]] - P[t[:, 0]]); t[g[:, 1] > 0] = t[g[:, 1] > 0][:, [1, 0, 2]]; T = np.concatenate([T, t])
+    u, inv = np.unique(T, return_inverse=True)
+    out = [dict(name='skin', material='skin', P=P[u], N=N[u], uv=W[u], T=inv.reshape(-1, 3))]; out += lashes(R, out[0]['P'], out[0]['T'])
+    for s, arm in B['arms'].items():
+        ts = np.linspace(pa.ARM_T[0], arm.L1 + arm.L2 - 0.022, 190)
+        P, w, _ = arm.strip(ts, np.arange(145) / 144); q = grid(P); c = np.repeat(arm.frame(ts)[0], 145, 0)
+        # the wristband presses the tendons flat (it is fitted to the plain arm, see wristbands())
+        X = P.reshape(-1, 3); t = (X - R.WR[s]) @ R.FORE[s]; d, g = arm_field(R, B, s).grad(X); k = ss(-.127, -.119, t) * (1 - ss(-.059, -.051, t))
+        P = (X - g * (np.clip(d + .0016, 0, .008) * k)[:, None]).reshape(P.shape); print('  wristband: skin pressed in, mm', round(float((d * (k > .5)).max() * 1e3), 1))
+        N = pc.normals(P[:, :-1].reshape(-1, 3), grid(P[:, :-1], closed=True)).reshape(190, 144, 3); N = np.concatenate([N, N[:, :1]], 1).reshape(-1, 3)
+        P = P.reshape(-1, 3); N = N if np.einsum('ij,ij->i', N, P - c).mean() > 0 else -N
+        out.append(dict(name='skin', material='skin', P=P, N=N, uv=w.reshape(-1, 2), T=quad_t(outward(P, q, c))))
+    return out

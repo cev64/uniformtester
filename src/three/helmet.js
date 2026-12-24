@@ -135,6 +135,30 @@ const frontTexture = (np, img) => bumperTexture(1024, 452, np, img, [512, 113, 9
 // Rear: 312 x 38 mm, u from left to right as seen from behind
 const rearTexture = (np, img) => bumperTexture(2048, 250, np.rear || { bg: np.bg }, img, [1024, 112, 96, 1000, 0.04]);
 
+// The hard chin cup from the front: a raised rim, a plate moulded over the chin, vents in it, and a
+// socket on each side where a strap is held. Height in grey; colour is the same picture washed out.
+function cupRelief() {
+  const W = 512, H = 340, c = makeCanvas(W, H), g = c.getContext('2d');
+  const box = (x, y, w, h, r, tone, soft) => {
+    g.filter = soft ? `blur(${soft}px)` : 'none';
+    g.fillStyle = tone; g.beginPath(); g.roundRect(x, y, w, h, r); g.fill();
+  };
+  g.fillStyle = '#b4b4b4'; g.fillRect(0, 0, W, H);
+  box(34, 30, W - 68, H - 60, 66, '#6e6e6e', 3);            // groove inside the rim
+  box(41, 37, W - 82, H - 74, 60, '#a2a2a2', 3);
+  box(146, 48, 220, 190, 54, '#d0d0d0', 5);             // plate over the chin
+  for (const x of [186, 222, 258, 294, 330]) box(x - 7, 106, 10, 62, 5, '#2a2a2a', 1);
+  for (const s of [-1, 1]) for (const [x, y, turn] of [[196, -106, 0.35], [150, 82, -0.5]]) {
+    g.save(); g.translate(W / 2 + s * x, H / 2 + y); g.rotate(-s * turn);
+    box(-34, -25, 68, 50, 12, '#dcdcdc', 2); box(-24, -15, 48, 30, 6, '#4a4a4a', 1);
+    g.restore();
+  }
+  const height = canvasTexture(c, { srgb: false }), wash = makeCanvas(W, H), k = wash.getContext('2d');
+  k.fillStyle = '#ffffff'; k.fillRect(0, 0, W, H);
+  k.globalAlpha = 0.16; k.globalCompositeOperation = 'multiply'; k.drawImage(c, 0, 0);
+  return { height, colour: canvasTexture(wash) };
+}
+
 // Small flag for the back of the shell, opposite the NFL shield
 let flagCanvas = null;
 function usFlag() {
@@ -492,12 +516,14 @@ const FINISH = {
   gloss: { roughness: 0.34, metalness: 0, clearcoat: 1, clearcoatRoughness: 0.03, flake: 0, peel: 1 },
   matte: { roughness: 0.62, metalness: 0, clearcoat: 0, clearcoatRoughness: 0, flake: 0, peel: 0 },
   satin: { roughness: 0.5, metalness: 0.62, clearcoat: 0.35, clearcoatRoughness: 0.42, flake: 0.05, peel: 0 },
-  metallic: { roughness: 0.36, metalness: 0.68, clearcoat: 1, clearcoatRoughness: 0.03, flake: 0.13, peel: 1 },
+  metallic: { roughness: 0.36, metalness: 0.68, clearcoat: 1, clearcoatRoughness: 0.03, flake: 0.075, peel: 1 },
   chrome: { roughness: 0.09, metalness: 1, clearcoat: 1, clearcoatRoughness: 0.02, flake: 0, peel: 0.6 },
 };
 
-// Flake sparkle and orange peel, computed on the shell itself (metres), so they
-// need no UVs and fade out before they would alias.
+// Every material of the helmet is a stock one with a few lines added. All of them take the occlusion baked
+// into the model (tools/build_helmet.py), which is what makes the inside dark and seats the face in it.
+// The patterns are worked out on the helmet itself (metres), so they need no UVs, and fade before they alias.
+
 // Along a silhouette the interpolated normal tips past the edge and the clear coat
 // turns into a mirror for a pixel here and there. Hold it just short of that.
 const GRAZE = `
@@ -508,33 +534,9 @@ const GRAZE = `
   clearcoatNormal = normalize(clearcoatNormal + v * max(0., .16 - dot(clearcoatNormal, v)));
   #endif
 }`;
-function calmEdges(mat) {
-  mat.onBeforeCompile = (sh) => {
-    sh.fragmentShader = sh.fragmentShader.replace('#include <clearcoat_normal_fragment_begin>', `#include <clearcoat_normal_fragment_begin>${GRAZE}`);
-  };
-  mat.customProgramCacheKey = () => 'helmet-edges';
-}
 
-// Walls of the padding seen exactly edge-on are slivers without a usable depth, which
-// flicker through the shell as single light pixels: leave those out.
-function dropSlivers(mat) {
-  mat.onBeforeCompile = (sh) => {
-    sh.fragmentShader = sh.fragmentShader.replace('#include <clipping_planes_fragment>', `#include <clipping_planes_fragment>
-  if (abs(dot(normalize(cross(dFdx(vViewPosition), dFdy(vViewPosition))), normalize(vViewPosition))) < .03) discard;`);
-  };
-  mat.customProgramCacheKey = () => 'helmet-soft';
-}
-
-function paintShader(mat, uniforms) {
-  mat.onBeforeCompile = (sh) => {
-    Object.assign(sh.uniforms, uniforms);
-    sh.vertexShader = sh.vertexShader
-      .replace('#include <common>', '#include <common>\nvarying vec3 vShell;')
-      .replace('#include <begin_vertex>', '#include <begin_vertex>\nvShell = position;');
-    sh.fragmentShader = sh.fragmentShader
-      .replace('#include <common>', `#include <common>
-varying vec3 vShell;
-uniform float uFlake, uPeel;
+const NOISE = `
+varying vec3 vShell; varying float vAo;
 vec3 hHash(vec3 p) {
   p = fract(p * vec3(.1031, .1030, .0973)); p += dot(p, p.yxz + 33.33);
   return fract((p.xxy + p.yxx) * p.zyx);
@@ -543,23 +545,115 @@ vec3 hNoise(vec3 p) {
   vec3 i = floor(p), f = fract(p); f = f * f * (3. - 2. * f);
   return mix(mix(mix(hHash(i), hHash(i + vec3(1,0,0)), f.x), mix(hHash(i + vec3(0,1,0)), hHash(i + vec3(1,1,0)), f.x), f.y),
              mix(mix(hHash(i + vec3(0,0,1)), hHash(i + vec3(1,0,1)), f.x), mix(hHash(i + vec3(0,1,1)), hHash(i + vec3(1,1,1)), f.x), f.y), f.z) - .5;
-}`)
-      .replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>
-float hPx = length(fwidth(vShell));
+}`;
+
+// The floodlights behind have no shadow map, so occlusion takes most of the direct light away too.
+const OCCLUDED = `#include <aomap_fragment>
+  float hAo = vAo * vAo * (3. - 2. * vAo);
+  reflectedLight.indirectDiffuse *= vAo;
+  reflectedLight.indirectSpecular *= hAo;
+  reflectedLight.directDiffuse *= mix(1., vAo, .7);
+  reflectedLight.directSpecular *= mix(1., hAo, .8);
+  #ifdef USE_CLEARCOAT
+  clearcoatSpecularIndirect *= hAo;
+  clearcoatSpecularDirect *= mix(1., hAo, .8);
+  #endif`;
+
+// edits: pars (declarations), start (first thing), normal, coat (after the clear coat's normal), light (material set up)
+function finish(mat, key, { pars = '', start = '', normal = '', coat = '', light = '', map = '#include <map_fragment>' } = {}, uniforms = {}) {
+  mat.onBeforeCompile = (sh) => {
+    Object.assign(sh.uniforms, uniforms);
+    sh.vertexShader = sh.vertexShader
+      .replace('#include <common>', '#include <common>\nattribute float ao; varying vec3 vShell; varying float vAo;')
+      .replace('#include <begin_vertex>', '#include <begin_vertex>\nvShell = position; vAo = ao;');
+    sh.fragmentShader = sh.fragmentShader
+      .replace('#include <common>', `#include <common>${NOISE}\n${pars}`)
+      .replace('#include <clipping_planes_fragment>', `#include <clipping_planes_fragment>\n${start}`)
+      .replace('#include <map_fragment>', map)
+      .replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>\nfloat hPx = length(fwidth(vShell));\n${normal}`)
+      .replace('#include <clearcoat_normal_fragment_begin>', `#include <clearcoat_normal_fragment_begin>\n${coat}${GRAZE}`)
+      .replace('#include <lights_physical_fragment>', `#include <lights_physical_fragment>\n${light}`)
+      .replace('#include <aomap_fragment>', OCCLUDED);
+  };
+  mat.customProgramCacheKey = () => `helmet-${key}`;
+}
+
+const LOOKS = {
+  // Sprayed paint: flake in the base coat, orange peel and a slight sag in the clear, and the haze
+  // of a helmet that has been worn and buffed. It only shows inside a highlight.
+  paint: {
+    pars: 'uniform float uFlake, uPeel, uWear;',
+    normal: `
 if (uFlake > 0.) {
   float k = 1. - smoothstep(.00030, .0011, hPx);
-  if (k > 0.) normal = normalize(normal + (hHash(floor(vShell / .00055) + 71.) - .5) * uFlake * 2. * k * metalnessFactor);
-}`)
-      .replace('#include <clearcoat_normal_fragment_begin>', `#include <clearcoat_normal_fragment_begin>
+  if (k > 0.) normal = normalize(normal + (hHash(floor(vShell / .00042) + 71.) - .5) * uFlake * 2. * k * metalnessFactor);
+}`,
+    coat: `
+float hWear = 0.;
 #ifdef USE_CLEARCOAT
-if (uPeel > 0.) {
-  float k = 1. - smoothstep(.0006, .0018, hPx);
-  if (k > 0.) clearcoatNormal = normalize(clearcoatNormal + hNoise(vShell / .0024) * .0035 * uPeel * k);
+{
+  float near = 1. - smoothstep(.0006, .0018, hPx), mid = 1. - smoothstep(.0020, .0060, hPx);
+  vec3 soft = hNoise(vShell / .013);
+  clearcoatNormal = normalize(clearcoatNormal + (hNoise(vShell / .0026) * .0065 * near + soft * .0075 * mid) * uPeel);
+  hWear = uWear * max(0., hNoise(vShell / .055).x + soft.y * .35) * .16;
 }
-#endif${GRAZE}`);
-  };
-  mat.customProgramCacheKey = () => 'helmet-paint';
+#endif`,
+    light: `
+#ifdef USE_CLEARCOAT
+material.clearcoatRoughness = min(material.clearcoatRoughness + hWear, 1.);
+#endif`,
+  },
+  // vinyl-dipped steel: thick, soft and not quite even
+  dipped: {
+    coat: `
+{
+  float k = 1. - smoothstep(.0008, .0030, hPx);
+  vec3 run = hNoise(vShell / .0052) * .085 + hNoise(vShell / .0014) * .030;
+  normal = normalize(normal + run * k); clearcoatNormal = normalize(clearcoatNormal + run * k);
+}`,
+  },
+  // moulded plastic with a fine spark-eroded grain
+  moulded: {
+    normal: 'normal = normalize(normal + hNoise(vShell / .00085) * .045 * (1. - smoothstep(.0003, .0011, hPx)));',
+  },
+  smooth: {},
+  // Padding: brushed mesh over foam. Walls seen exactly edge-on are slivers without a usable depth, which
+  // flicker through the shell as single light pixels: leave those out.
+  soft: {
+    start: 'if (abs(dot(normalize(cross(dFdx(vViewPosition), dFdy(vViewPosition))), normalize(vViewPosition))) < .03) discard;',
+    normal: `
+{
+  vec3 w = hNoise(vShell / .0011);
+  float k = 1. - smoothstep(.0004, .0016, hPx);
+  normal = normalize(normal + (w * .16 + hNoise(vShell / .012) * .10) * k);
+  diffuseColor.rgb *= 1. + w.x * .16 * k;
+}`,
+  },
+  // Webbing: dark between the yarns, a line of lockstitch down each side. UVs: u across, v along in strap widths.
+  webbing: {
+    normal: `
+{
+  float u = abs(vNormalMapUv.x - .5), mm = vNormalMapUv.y * 16.5, k = 1. - smoothstep(.0005, .0018, hPx);
+  diffuseColor.rgb *= mix(1., mix(.62, 1.04, smoothstep(.55, .98, mapN.z)), k);
+  float row = 1. - smoothstep(.022, .034, abs(u - .355)), pitch = abs(fract(mm / 3.0) - .5);
+  float thread = row * (1. - smoothstep(.36, .42, pitch)), hole = row * smoothstep(.40, .46, pitch);
+  diffuseColor.rgb *= mix(1., mix(1., .80, thread) * mix(1., .42, hole), k);
+  normal = normalize(normal + normalize(vViewPosition) * thread * .3 * k);
+}`,
+  },
+  // Vinyl: nothing outside the film (mip levels would smear its edge otherwise), and the step of its edge
+  // catches the light through the clear coat.
+  film: {
+    map: 'if (vMapUv.x < 0. || vMapUv.x > 1. || vMapUv.y < 0. || vMapUv.y > 1.) discard;\n#include <map_fragment>',
+    coat: `
+#ifdef USE_CLEARCOAT
+{
+  vec2 g = vec2(dFdx(diffuseColor.a), dFdy(diffuseColor.a)) * (1. - smoothstep(.0008, .0022, hPx));
+  clearcoatNormal = normalize(clearcoatNormal - vec3(g, 0.) * .35);
 }
+#endif`,
+  },
+};
 
 // ─── vinyl ─────────────────────────────────────────────────────────────
 
@@ -586,15 +680,6 @@ function vinyl(tex) {
   return t;
 }
 
-// nothing outside the film (mip levels would smear its edge otherwise)
-function filmShader(mat) {
-  mat.onBeforeCompile = (sh) => {
-    sh.fragmentShader = sh.fragmentShader.replace('#include <map_fragment>',
-      'if (vMapUv.x < 0. || vMapUv.x > 1. || vMapUv.y < 0. || vMapUv.y > 1.) discard;\n#include <map_fragment>');
-  };
-  mat.customProgramCacheKey = () => 'helmet-film';
-}
-
 // ─── model ─────────────────────────────────────────────────────────────
 
 // Which material each part of the file is drawn with. Parts that share one become a
@@ -615,18 +700,20 @@ function assemble(root) {
     if (!o.isMesh) return;
     const [name, key] = o.name.split('__');
     const [mat, tint] = DRAWN[key] || [key];
-    const g = o.geometry, { position: src, normal: nor, uv } = g.attributes, n = src.count;
-    const P = new Float32Array(n * 3), N = new Float32Array(n * 3), U = new Float32Array(n * 2);
+    const g = o.geometry, { position: src, normal: nor, uv, color } = g.attributes, n = src.count;
+    const P = new Float32Array(n * 3), N = new Float32Array(n * 3), U = new Float32Array(n * 2), O = new Float32Array(n);
     const nm = new THREE.Matrix3().getNormalMatrix(o.matrixWorld);
     for (let i = 0; i < n; i++) {
       v.fromBufferAttribute(src, i).applyMatrix4(o.matrixWorld).toArray(P, i * 3);
       v.fromBufferAttribute(nor, i).applyMatrix3(nm).normalize().toArray(N, i * 3);
       if (uv) { U[i * 2] = uv.getX(i); U[i * 2 + 1] = uv.getY(i); }
+      O[i] = color.getX(i);
     }
     const f = new THREE.BufferGeometry();
     f.setAttribute('position', new THREE.BufferAttribute(P, 3));
     f.setAttribute('normal', new THREE.BufferAttribute(N, 3));
     f.setAttribute('uv', new THREE.BufferAttribute(U, 2));
+    f.setAttribute('ao', new THREE.BufferAttribute(O, 1));
     if (tint) {
       const c = new THREE.Color(tint), C = new Float32Array(n * 3);
       for (let i = 0; i < n; i++) c.toArray(C, i * 3);
@@ -654,14 +741,14 @@ export class Helmet {
     this.group = new THREE.Group();
     this.decals = [];
     this.textures = [];
-    this.paint = { uFlake: { value: 0 }, uPeel: { value: 0 } };
+    this.paint = { uFlake: { value: 0 }, uPeel: { value: 0 }, uWear: { value: 1.5 } };
     const std = (o) => new THREE.MeshStandardMaterial(o), phys = (o) => new THREE.MeshPhysicalMaterial(o);
     this.mats = {
       shell: phys({ clearcoat: 1, clearcoatRoughness: 0.03, roughness: 0.34 }),
       // liner, pads and the washers under the clips
       soft: std({ vertexColors: true, roughness: 0.8, side: THREE.DoubleSide }),
-      // powder-coated steel: even colour under a soft gloss
-      mask: phys({ roughness: 0.42, metalness: 0, clearcoat: 0.8, clearcoatRoughness: 0.16 }),
+      // steel dipped in vinyl: even colour under a soft gloss
+      mask: phys({ roughness: 0.42, metalness: 0, clearcoat: 0.8, clearcoatRoughness: 0.2 }),
       // quick-release clips: clear polycarbonate over a grey washer, nickel snap
       clip: phys({ color: '#a7adb3', roughness: 0.1, clearcoat: 1, clearcoatRoughness: 0.06, opacity: 0.7, ...clearPlastic }),
       metal: std({ color: '#c8ccd0', roughness: 0.24, metalness: 1 }),
@@ -672,9 +759,10 @@ export class Helmet {
       cup: phys({ color: '#f2f2f2', roughness: 0.42, clearcoat: 0.4, clearcoatRoughness: 0.3 }),
       strap: std({ color: '#f0f0ee', roughness: 0.82 }),
     };
-    paintShader(this.mats.shell, this.paint);
-    dropSlivers(this.mats.soft); dropSlivers(this.mats.metal);
-    for (const k of ['mask', 'hardware', 'bumper', 'backplate', 'cup']) calmEdges(this.mats[k]);
+    const relief = cupRelief();
+    Object.assign(this.mats.cup, { bumpMap: relief.height, bumpScale: 1.6, map: relief.colour });
+    const look = { shell: 'paint', soft: 'soft', mask: 'dipped', cup: 'moulded', bumper: 'moulded', backplate: 'moulded', hardware: 'moulded', strap: 'webbing' };
+    for (const [k, m] of Object.entries(this.mats)) finish(m, look[k] || 'smooth', LOOKS[look[k] || 'smooth'], k === 'shell' ? this.paint : {});
     modelPromise ||= Promise.all([
       loadGLB(loader, URL).then((gltf) => ({ ...assemble(gltf.scene), meta: gltf.scene.userData.helmet })),
       new THREE.TextureLoader().loadAsync(DETAIL_URL).catch(() => null),
@@ -756,7 +844,7 @@ export class Helmet {
     const metal = helmet.maskFinish === 'metallic';
     steel.metalness = metal ? 0.72 : 0;
     steel.roughness = metal ? 0.34 : 0.42;
-    steel.clearcoatRoughness = metal ? 0.06 : 0.16;
+    steel.clearcoatRoughness = metal ? 0.08 : 0.2;
 
     this.mats.cup.color.set(helmet.cup || '#f2f2f2');
     this.mats.strap.color.set(helmet.chinstrap || '#f0f0ee');
@@ -918,7 +1006,7 @@ export class Helmet {
     const reach = Math.hypot(w, h) / 2, near = Math.min(0.06, reach * 0.6);
     const v = new THREE.Vector3(), nv = new THREE.Vector3(), n = new THREE.Vector3();
     // the film sits on the average plane under it, not on the slope of one dent
-    const { position: P, normal: N } = this.shell.attributes;
+    const { position: P, normal: N, ao: O } = this.shell.attributes;
     for (let i = 0; i < P.count; i++) {
       const d = v.fromBufferAttribute(P, i).distanceTo(at);
       if (d < near) n.addScaledVector(nv.fromBufferAttribute(N, i), 1 - d / near);
@@ -930,7 +1018,7 @@ export class Helmet {
     const mat = new THREE.MeshPhysicalMaterial({
       map: tex, transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetUnits: -3, ...film,
     });
-    filmShader(mat);
+    finish(mat, 'film', LOOKS.film);
     const I = this.shell.index;
     const slot = new Int32Array(P.count).fill(-1);
     const U = new Float32Array(P.count * 2), ok = new Uint8Array(P.count);
@@ -947,12 +1035,12 @@ export class Helmet {
     }
     // Lifted off the shell by the thickness of the film. No slope-scaled depth bias: seen edge-on
     // that would let the decal shine through whatever stands in front of it.
-    const LIFT = 3e-4, pos = [], nor = [], uv = [], idx = [];
+    const LIFT = 3e-4, pos = [], nor = [], uv = [], ao = [], idx = [];
     const use = (i) => {
       if (slot[i] < 0) {
         slot[i] = pos.length / 3;
         pos.push(P.getX(i) + N.getX(i) * LIFT, P.getY(i) + N.getY(i) * LIFT, P.getZ(i) + N.getZ(i) * LIFT);
-        nor.push(N.getX(i), N.getY(i), N.getZ(i)); uv.push(U[i * 2], U[i * 2 + 1]);
+        nor.push(N.getX(i), N.getY(i), N.getZ(i)); uv.push(U[i * 2], U[i * 2 + 1]); ao.push(O.getX(i));
       }
       return slot[i];
     };
@@ -969,6 +1057,7 @@ export class Helmet {
     geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
     geo.setAttribute('normal', new THREE.Float32BufferAttribute(nor, 3));
     geo.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2));
+    geo.setAttribute('ao', new THREE.Float32BufferAttribute(ao, 1));
     geo.setIndex(idx);
     const d = new THREE.Mesh(geo, mat);
     d.renderOrder = 2;

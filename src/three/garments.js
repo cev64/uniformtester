@@ -777,17 +777,30 @@ export function letteringCanvas(text, colors, font, opts = {}) {
   return { canvas: out, aspect: L.aspect, inkHeight: L.inkHeight, layers: L.layers, px: L.px };
 }
 
+// The front of the eyeball, seen straight on; the edge of the canvas is a quarter turn from the pupil
 export function eyeCanvas() {
-  const W = 256, H = 128;
-  const c = makeCanvas(W, H);
-  const ctx = c.getContext('2d');
-  ctx.fillStyle = '#efe9e2';
-  ctx.fillRect(0, 0, W, H);
-  // iris and pupil around the forward pole (top rows)
-  const g = ctx.createLinearGradient(0, 0, 0, H * 0.3);
-  g.addColorStop(0, '#0b0806'); g.addColorStop(0.35, '#0b0806'); g.addColorStop(0.4, '#3b2415'); g.addColorStop(0.9, '#5a3a22'); g.addColorStop(1, '#2a1a10');
-  ctx.fillStyle = g;
-  ctx.fillRect(0, 0, W, H * 0.3);
+  const W = 512, M = W / 2, c = makeCanvas(W, W), ctx = c.getContext('2d');
+  let seed = 9;
+  const rnd = () => ((seed = (seed * 16807) % 2147483647) / 2147483647);
+  const ring = (stops, r) => { const g = ctx.createRadialGradient(M, M, 0, M, M, r); for (const [a, col] of stops) g.addColorStop(a, col); ctx.fillStyle = g; ctx.beginPath(); ctx.arc(M, M, r, 0, 7); ctx.fill(); };
+  const ray = (a, r0, r1, bend, w, col) => { ctx.strokeStyle = col; ctx.lineWidth = w; ctx.beginPath(); ctx.moveTo(M + Math.cos(a) * r0, M + Math.sin(a) * r0); ctx.lineTo(M + Math.cos(a + bend) * r1, M + Math.sin(a + bend) * r1); ctx.stroke(); };
+  // the white: never white, pinker toward the corners, with a few fine vessels
+  ctx.fillStyle = '#a77d70'; ctx.fillRect(0, 0, W, W);
+  ring([[0, '#c6bbb0'], [0.62, '#c0b2a6'], [0.85, '#b3978b'], [1, '#a77d70']], M);
+  for (let k = 0; k < 46; k++) {
+    let a = rnd() * 6.283, r = M * (0.86 + rnd() * 0.12);
+    ctx.strokeStyle = `rgba(150,58,48,${0.12 + rnd() * 0.22})`; ctx.lineWidth = 0.8 + rnd() * 0.8; ctx.beginPath(); ctx.moveTo(M + Math.cos(a) * r, M + Math.sin(a) * r);
+    for (let i = 0; i < 9; i++) { a += (rnd() - 0.5) * 0.09; r -= rnd() * 11; ctx.lineTo(M + Math.cos(a) * r, M + Math.sin(a) * r); }
+    ctx.stroke();
+  }
+  // the iris: brown, lighter round the pupil, fibres across it and a soft dark rim
+  const I = M * 0.47, P = I * 0.40;
+  ring([[0, '#2a170c'], [0.42, '#5a351d'], [0.7, '#472814'], [0.88, '#24130a'], [0.95, '#140c08'], [1, 'rgba(60,46,38,0)']], I * 1.06);
+  for (let k = 0; k < 260; k++) {
+    const l = rnd() > 0.45;
+    ray(rnd() * 6.283, P * (1 + rnd() * 0.25), I * (0.62 + rnd() * 0.32), (rnd() - 0.5) * 0.12, 0.8 + rnd() * 1.6, l ? `rgba(158,102,58,${0.10 + rnd() * 0.3})` : `rgba(14,7,3,${0.15 + rnd() * 0.3})`);
+  }
+  ring([[0, '#040303'], [0.88, '#040303'], [1, 'rgba(4,3,3,0)']], P * 1.08);
   return c;
 }
 

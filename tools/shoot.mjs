@@ -47,12 +47,24 @@ const VIEWS = {
   shoulder: { theta: 1.1, phi: 1.2, r: 1.6, target: [0.15, 1.45, 0] },
   pants: { theta: 0.5, phi: 1.5, r: 2.4, target: [0, 0.75, 0] },
   feet: { theta: 0.7, phi: 1.3, r: 1.5, target: [0, 0.2, 0] },
-  // cleat close-ups: lateral side of the left shoe (and of the right), and a 3/4 from the front-outside
-  cleatside: { theta: Math.PI / 2, phi: 1.53, r: 0.62, target: [0.12, 0.065, 0.02] },
-  cleatsideR: { theta: -Math.PI / 2, phi: 1.53, r: 0.62, target: [-0.12, 0.065, 0.02] },
-  cleat34: { theta: 0.85, phi: 1.2, r: 0.7, target: [0.12, 0.06, 0.03] },
+  // cleat close-ups: the left shoe from outside, 3/4 from the front-outside, from the inside, behind and above; the right one from outside
+  cleatside: { theta: 1.9, phi: 1.5, r: 0.95, target: [0.23, 0.08, 0.12] },
+  cleat34: { theta: 0.95, phi: 1.2, r: 0.95, target: [0.23, 0.07, 0.13] },
+  cleatin: { theta: -0.9, phi: 1.4, r: 0.95, target: [0.23, 0.08, 0.12] },
+  cleatback: { theta: 2.7, phi: 1.35, r: 0.95, target: [0.23, 0.08, 0.12] },
+  cleattop: { theta: 0.3, phi: 0.45, r: 0.95, target: [0.23, 0.07, 0.13] },
+  tongue: { theta: 0.8, phi: 1.15, r: 0.42, target: [0.21, 0.13, 0.07] },
+  thumb: { theta: 0.35, phi: 1.5, r: 0.42, target: [0.27, 0.80, 0.14] },
+  cleatsideR: { theta: -1.75, phi: 1.5, r: 0.95, target: [-0.21, 0.08, 0.04] },
+  // the hands: from the front, from outside, and the palm side
+  handL: { theta: 0.35, phi: 1.5, r: 0.85, target: [0.36, 0.88, 0.1] },
+  handLside: { theta: 1.45, phi: 1.5, r: 0.85, target: [0.36, 0.88, 0.14] },
+  handR: { theta: -0.35, phi: 1.5, r: 0.85, target: [-0.4, 0.88, 0.16] },
+  handRpalm: { theta: 0.75, phi: 1.45, r: 0.85, target: [-0.4, 0.88, 0.16] },
+  handback: { theta: 2.6, phi: 1.5, r: 0.85, target: [0.36, 0.88, 0.1] },
   towel: { theta: -0.35, phi: 1.5, r: 1.1, target: [-0.08, 0.88, 0] },
   // close-ups for cloth, stitching and branding detail
+  wordclose: { theta: 0.1, phi: 1.5, r: 0.45, target: [0, 1.45, 0.1] },
   numclose: { theta: 0.25, phi: 1.5, r: 0.9, target: [0.04, 1.32, 0] },
   // the patch, by side (the player's)
   patchL: { theta: 0.2, phi: 1.5, r: 0.42, target: [0.115, 1.54, 0.1] },
@@ -78,6 +90,11 @@ const VIEWS = {
   neckin: { theta: 0.0, phi: 0.95, r: 0.6, target: [0, 1.58, 0] },
   neckback: { theta: Math.PI, phi: 1.35, r: 0.85, target: [0, 1.56, 0] },
   sideR: { theta: -Math.PI / 2, phi: 1.45, r: 1.5, target: [-0.1, 1.4, 0] },
+  // the bare arm, elbow to wrist and from behind; the eyes through the facemask
+  armL: { theta: 0.95, phi: 1.5, r: 0.95, target: [0.27, 1.3, 0.06] },
+  armback: { theta: 2.4, phi: 1.5, r: 0.95, target: [0.27, 1.3, 0.04] },
+  armR: { theta: -0.35, phi: 1.5, r: 0.95, target: [-0.28, 1.3, 0.06] },
+  face: { theta: 0.22, phi: 1.52, r: 0.62, target: [0.0, 1.85, 0.1] },
   shouldertop: { theta: 0.15, phi: 0.75, r: 1.3, target: [0, 1.55, 0] },
 };
 
@@ -161,7 +178,7 @@ try {
     const wanted = args.sel ? ['custom'] : look === 'all' ? looks : [look || looks[0]];
     const teamViews = viewArg ? viewArg.split('+') : views;
     for (const lookName of wanted) {
-      await page.evaluate(async ([id, lookName, sel, number, name, skin, bare, patch]) => {
+      await page.evaluate(async ([id, lookName, sel, number, name, skin, bare, patch, gloves, cleats]) => {
         const team = window.__teams[id];
         const st = window.__stage0;
         st.setAutoRotate(false);
@@ -172,11 +189,11 @@ try {
           const l = team.looks.find((x) => x.name === lookName) || team.looks[0];
           s = { h: l.h, j: l.j, p: l.p, s: l.s };
         }
-        await st.player.setUniform(team, s, { number, name, skin: Number(skin), gloves: 'jersey', cleats: 'auto', patch });
+        await st.player.setUniform(team, s, { number, name, skin: Number(skin), gloves, cleats, patch });
         await st.player.helmet.ready;
         st.player.group.visible = true;
         st.player.helmet.group.visible = !bare;
-      }, [teamId, lookName, args.sel || null, String(args.number ?? '12'), String(args.name ?? 'PLAYER'), args.skin ?? 0, !!args.bare, patch]);   // --bare 1: helmet off, for collars
+      }, [teamId, lookName, args.sel || null, String(args.number ?? '12'), String(args.name ?? 'PLAYER'), args.skin ?? 0, !!args.bare, patch, args.gloves || 'jersey', args.cleats || 'auto']);   // --bare 1: helmet off, for collars
       await page.waitForTimeout(Number(args.settle || 1200));
       for (const v of teamViews) {
         const view = VIEWS[v];

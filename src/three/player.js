@@ -4,9 +4,10 @@ import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
 import { paintFabricNormal, paintLogo, shade, luminance } from './paint.js';
 import { paintTorso, paintSleeveTex, paintPantsTex, paintSocksTex, letteringLayers, eyeCanvas, swooshCanvas, jockTagCanvas, tagCanvas } from './garments.js';
 import { collarSpec, yokeCut, paintCollar, collarDetail, collarZones } from './collar.js';
-import { fabricMaterial, setFabric, torsoDetail, torsoZones, sleeveDetail, sleeveZones, pantsDetail, partShader, softShade } from './fabric.js';
+import { FOLDS, fabricMaterial, setFabric, torsoDetail, torsoZones, sleeveDetail, sleeveZones, pantsDetail, pantsZones, sockZones, partShader } from './fabric.js';
 import { castRay, patchNormal, projectDecal } from './project.js';
-import { partMaterial, skinMaterial, gloveMaterial, terryNormal, eyeblackAlpha } from './body.js';
+import { partMaterial, skinMaterial, skinGrain, setSkinTone, eyeMaterial, gloveMaterial, cleatMaterial, shoeShade, wristbandMaterial, gearMaps, eyeblackAlpha } from './body.js';
+export { SKIN_TONES } from './body.js';
 import { buildApplique, imageApplique } from './applique.js';
 import { Helmet } from './helmet.js';
 import { loadLogo, logoKey } from './logos.js';
@@ -20,77 +21,27 @@ import { asset, loadGLB, loadJSON } from '../assets.js';
 // The player: a sculpted athlete (tools/build_player.py → public/models/player.glb)
 // dressed with painted garments and decals for numbers, names and logos.
 
-// Photographic skin (MakeHuman CC0 textures) with a tint for in-between tones.
-// SKIN_TONES are the swatch colours shown in the UI.
-export const SKIN_TONES = ['#7A4B30', '#4E2F1E', '#B98563', '#E2B896'];
-const SKIN = [
-  { tex: 'dark', tint: '#ffffff' },
-  { tex: 'dark', tint: '#9c8a7e' },
-  { tex: 'light', tint: '#c9a080' },
-  { tex: 'light', tint: '#ffffff' },
-];
-const skinTex = {};
-function skinTexture(kind, aniso) {
-  if (!skinTex[kind]) {
-    // `ready` resolves when the photo is in (or failed): untextured skin renders jet black
-    let done; const ready = new Promise((r) => { done = r; });
-    const t = new THREE.TextureLoader().load(asset(`public/models/skin_${kind}.jpg`), () => done(), undefined, () => done());
-    t.userData.ready = ready;
-    t.colorSpace = THREE.SRGBColorSpace;
-    t.anisotropy = aniso;
-    t.flipY = false;   // glTF UVs have their origin at the top left
-    skinTex[kind] = t;
+// The skin's maps (tools/skin_maps.py); every tone is mixed from the same two
+let skinTex = null;
+function skinTextures(aniso) {
+  if (!skinTex) {
+    // `ready` resolves when they are in (or failed): untextured skin renders in the wrong colour
+    const load = (name) => {
+      let done; const ready = new Promise((r) => { done = r; });
+      const t = new THREE.TextureLoader().load(asset(`public/models/skin_${name}.webp`), () => done(), undefined, () => done());
+      t.anisotropy = aniso;
+      t.flipY = false;   // glTF UVs have their origin at the top left
+      return [t, ready];
+    };
+    const [tone, a] = load('tone'), [relief, b] = load('relief');
+    skinTex = { tone, relief, ready: Promise.all([a, b]) };
   }
-  return skinTex[kind];
-}
-// Tiling skin micro-normal: pores and fine creases from layered periodic
-// value noise, repeated many times over the MakeHuman UV layout.
-let skinNormalTex = null;
-function skinNormal() {
-  if (skinNormalTex) return skinNormalTex;
-  const N = 256;
-  let seed = 7;
-  const rnd = () => ((seed = (seed * 16807) % 2147483647) / 2147483647);
-  const h = new Float32Array(N * N);
-  for (const [cells, amp] of [[64, 0.55], [32, 0.3], [16, 0.15]]) {
-    const g = Array.from({ length: cells * cells }, rnd);
-    const at = (i, j) => g[((j + cells) % cells) * cells + ((i + cells) % cells)];
-    for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) {
-      const fx = (x / N) * cells, fy = (y / N) * cells;
-      const i = Math.floor(fx), j = Math.floor(fy), u = fx - i, v = fy - j;
-      const su = u * u * (3 - 2 * u), sv = v * v * (3 - 2 * v);
-      const a = at(i, j) + (at(i + 1, j) - at(i, j)) * su;
-      const b = at(i, j + 1) + (at(i + 1, j + 1) - at(i, j + 1)) * su;
-      h[y * N + x] += (a + (b - a) * sv) * amp;
-    }
-  }
-  // pores: small pits
-  for (let k = 0; k < 2600; k++) {
-    const x = Math.floor(rnd() * N), y = Math.floor(rnd() * N);
-    h[y * N + x] -= 0.5;
-  }
-  const c = document.createElement('canvas'); c.width = c.height = N;
-  const ctx = c.getContext('2d');
-  const img = ctx.createImageData(N, N);
-  const H = (x, y) => h[((y + N) % N) * N + ((x + N) % N)];
-  for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) {
-    const dx = (H(x + 1, y) - H(x - 1, y)) * 1.5, dy = (H(x, y + 1) - H(x, y - 1)) * 1.5;
-    const l = Math.hypot(dx, dy, 1);
-    const o = (y * N + x) * 4;
-    img.data[o] = (-dx / l * 0.5 + 0.5) * 255;
-    img.data[o + 1] = (-dy / l * 0.5 + 0.5) * 255;
-    img.data[o + 2] = (1 / l * 0.5 + 0.5) * 255;
-    img.data[o + 3] = 255;
-  }
-  ctx.putImageData(img, 0, 0);
-  skinNormalTex = new THREE.CanvasTexture(c);
-  skinNormalTex.wrapS = skinNormalTex.wrapT = THREE.RepeatWrapping;
-  skinNormalTex.flipY = false;
-  return skinNormalTex;
+  return skinTex;
 }
 
 const MODEL_URL = 'public/models/player.glb';
 const META_URL = 'public/models/player.json';
+const FOLDS_URL = 'public/models/folds.webp';
 
 // Blender (z-up, facing -y) → three.js (y-up, facing +z)
 const B2T = ([x, y, z]) => new THREE.Vector3(x, z, -y);
@@ -114,10 +65,10 @@ const ALBEDO = '#EAEAEA';
 
 // Appliqué finishes: the micro weave and sheen of each kind of decal.
 const FINISH = {
-  twill: { micro: ['tackle'], microStrength: 1.0, roughness: 0.9, sheen: 0.6, sheenRoughness: 0.6, cavity: 0.55 },
-  pressed: { micro: ['knit'], microStrength: 0.22, roughness: 0.4, sheen: 0, clearcoat: 0.25, clearcoatRoughness: 0.45, cavity: 0.15 },
-  embroidered: { micro: ['satin'], microStrength: 0.8, roughness: 0.55, sheen: 0.7, sheenRoughness: 0.35, cavity: 0.5 },
-  print: { micro: ['knit'], microStrength: 0.45, roughness: 0.8, sheen: 0.3, cavity: 0.4 },
+  twill: { micro: ['tackle'], microStrength: 1.1, roughness: 0.68, specularIntensity: 0.8, anisotropy: 0.6, anisotropyRotation: Math.PI / 4, sheen: 0.4, sheenRoughness: 0.5, cavity: 0.7, uneven: 0.2 },
+  pressed: { micro: ['knit'], microStrength: 0.22, roughness: 0.42, sheen: 0, clearcoat: 0.2, clearcoatRoughness: 0.45, cavity: 0.2, uneven: 0.12 },
+  embroidered: { micro: ['satin'], microStrength: 1.2, roughness: 0.55, specularIntensity: 0.6, anisotropy: 0.5, anisotropyRotation: Math.PI / 6, sheen: 0.25, sheenRoughness: 0.4, cavity: 1, uneven: 0.15 },
+  print: { micro: ['stretch'], microStrength: 0.7, roughness: 0.78, sheen: 0.45, cavity: 0.6, uneven: 0.35 },
 };
 
 // Game pants (Nike Vapor): nylon/spandex stretch twill. A broad, soft sheen
@@ -125,8 +76,8 @@ const FINISH = {
 // plastic hot spot), the diagonal twill visible up close. The sheen is tinted
 // by the dye; silver (metallic) pants keep a little more lustre.
 const PANTS_FINISH = {
-  cloth: { microStrength: 0.75, cavity: 0.42, roughness: 0.8, specularIntensity: 0.4, sheen: 0.4, sheenRoughness: 0.7 },
-  metallic: { microStrength: 0.65, cavity: 0.36, roughness: 0.66, specularIntensity: 0.65, sheen: 0.7, sheenRoughness: 0.55 },
+  cloth: { microStrength: 1.0, cavity: 0.8, roughness: 0.8, specularIntensity: 0.4, sheen: 0.4, sheenRoughness: 0.7 },
+  metallic: { microStrength: 0.9, cavity: 0.7, roughness: 0.66, specularIntensity: 0.65, sheen: 0.7, sheenRoughness: 0.55 },
 };
 const isMetallicPants = (p) => {
   if (p.finish) return p.finish === 'metallic';
@@ -215,6 +166,7 @@ function loadModel() {
     modelPromise = Promise.all([
       loadGLB(loader, MODEL_URL),
       loadJSON(META_URL),
+      new THREE.TextureLoader().loadAsync(asset(FOLDS_URL)).then((t) => { t.flipY = false; t.wrapS = THREE.RepeatWrapping; t.anisotropy = 4; FOLDS.value = t; }),
     ]);
   }
   return modelPromise;
@@ -247,42 +199,39 @@ export class Player {
     this.loaded = false;
     this.helmet = new Helmet();
     this.group.add(this.helmet.group);
-    this.ready = loadModel().then(([gltf, meta]) => this.install(gltf.scene.clone(true), meta));
+    this.ready = Promise.all([loadModel(), gearMaps()]).then(([[gltf, meta], maps]) => this.install(gltf.scene.clone(true), meta, maps));
   }
 
-  install(root, meta) {
+  install(root, meta, maps) {
     this.meta = meta;
     const A = this.aniso;
     const pat = meta.pattern;
-    const knitN = (r) => repeatNormal(getFabricNormal(), r);
-    // the shadow the other leg casts is shown as softly on the shoes as on the socks
-    const SHOE = { key: 'shoe', hook: (sh) => { sh.fragmentShader = sh.fragmentShader.replace('#include <lights_fragment_begin>', softShade('0.3')); } };
+    const knitN = (r) => repeatNormal(getFabricNormal(), r), skin = skinTextures(A);
+    const SHOE = { key: 'shoe', hook: shoeShade };
     this.cuts = new Map();                                     // construction maps, by cut
     this.mats = {
-      // Vapor body knit, perforated side panels, smooth stretch sleeves. The folds are in the mesh;
+      // Vapor body knit, perforated side panels, smooth stretch sleeves. The folds are in the mesh and the fold map;
       // the maps add only construction: seams, hems, panels
-      jersey: fabric({ micro: ['knit', 'perf'], pattern: pat.jersey, macro: this.cutMap(torsoDetail, { y: 'v', tack: true }), zone: torsoZones(meta, A),
-        microStrength: 0.45, cavity: 0.55, roughness: 0.78, sheen: 0.45, aniso: A }),
+      jersey: fabric({ micro: ['knit', 'perf'], pattern: pat.jersey, seams: true, macro: this.cutMap(torsoDetail, { y: 'v', tack: true }), zone: this.cutMap(torsoZones, { y: 'v', tack: true }),
+        microStrength: 0.7, cavity: 0.75, smooth: 0.8, smoothGloss: 0.05, roughness: 0.82, specularIntensity: 0.8, sheen: 0.45, uneven: 0.35, fold: meta.folds.jersey, aniso: A }),
       collar: this.collarCloth('fuse', { micro: ['stretch', 'insertMesh'], microStrength: 0.6, cavity: 0.6, perfRough: 0.1 }),
       collarknit: this.collarCloth('knit', { micro: ['collarRib'], microStrength: 0.8, cavity: 0.5 }),
-      sleeve: fabric({ micro: ['stretch'], pattern: pat.sleeve, macro: sleeveDetail(meta, A), zone: sleeveZones(meta, A),
-        microStrength: 0.7, smooth: 0.3, smoothGloss: 0, roughness: 0.78, sheen: 0.45, aniso: A }),
+      sleeve: fabric({ micro: ['stretch'], pattern: pat.sleeve, seams: true, macro: sleeveDetail(meta, A), zone: sleeveZones(meta, A),
+        microStrength: 0.9, cavity: 0.8, smooth: 0.3, smoothGloss: 0, roughness: 0.78, sheen: 0.45, uneven: 0.35, fold: meta.folds.sleeve, aniso: A }),
       // game pants: satin stretch twill (finish set per pants in setUniform)
-      pants: fabric({ micro: ['pantsTwill'], pattern: pat.pants, shade: [0.35, 1], macro: pantsDetail(meta, A, []), ...PANTS_FINISH.cloth, aniso: A }),
-      socks: fabric({ micro: ['rib'], pattern: pat.socks, shade: [0.3, 0.3], microStrength: 1.4, cavity: 0.9, roughness: 0.9, sheen: 0.35, aniso: A }),
-      skin: skinMaterial(skinNormal()),
-      // synthetic knit upper: soft sheen rather than a patent-leather shine
-      cleat: partMaterial({ roughness: 0.5, clearcoat: 0.18, clearcoatRoughness: 0.45, sheen: 0.25, sheenRoughness: 0.5, normalMap: knitN([2.5, 2.5]), normalScale: new THREE.Vector2(0.22, 0.22) }, SHOE),
-      sole: partMaterial({ roughness: 0.38, metalness: 0.15, clearcoat: 0.3, clearcoatRoughness: 0.4 }, SHOE),
-      // molded TPU studs: a little glossier than the plate
-      stud: partMaterial({ roughness: 0.3, clearcoat: 0.45, clearcoatRoughness: 0.3 }),
-      // round laces and pull loops: matte braided cord
-      lace: partMaterial({ roughness: 0.88, sheen: 0.5, sheenRoughness: 0.6 }, SHOE),
-      // knit sock collar of the cleat (sheen colour set per uniform from the cleat colour)
-      cleatknit: partMaterial({ roughness: 0.9, sheen: 0.5, sheenRoughness: 0.55, normalMap: knitN([2, 1]), normalScale: new THREE.Vector2(0.8, 0.8) }, SHOE),
-      glove: gloveMaterial(knitN([1, 1])),
-      eye: new THREE.MeshPhysicalMaterial({ roughness: 0.08, clearcoat: 1, map: tex(eyeCanvas(), this.aniso) }),
-      wristband: partMaterial({ color: '#f2f2f0', roughness: 0.95, sheen: 0.8, sheenRoughness: 0.7, sheenColor: new THREE.Color(0.6, 0.6, 0.6), normalMap: repeatNormal(terryNormal(), [3, 1.6]), normalScale: new THREE.Vector2(1, 1) }),
+      pants: fabric({ micro: ['pantsTwill'], cm: [54, meta.regions.pants.length * 100], shade: [0.35, 1], seams: true, macro: pantsDetail(meta, A), zone: pantsZones(meta, A), ...PANTS_FINISH.cloth, uneven: 0.35, fold: meta.folds.pants, aniso: A }),
+      socks: fabric({ micro: ['rib'], pattern: pat.socks, shade: [0.3, 0.3], zone: sockZones(meta), smooth: 0.5, smoothGloss: 0, microStrength: 1.4, cavity: 0.9, roughness: 0.92, specularIntensity: 0.7, sheen: 0.3, aniso: A }),
+      skin: skinMaterial(skin.tone, skin.relief, skinGrain()),
+      cleat: cleatMaterial(knitN([1, 1]), maps),
+      // the moulded plate and studs: satin plastic
+      sole: partMaterial({ roughness: 0.46, clearcoat: 0.12, clearcoatRoughness: 0.4 }, SHOE),
+      stud: partMaterial({ roughness: 0.4, clearcoat: 0.15, clearcoatRoughness: 0.35 }),
+      lace: partMaterial({ roughness: 0.88, sheen: 0.5, sheenRoughness: 0.6, normalMap: knitN([2.6, 2.6]), normalScale: new THREE.Vector2(0.9, 0.9) }, SHOE),
+      // the tongue: padded mesh (sheen colour set per uniform from the cleat colour)
+      cleatknit: partMaterial({ roughness: 0.9, sheen: 0.5, sheenRoughness: 0.55, normalMap: knitN([2, 2]), normalScale: new THREE.Vector2(0.9, 0.9) }, SHOE),
+      glove: gloveMaterial(knitN([1, 1]), maps),
+      eye: eyeMaterial(tex(eyeCanvas(), this.aniso)),
+      wristband: wristbandMaterial(),
       eyeblack: new THREE.MeshPhysicalMaterial({ color: '#0b0b0c', roughness: 0.62, transparent: true, depthWrite: false, alphaMap: eyeblackAlpha(), polygonOffset: true, polygonOffsetFactor: -2 }),
     };
     this.meshes = {};
@@ -310,7 +259,7 @@ export class Player {
   cutMap(make, cut) {
     const key = make.name + JSON.stringify(cut), t = this.cuts.get(key) || make(this.meta, cut, this.aniso);
     this.cuts.delete(key); this.cuts.set(key, t);
-    if (this.cuts.size > 12) { const [old, x] = this.cuts.entries().next().value; x.dispose(); this.cuts.delete(old); }
+    if (this.cuts.size > 16) { const [old, x] = this.cuts.entries().next().value; x.dispose(); this.cuts.delete(old); }
     return t;
   }
 
@@ -347,7 +296,7 @@ export class Player {
     const logos = Object.fromEntries(await Promise.all(logoKeys.map(async (k) => [k, await loadLogo(k)])));
     // the chosen patch (a Super Bowl's or the Thanksgiving one): { id, side: 'left' | 'right' } (the player's own side) or null
     const patchArt = player.patch ? await loadPatchArt(player.patch) : null;
-    await skinTexture((SKIN[player.skin ?? 0] || SKIN[0]).tex, this.aniso).userData.ready;
+    await skinTextures(this.aniso).ready;
     if (token !== this.token) return;
 
     this.disposeUniform();
@@ -383,38 +332,38 @@ export class Player {
     m[cm].normalMap = this.cutMap(collarDetail, { type, front, back: collar.back?.w });
     m[cm].userData.fabric.uZone.value = this.cutMap(collarZones, { type, front });
     m[cm].needsUpdate = true;
-    m.jersey.normalMap = this.cutMap(torsoDetail, yokeCut(jersey, meta));
+    const cut = yokeCut(jersey, meta);
+    m.jersey.normalMap = this.cutMap(torsoDetail, cut);
+    m.jersey.userData.fabric.uZone.value = this.cutMap(torsoZones, cut);
 
-    const sk = SKIN[player.skin ?? 0] || SKIN[0];
-    m.skin.map = skinTexture(sk.tex, this.aniso);
-    m.skin.color.set(sk.tint);
-    m.skin.needsUpdate = true;
+    setSkinTone(m.skin, player.skin ?? 0);
     const glove = player.gloves === 'white' ? '#F4F4F4' : player.gloves === 'black' ? '#141414' : jersey.base;
     m.glove.color.set(glove);
-    // white palm on dark gloves, black on light and bright ones; the pull tab and stitching match it
+    // the silicone palm: grey on black and white gloves, black on the colours; the pull tab and stitching stand out from the cloth
     const L = luminance(glove), light = L > 0.35;
-    const accent = L < 0.09 ? '#E9EAEB' : '#101113';
     const G = m.glove.userData.u;
-    G.uPalm.value.set(accent);
-    G.uTrim.value.set(light ? shade(glove, -0.12) : L < 0.02 ? '#26272A' : shade(glove, 0.12));
+    G.uPalm.value.set(L > 0.7 ? '#C4C7CB' : L < 0.02 ? '#3B3D41' : '#17181A');
+    G.uTrim.value.set(light ? shade(glove, -0.14) : L < 0.02 ? '#2A2B2E' : shade(glove, L < 0.09 ? 0.12 : -0.3));
     G.uTab.value.set(L > 0.6 ? '#101113' : '#F1F1F1');
     const cleat = player.cleats === 'auto'
       ? (luminance(socks.base) > 0.5 ? '#F2F2F2' : '#151515')
       : player.cleats === 'white' ? '#F2F2F2' : player.cleats === 'black' ? '#151515' : team.colors[0];
-    m.cleat.color.set(cleat);
+    const lightShoe = luminance(cleat) > 0.5, darkShoe = luminance(cleat) < 0.03;
+    m.cleat.color.set(cleat); m.cleat.sheenColor.set('#ffffff');
+    // film overlays a shade off the knit; the swoosh in the team's colour on white shoes, white on the others
+    m.cleat.userData.u.uFilm.value.set(lightShoe ? '#D9DBDE' : darkShoe ? '#141517' : shade(cleat, -0.18));
+    const first = team.colors.find((c) => luminance(c) < 0.35);
+    m.cleat.userData.u.uSwoosh.value.set(lightShoe ? first || '#161616' : '#F2F2F2');
     // light cleats get a silver plate (as Nike's white Vapors), dark ones a near-black plate
-    m.sole.color.set(luminance(cleat) > 0.5 ? '#B9BCC1' : '#1E1F21');
-    m.stud.color.set(luminance(cleat) > 0.5 ? '#A9ACB2' : '#18191B');
-    m.cleat.sheenColor.set(cleat); m.cleat.clearcoat = luminance(cleat) < 0.5 ? 0.1 : 0.18;
-    // laces and the knit sock collar are dyed to match the upper: their sheen
-    // follows the cleat colour (a fixed grey sheen washed black knit out to grey)
-    const dark = luminance(cleat) < 0.5;
+    m.sole.color.set(lightShoe ? '#C3C6CA' : '#1C1D1F');
+    m.stud.color.set(lightShoe ? '#AEB1B6' : '#232427');
+    // laces and tongue are dyed to match the upper: their sheen follows the cleat colour (a fixed grey sheen washed black knit out to grey)
     for (const k of ['lace', 'cleatknit']) {
-      m[k].color.set(cleat);
-      m[k].sheenColor.set(cleat).lerp(new THREE.Color(1, 1, 1), dark ? 0.06 : 0);
+      m[k].color.set(k === 'lace' ? (darkShoe ? '#1B1C1E' : cleat) : lightShoe ? '#CFD1D5' : cleat);
+      m[k].sheenColor.set(cleat).lerp(new THREE.Color(1, 1, 1), luminance(cleat) < 0.5 ? 0.06 : 0);
     }
 
-    this.placeDecals(team, jersey, pants, player, logos, cleat, patchArt);
+    this.placeDecals(team, jersey, pants, player, logos, patchArt);
     // resolves once the helmet is painted too (after its own model has loaded)
     await this.helmet.ready;
     if (token !== this.token) return;
@@ -446,7 +395,7 @@ export class Player {
     // through the sleeve in front of it as a line of specks. projectDecal lifts the decal off the cloth instead
     const common = { map: texture, color: F ? ALBEDO : '#ffffff', transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: 0, polygonOffsetUnits: -120 };
     const mat = F
-      ? fabricMaterial({ ...F, ...common, macro: normal, macroScale: 1, cm: [width * 100, height * 100], side: inside ? THREE.BackSide : THREE.FrontSide, aniso: this.aniso })
+      ? fabricMaterial({ ...F, ...common, macro: normal, macroScale: 1, cm: [width * 100, height * 100], fold: inside ? null : 'decal', side: inside ? THREE.BackSide : THREE.FrontSide, aniso: this.aniso })
       : new THREE.MeshPhysicalMaterial({ ...common, roughness: rough, sheen: 0.2, side: inside ? THREE.BackSide : THREE.FrontSide });
     let used = false;
     for (const mesh of meshes) {
@@ -678,13 +627,12 @@ export class Player {
     }
   }
 
-  placeDecals(team, jersey, pants, player, logos, cleatColor, patchArt = null) {
+  placeDecals(team, jersey, pants, player, logos, patchArt = null) {
     this.group.updateMatrixWorld(true);
     const torso = this.meshes.jersey || [];
     const sleeves = this.meshes.sleeve || [];
     const collar = this.collar || [];
     const pantsM = this.meshes.pants || [];
-    const cleats = this.meshes.cleat || [];
     const meta = this.meta;
     const neckY = this.J.neck01.y;
     const font = jersey.font || team.font;
@@ -792,7 +740,15 @@ export class Player {
       if (!hit) continue;
       const c = '#' + this.mats.glove.userData.u.uTab.value.getHexString();
       const up = new THREE.Vector3().crossVectors(f, n).multiplyScalar(side === 'L' ? 1 : -1);
-      this.canvasDecal(glove, hit, 0.040, swooshCanvas(c, 256, { mirror: side === 'R' }), { style: 'print', up, depth: 0.04, minDot: 0.2, key: `gsw${c}${side}` });
+      this.canvasDecal(glove, hit, 0.046, swooshCanvas(c, 256, { mirror: side === 'R' }), { style: 'print', up, depth: 0.04, minDot: 0.2, key: `gsw${c}${side}` });
+    }
+    // a small embroidered one on the outside of each sweatband
+    for (const side of ['L', 'R']) {
+      const band = (this.meshes.wristband || []).filter((o) => o.visible), w = this.J[`wrist.${side}`], up = this.J[`lowerarm01.${side}`].clone().sub(w).normalize();
+      if (!band.length) continue;
+      const out = new THREE.Vector3(side === 'L' ? 0.8 : -0.8, 0, 0.6), at = w.clone().addScaledVector(up, 0.09);
+      out.addScaledVector(up, -out.dot(up)).normalize();
+      this.canvasDecal(band, this.raycast(band, at.clone().addScaledVector(out, 0.12), out.clone().negate()), 0.026, swooshCanvas('#17181A', 192), { style: 'embroidered', up, depth: 0.04, minDot: 0.2, key: 'wsw' });
     }
     // chestPatches: any number of further patches, each { img | drawn mark (t: ...), at: [across, down], size }
     for (const [i, q] of (jersey.chestPatches || []).entries()) {
@@ -995,48 +951,6 @@ export class Player {
         const hit = this.raycast(pantsM, new THREE.Vector3(sx * 0.6, hipY + 0.02, h.z), new THREE.Vector3(-sx, 0, 0));
         this.image(pantsM, hit, 0.07, logos[logoKey(pants.hipLogo)], { style: pants.hipStyle || 'pressed' });
       }
-    }
-
-    // Cleats: a contrasting swoosh on the outside of each shoe. On a Nike
-    // Vapor the lateral swoosh is ~14 cm long (about 45% of the outsole): the
-    // hook sits low at the midfoot just above the plate, leading toward the
-    // toe, and the tail sweeps back and up toward the heel counter. The
-    // artwork is mirrored on the right shoe so it reads that way on both feet.
-    const csCol = luminance(cleatColor) > 0.5 ? '#161616' : '#f2f2f2';
-    const studs = this.meshes.stud || [];
-    const v = new THREE.Vector3();
-    for (const s of ['L', 'R']) {
-      const sx = Math.sign(this.J[`foot.${s}`].x);
-      // heel, toe and turf of this shoe from its vertices (the feet toe out a little)
-      let heel = null, toe = null, turf = Infinity;
-      for (const mesh of [...cleats, ...studs]) {
-        const pos = mesh.geometry.attributes.position;
-        for (let i = 0; i < pos.count; i++) {
-          v.fromBufferAttribute(pos, i).applyMatrix4(mesh.matrixWorld);
-          if (Math.sign(v.x) !== sx) continue;
-          turf = Math.min(turf, v.y);
-          if (!cleats.includes(mesh)) continue;
-          if (!heel || v.z < heel.z) heel = v.clone();
-          if (!toe || v.z > toe.z) toe = v.clone();
-        }
-      }
-      if (!heel) continue;
-      const fwd = new THREE.Vector3(toe.x - heel.x, 0, toe.z - heel.z);
-      const len = fwd.length();
-      fwd.normalize();
-      const out = new THREE.Vector3(fwd.z, 0, -fwd.x);   // lateral side
-      if (out.x * sx < 0) out.negate();
-      const artLen = 0.45 * len;                 // tip of the tail to the front of the hook
-      const canvas = swooshCanvas(csCol, 256, { mirror: sx < 0 });
-      const t = new THREE.CanvasTexture(canvas);
-      t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = this.aniso; this.textures.push(t);
-      // the artwork spans 24/26 of the canvas's 2.08 × px width (see swooshCanvas)
-      const wM = artLen / ((2 * 24 / 26) / 2.08), hM = wM * canvas.height / canvas.width;
-      // centre ~36% of the way from the heel, hook ~1 cm above the plate lip
-      const at = heel.clone().addScaledVector(fwd, 0.36 * len);
-      at.y = turf + 0.033 + hM / 2;
-      const hit = this.raycast(cleats, at.clone().addScaledVector(out, 0.4), out.clone().negate());
-      this.decal(cleats, hit, wM, hM, t, { minDot: 0.15, depth: 0.08 });
     }
   }
 }
