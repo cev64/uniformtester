@@ -4,7 +4,7 @@ import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
 import { paintFabricNormal, paintLogo, shade, luminance } from './paint.js';
 import { paintTorso, paintSleeveTex, paintPantsTex, paintSocksTex, letteringLayers, eyeCanvas, swooshCanvas, jockTagCanvas, tagCanvas } from './garments.js';
 import { collarSpec, yokeCut, paintCollar, collarDetail, collarZones } from './collar.js';
-import { fabricMaterial, setFabric, torsoDetail, torsoZones, sleeveDetail, sleeveZones, pantsDetail, partShader, softShade } from './fabric.js';
+import { fabricMaterial, setFabric, torsoDetail, torsoZones, sleeveDetail, sleeveZones, pantsDetail, pantsZones, sockZones, partShader, softShade } from './fabric.js';
 import { castRay, patchNormal, projectDecal } from './project.js';
 import { partMaterial, skinMaterial, gloveMaterial, terryNormal, eyeblackAlpha } from './body.js';
 import { buildApplique, imageApplique } from './applique.js';
@@ -114,9 +114,9 @@ const ALBEDO = '#EAEAEA';
 
 // Appliqué finishes: the micro weave and sheen of each kind of decal.
 const FINISH = {
-  twill: { micro: ['tackle'], microStrength: 1.0, roughness: 0.9, sheen: 0.6, sheenRoughness: 0.6, cavity: 0.55 },
+  twill: { micro: ['tackle'], microStrength: 1.1, roughness: 0.68, specularIntensity: 0.8, anisotropy: 0.6, anisotropyRotation: Math.PI / 4, sheen: 0.4, sheenRoughness: 0.5, cavity: 0.7, uneven: 0.2 },
   pressed: { micro: ['knit'], microStrength: 0.22, roughness: 0.4, sheen: 0, clearcoat: 0.25, clearcoatRoughness: 0.45, cavity: 0.15 },
-  embroidered: { micro: ['satin'], microStrength: 0.8, roughness: 0.55, sheen: 0.7, sheenRoughness: 0.35, cavity: 0.5 },
+  embroidered: { micro: ['satin'], microStrength: 1.0, roughness: 0.5, anisotropy: 0.5, anisotropyRotation: Math.PI / 6, sheen: 0.4, sheenRoughness: 0.4, cavity: 0.8, uneven: 0.15 },
   print: { micro: ['knit'], microStrength: 0.45, roughness: 0.8, sheen: 0.3, cavity: 0.4 },
 };
 
@@ -261,15 +261,15 @@ export class Player {
     this.mats = {
       // Vapor body knit, perforated side panels, smooth stretch sleeves. The folds are in the mesh;
       // the maps add only construction: seams, hems, panels
-      jersey: fabric({ micro: ['knit', 'perf'], pattern: pat.jersey, macro: this.cutMap(torsoDetail, { y: 'v', tack: true }), zone: torsoZones(meta, A),
-        microStrength: 0.45, cavity: 0.55, roughness: 0.78, sheen: 0.45, aniso: A }),
+      jersey: fabric({ micro: ['knit', 'perf'], pattern: pat.jersey, seams: true, macro: this.cutMap(torsoDetail, { y: 'v', tack: true }), zone: this.cutMap(torsoZones, { y: 'v', tack: true }),
+        microStrength: 0.7, cavity: 0.75, smooth: 0.8, smoothGloss: 0.05, roughness: 0.82, specularIntensity: 0.8, sheen: 0.45, aniso: A }),
       collar: this.collarCloth('fuse', { micro: ['stretch', 'insertMesh'], microStrength: 0.6, cavity: 0.6, perfRough: 0.1 }),
       collarknit: this.collarCloth('knit', { micro: ['collarRib'], microStrength: 0.8, cavity: 0.5 }),
-      sleeve: fabric({ micro: ['stretch'], pattern: pat.sleeve, macro: sleeveDetail(meta, A), zone: sleeveZones(meta, A),
-        microStrength: 0.7, smooth: 0.3, smoothGloss: 0, roughness: 0.78, sheen: 0.45, aniso: A }),
+      sleeve: fabric({ micro: ['stretch'], pattern: pat.sleeve, seams: true, macro: sleeveDetail(meta, A), zone: sleeveZones(meta, A),
+        microStrength: 0.9, cavity: 0.8, smooth: 0.3, smoothGloss: 0, roughness: 0.78, specularIntensity: 0.8, sheen: 0.45, aniso: A }),
       // game pants: satin stretch twill (finish set per pants in setUniform)
-      pants: fabric({ micro: ['pantsTwill'], pattern: pat.pants, shade: [0.35, 1], macro: pantsDetail(meta, A, []), ...PANTS_FINISH.cloth, aniso: A }),
-      socks: fabric({ micro: ['rib'], pattern: pat.socks, shade: [0.3, 0.3], microStrength: 1.4, cavity: 0.9, roughness: 0.9, sheen: 0.35, aniso: A }),
+      pants: fabric({ micro: ['pantsTwill'], pattern: pat.pants, shade: [0.35, 1], seams: true, macro: pantsDetail(meta, A), zone: pantsZones(meta, A), ...PANTS_FINISH.cloth, aniso: A }),
+      socks: fabric({ micro: ['rib'], pattern: pat.socks, shade: [0.3, 0.3], zone: sockZones(meta), smooth: 0.5, smoothGloss: 0, microStrength: 1.4, cavity: 0.9, roughness: 0.9, sheen: 0.35, aniso: A }),
       skin: skinMaterial(skinNormal()),
       // synthetic knit upper: soft sheen rather than a patent-leather shine
       cleat: partMaterial({ roughness: 0.5, clearcoat: 0.18, clearcoatRoughness: 0.45, sheen: 0.25, sheenRoughness: 0.5, normalMap: knitN([2.5, 2.5]), normalScale: new THREE.Vector2(0.22, 0.22) }, SHOE),
@@ -310,7 +310,7 @@ export class Player {
   cutMap(make, cut) {
     const key = make.name + JSON.stringify(cut), t = this.cuts.get(key) || make(this.meta, cut, this.aniso);
     this.cuts.delete(key); this.cuts.set(key, t);
-    if (this.cuts.size > 12) { const [old, x] = this.cuts.entries().next().value; x.dispose(); this.cuts.delete(old); }
+    if (this.cuts.size > 16) { const [old, x] = this.cuts.entries().next().value; x.dispose(); this.cuts.delete(old); }
     return t;
   }
 
@@ -383,7 +383,9 @@ export class Player {
     m[cm].normalMap = this.cutMap(collarDetail, { type, front, back: collar.back?.w });
     m[cm].userData.fabric.uZone.value = this.cutMap(collarZones, { type, front });
     m[cm].needsUpdate = true;
-    m.jersey.normalMap = this.cutMap(torsoDetail, yokeCut(jersey, meta));
+    const cut = yokeCut(jersey, meta);
+    m.jersey.normalMap = this.cutMap(torsoDetail, cut);
+    m.jersey.userData.fabric.uZone.value = this.cutMap(torsoZones, cut);
 
     const sk = SKIN[player.skin ?? 0] || SKIN[0];
     m.skin.map = skinTexture(sk.tex, this.aniso);
