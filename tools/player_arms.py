@@ -27,6 +27,8 @@ T0, T1 = 0.055, 0.640        # stored part of the arm, metres from the shoulder 
 SOFT = 0.0042                # how softly one muscle runs into the next (m)
 GROOVE = 0.0021              # depth of the grooves left in the skin between muscles (m)
 
+GIRTH = {'u': 0.92, 'f': 0.88}  # the muscles below were drawn for a bigger man
+
 # (bone, fraction along it, lateral mm, anterior mm, radius mm); u = humerus, f = forearm. Hands hang with the
 # palm to the thigh, so the thumb side of the forearm is in front and the ulna runs down the back.
 MUSCLES = {
@@ -159,8 +161,8 @@ class Arm:
         for k, o, x, L in (('u', R.SH[s], R.ARM[s], self.L1), ('f', R.EL[s], R.FORE[s], self.L2)):
             a = unit(e - x * (x @ e)); l = np.cross(a, x); fr[k] = (o, x, l * np.sign(l[0] * sg), a, L)
         for m, pts in enumerate(MUSCLES.values()):
-            P = np.array([fr[b][0] + fr[b][1] * q * fr[b][4] + (fr[b][2] * l + fr[b][3] * a) / 1000 for b, q, l, a, _ in pts])
-            r = np.array([p[4] for p in pts]) / 1000
+            P = np.array([fr[b][0] + fr[b][1] * q * fr[b][4] + (fr[b][2] * l + fr[b][3] * a) * GIRTH[b] / 1000 for b, q, l, a, _ in pts])
+            r = np.array([p[4] * GIRTH[p[0]] for p in pts]) / 1000
             k = np.concatenate([[0], np.cumsum(np.linalg.norm(np.diff(P, axis=0), axis=1))]); q = np.linspace(0, k[-1], 4 * len(pts))
             G = PchipInterpolator(k, np.column_stack([P, r]))(q)
             A.append(G[:-1, :3]); B.append(G[1:, :3]); ra.append(G[:-1, 3]); rb.append(G[1:, 3]); own.append(np.full(len(q) - 1, m))

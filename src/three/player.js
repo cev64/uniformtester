@@ -248,9 +248,9 @@ export class Player {
 
     // Joints (three.js space)
     this.J = Object.fromEntries(Object.entries(meta.joints).map(([k, v]) => [k, B2T(v)]));
-    // helmet: brow just above the eyes, shell centred over the skull
+    // helmet: brow just above the eyes, shell centred over the skull and level (see WEAR in helmet.js)
     const eyes = this.J['eye.L'].clone().add(this.J['eye.R']).multiplyScalar(0.5);
-    this.helmet.group.position.set(0, eyes.y + 0.004, eyes.z - 0.078);
+    this.helmet.wear(0, eyes.y + 0.004, eyes.z - 0.078);
     this.loaded = true;
     if (this.pending) this.setUniform(...this.pending);
   }
@@ -848,7 +848,7 @@ export class Player {
 
     // TV numbers: on top of the shoulders, or on the outside of the sleeves
     // tvNum: their own [fill, outline, outer]; tvO: outline widths; tvPattern: fill pattern (false = plain);
-    // tvAt: [outward, forward] in metres from the top of the shoulder, default [0, 0.02] (negative = toward the neck / back)
+    // tvAt: [outward, forward] in metres from the top of the shoulder, default [-0.016, 0.02] (negative = toward the neck / back)
     // tvH: height (m); sleeve numbers: tvUp = cm of cloth between the hem and the foot of the figures
     const tvColors = jersey.tvNum || colors.slice(0, 2);
     const tvPat = jersey.tvPattern === undefined ? jersey.numPattern : jersey.tvPattern || null;
@@ -862,20 +862,22 @@ export class Player {
         const p = (cm != null && this.surface.sleevePoint(cm / 100, sx)) || sh.clone().lerp(el, lerp);
         return this.raycast(sleeves, new THREE.Vector3(p.x + sx * 0.4, p.y, p.z), new THREE.Vector3(-sx, 0, 0));
       };
+      const cuff = jersey.sleeve?.stripes ? (jersey.sleeve.from || 0) + jersey.sleeve.stripes.reduce((a, [, w]) => a + w, 0) : 0;   // cm of stripes from the hem
+      let sleeveTop = 0;                                                            // cm from the hem to the top of the figures on the sleeve
       if (jersey.tv === 'shoulder') {
         // on the crown of the pad cap, which slopes down and out from the neck: aim from above and outside.
         // They read from the player's side, the tops of the figures toward the neck: the first digit is in
         // front on the left shoulder and the last on the right
         const d = new THREE.Vector3(sx * 0.45, 1, 0).normalize();
-        const [tvOut, tvFwd] = jersey.tvAt || [0, 0.02];
+        const [tvOut, tvFwd] = jersey.tvAt || [-0.016, 0.02];
         const crown = sh.clone().add(new THREE.Vector3(sx * (0.005 + tvOut), 0.07, tvFwd));
         const hit = this.raycast([...sleeves, ...torso], crown.clone().add(d.clone().multiplyScalar(0.6)), d.clone().negate());
         this.lettering([...sleeves, ...torso], hit, num, jersey.tvH || 0.085, tvColors, font, { ...tvOpts, up: new THREE.Vector3(-sx, 0, 0), minDot: 0.2 });
       } else if (jersey.tv === 'sleeve') {
-        // default: a finger's width above the cuff stripes, or 4 cm up a plain sleeve
-        const h = jersey.tvH || 0.08, sl = jersey.sleeve;
-        const cuff = sl?.stripes ? (sl.from || 0) + sl.stripes.reduce((a, [, w]) => a + w, 0) + 1.4 : 0;
-        this.lettering(sleeves, sleeveAt((jersey.tvUp ?? Math.max(4, cuff)) + h * 50, 0.28), num, h, tvColors, font, { ...tvOpts, minDot: 0.2 });
+        // default: a finger's width above the cuff stripes, or 2.8 cm up a plain sleeve
+        const h = jersey.tvH || 0.08;
+        sleeveTop = (jersey.tvUp ?? Math.max(2.8, cuff ? cuff + 1.4 : 0)) + h * 100;
+        this.lettering(sleeves, sleeveAt(sleeveTop - h * 50, 0.28), num, h, tvColors, font, { ...tvOpts, minDot: 0.2 });
       }
       if (jersey.shoulder) {
         // shoulder graphic (bolts, stars, UCLA bars, peaks); `at` picks where it sits on the rounded pad cap:
@@ -932,6 +934,10 @@ export class Player {
       if (jersey.swoosh !== false) {
         const col = jersey.swoosh || (luminance(jersey.base) > 0.55 ? (colors[0] || '#111111') : '#FFFFFF');
         const p = sh.clone().lerp(el, 0.02).add(new THREE.Vector3(0, 0.015, 0.01));
+        // clear of the cuff stripes, as far as the figures on the shoulder leave room
+        const over = jersey.swooshUp != null ? null : sleeveTop ? this.surface.sleevePoint((sleeveTop + 2.6) / 100, sx) : cuff ? this.surface.sleevePoint((cuff + 1.4) / 100, sx) : null;
+        if (over && sleeveTop) p.set(over.x, over.y, over.z);
+        else if (over) p.y = Math.min(p.y + 0.03, Math.max(p.y, over.y));
         const dir = new THREE.Vector3(sx * 0.9, jersey.swooshUp ?? (jersey.tv === 'sleeve' ? 0.95 : 0.35), 0.3).normalize();
         const hit = this.raycast(sleeves, p.clone().add(dir.clone().multiplyScalar(0.4)), dir.clone().negate());
         this.canvasDecal(sleeves, hit, 0.058, swooshCanvas(col, 192, { mirror: sx < 0 }), { style: 'embroidered', key: `sw${col}${sx}`, minDot: 0.2 });

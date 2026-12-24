@@ -25,35 +25,38 @@ MUSCLE, WEIGHT, HEIGHT = 0.95, 0.72, 0.72   # MakeHuman macro sliders (0..1)
 SHOULDER_IN = 0.024                    # each arm is set this much closer to the neck (m)
 RACE = {'african': 0.55, 'caucasian': 0.35, 'asian': 0.10}
 
-# Football build on top of the macros: thick neck and traps, deep chest,
-# big arms, thighs, glutes and calves. {s} = both sides.
+# The build of a receiver or tight end (1.95 m, about 105 kg) on top of the macros. Lengths and girths are set to those of
+# tall, lean, muscular men in the ANSUR II survey: the macros alone give long shins and forearms, a short neck and
+# bodybuilder's limbs. tools/measure_body.py prints them. {s} = both sides.
 EXTRA = [
-    ('neck/neck-scale-horiz-incr.target', 0.95),
-    ('neck/neck-scale-depth-incr.target', 0.7),
-    ('neck/neck-back-scale-depth-incr.target', 0.5),
-    ('neck/neck-scale-vert-decr.target', 0.35),
-    ('torso/torso-scale-horiz-incr.target', 0.12),
-    ('torso/torso-scale-depth-incr.target', 0.35),
-    ('torso/torso-vshape-incr.target', 0.45),
+    ('neck/neck-scale-vert-incr.target', 0.15),
+    ('armslegs/upperlegs-height-incr.target', 0.14),
+    ('armslegs/lowerlegs-height-decr.target', 0.73),
+    ('measure/measure-lowerarm-length-decr.target', 0.6),
+    ('measure/measure-upperarm-length-incr.target', 0.12),
+    ('measure/measure-wrist-circ-incr.target', 0.3),
+    ('hip/hip-scale-depth-incr.target', 0.12),
+    ('neck/neck-scale-horiz-incr.target', 0.5),
+    ('neck/neck-scale-depth-incr.target', 0.3),
+    ('neck/neck-back-scale-depth-incr.target', 0.4),
+    ('torso/torso-scale-depth-incr.target', 0.2),
+    ('torso/torso-vshape-incr.target', 0.3),
     ('torso/torso-muscle-pectoral-incr.target', 0.35),
-    ('torso/torso-muscle-dorsi-incr.target', 0.5),
-    ('bodyshapes/bodyshapes-elvs-man-trapezoid.target', 0.25),
+    ('torso/torso-muscle-dorsi-incr.target', 0.25),
     ('stomach/stomach-pregnant-decr.target', 0.4),
     ('stomach/stomach-tone-incr.target', 0.3),
     ('buttocks/buttocks-volume-incr.target', 0.45),
-    ('armslegs/{s}-upperarm-muscle-incr.target', 0.65),
-    ('armslegs/{s}-upperarm-scale-horiz-incr.target', 0.25),
-    ('armslegs/{s}-upperarm-scale-depth-incr.target', 0.4),
-    ('armslegs/{s}-lowerarm-muscle-incr.target', 0.9),
+    ('armslegs/{s}-upperarm-muscle-incr.target', 0.1),
+    ('armslegs/{s}-upperarm-scale-horiz-incr.target', 0.1),
+    ('armslegs/{s}-upperarm-scale-depth-incr.target', 0.15),
+    ('armslegs/{s}-lowerarm-muscle-incr.target', 0.6),
     ('armslegs/{s}-lowerarm-scale-horiz-incr.target', 0.45),
     ('armslegs/{s}-lowerarm-scale-depth-incr.target', 0.25),
-    ('armslegs/{s}-hand-scale-incr.target', 0.2),
-    ('armslegs/{s}-upperleg-muscle-incr.target', 0.45),
-    ('armslegs/{s}-upperleg-scale-horiz-incr.target', 0.3),
-    ('armslegs/{s}-upperleg-scale-depth-incr.target', 0.4),
-    ('armslegs/{s}-lowerleg-muscle-incr.target', 0.85),
-    ('armslegs/{s}-lowerleg-scale-horiz-incr.target', 0.3),
-    ('armslegs/{s}-lowerleg-scale-depth-incr.target', 0.35),
+    ('armslegs/{s}-upperleg-muscle-incr.target', 0.1),
+    ('armslegs/{s}-upperleg-scale-horiz-incr.target', 0.25),
+    ('armslegs/{s}-upperleg-scale-depth-incr.target', 0.1),
+    ('armslegs/{s}-lowerleg-scale-horiz-incr.target', 0.1),
+    ('armslegs/{s}-lowerleg-scale-depth-incr.target', 0.1),
 ]
 
 ARM_BONES = ('upperarm', 'lowerarm', 'wrist', 'finger', 'metacarpal')
@@ -112,6 +115,18 @@ def _load(mh):
     return V, np.array(UV), F, FU, G
 
 
+FACE_UP = 0.009                         # the macros give a long lower face: chin and mouth this much closer to the eyes (m)
+
+
+def _face(P, used, eye):
+    ear, chin = 0.05, P[787, 2]                        # 787: the point of the chin in the MakeHuman mesh
+    ss = lambda a, b, x: (lambda t: t * t * (3 - 2 * t))(np.clip((x - a) / (b - a), 0, 1))
+    Z = P[used, 2]
+    w = ss(eye[2] - 0.012, chin + 0.012, Z) * ss(chin - 0.055, chin - 0.008, Z)       # below the eyes, down to the throat
+    w *= 1 - ss(eye[1] + ear, eye[1] + ear + 0.06, P[used, 1])                         # the ears and the nape stay
+    P[used, 2] += FACE_UP * w
+
+
 def build_body(mh):
     V, UV, F, FU, G = _load(mh)
     is_body = [g == 'body' for g in G]
@@ -119,6 +134,8 @@ def build_body(mh):
     P = np.stack([V[:, 0], -V[:, 2], V[:, 1]], 1) * SCALE
     used = np.unique([i for f, b in zip(F, is_body) if b for i in f])
     P[:, 2] -= P[used, 2].min()
+    skel = json.load(open(os.path.join(mh, 'rigs/default.mhskel')))
+    _face(P, used, P[skel['joints'][skel['bones']['eye.L']['head']]].mean(0))
 
     bpy.ops.wm.read_factory_settings(use_empty=True)
     me = bpy.data.meshes.new('body')
@@ -126,7 +143,6 @@ def build_body(mh):
     ob = bpy.data.objects.new('Body', me)
     bpy.context.collection.objects.link(ob)
 
-    skel = json.load(open(os.path.join(mh, 'rigs/default.mhskel')))
     weights = json.load(open(os.path.join(mh, 'rigs/default_weights.mhw')))['weights']
     joint = lambda n: Vector(P[skel['joints'][n]].mean(0))
     ad = bpy.data.armatures.new('Rig'); rig = bpy.data.objects.new('Rig', ad)
@@ -203,10 +219,10 @@ def _pose(rig):
 
     # ── pelvis: hips pushed toward the standing (right, -x) leg and tipped up on that side,
     # turned a touch; the spine takes it back out so the rib cage is level
-    turn('root', Y, 3.2)                 # raises the -x hip
+    turn('root', Y, 1.4)                 # raises the -x hip
     turn('root', Z, -4)
     for b, k in (('spine05', 0.35), ('spine04', 0.4), ('spine03', 0.25)):
-        turn(b, Y, -3.2 * k); turn(b, Z, 4 * k)
+        turn(b, Y, -1.4 * k); turn(b, Z, 4 * k)
     # chest up and proud: extend through the upper spine, then level the neck and head again
     turn('spine03', X, -1.5); turn('spine02', X, -3.0)
     turn('neck01', X, 3.0); turn('head', X, 3.0)
@@ -222,8 +238,8 @@ def _pose(rig):
     hipz = {s: pbs[f'upperleg01.{s}'].head.copy() for s in 'LR'}
     ank0 = {s: pbs[f'foot.{s}'].head.copy() for s in 'LR'}
     legs = {   # ankle x, ankle y offset, toe-out in degrees, knee bend slack (m the ankle comes up toward the hip)
-        'R': dict(x=-0.185, y=0.022, toe=11, up=0.004),
-        'L': dict(x=0.202, y=-0.045, toe=19, up=0.004),
+        'R': dict(x=-0.13, y=0.06, toe=10, up=0.004),
+        'L': dict(x=0.182, y=0.012, toe=22, up=0.004),
     }
     zmin = min(rest_foot[s][1].z for s in 'LR')
     # the highest ankle height both legs can reach with a soft knee in the free leg
@@ -233,7 +249,7 @@ def _pose(rig):
         L = legs[s]; h = hipz[s]
         dx, dy = L['x'] - h.x, ya[s] - h.y
         return h.z - math.sqrt((lens[s] * stretch) ** 2 - dx * dx - dy * dy)
-    za = ank_z('R', 0.9965)
+    za = ank_z('R', 0.998)
     for s, sx in (('L', 1), ('R', -1)):
         L = legs[s]
         T = Vector((L['x'], ya[s], za))
@@ -263,8 +279,8 @@ def _pose(rig):
         upd()
 
     # ── arms: hanging clear of the body, elbows soft, a little different each side
-    arms = {'L': dict(up=(0.27, 0.05, -1), low=(0.085, -0.40, -1), wr=(0.0, -0.30, -1), palm=0.30),
-            'R': dict(up=(0.29, 0.08, -1), low=(0.10, -0.52, -1), wr=(0.02, -0.42, -1), palm=0.22)}
+    arms = {'L': dict(up=(0.275, 0.1, -1), low=(0.065, -0.28, -1), wr=(0.0, -0.2, -1), palm=0.3),
+            'R': dict(up=(0.295, 0.12, -1), low=(0.075, -0.36, -1), wr=(0.01, -0.28, -1), palm=0.22)}
     for s, sx in (('L', 1), ('R', -1)):
         A = arms[s]
         m = lambda d: (d[0] * sx, d[1], d[2])

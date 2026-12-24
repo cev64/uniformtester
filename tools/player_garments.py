@@ -107,7 +107,7 @@ def shoulder_pads(R, noarm, body):
     back = foot(0.172, b_lo) * (Y >= -0.02)
     t = 0.015 * front + 0.015 * back
     # over the shoulders the plates join in the deck
-    t = np.maximum(t, (0.011 + 0.010 * ss(0.13, 0.2, ax)) * ss(SHZ + 0.02, SHZ + 0.05, Z) * (1 - ss(0.225, 0.275, ax)))
+    t = np.maximum(t, (0.011 + 0.016 * ss(0.10, 0.19, ax)) * ss(SHZ + 0.02, SHZ + 0.05, Z) * (1 - ss(0.225, 0.275, ax)))
     # the plates thin out toward the neck opening, so the collar lies on a smooth slope
     r = np.sqrt(X ** 2 + (Y + 0.004) ** 2)
     n = (1 - ss(0.085, 0.165, r)) * ss(SHZ + 0.0, SHZ + 0.05, Z)
@@ -123,8 +123,8 @@ def shoulder_pads(R, noarm, body):
     # epaulet caps: a flattened shell over the deltoid, tilted down and out
     cap = None
     for s in (1, -1):
-        c = np.array([s * (SHX + 0.002), -0.014, SHZ - 0.002])
-        tilt = math.radians(22) * s
+        c = np.array([s * (SHX + 0.002), -0.014, SHZ + 0.007])
+        tilt = math.radians(10) * s
         dx, dy, dz = X - c[0], Y - c[1], Z - c[2]
         lx = dx * math.cos(tilt) - dz * math.sin(tilt)       # along the deck
         lz = dx * math.sin(tilt) + dz * math.cos(tilt)       # up from it
@@ -255,8 +255,8 @@ def neckline(R, field):
     """Half of the neckline (left side, x >= 0), from the point of the V to the centre back: the collar's
     inner edge, its outer edge (offset COLLAR_W over the cloth surface, mitred at the V) and directions."""
     Z = R.SHZ - 1.6118
-    ctl = np.array([[0.0, -0.185, 1.654], [0.0330, -0.155, 1.688], [0.0625, -0.116, 1.718], [0.0835, -0.068, 1.742],
-                    [0.0915, -0.022, 1.752], [0.0815, 0.024, 1.758], [0.050, 0.050, 1.757], [0.0, 0.058, 1.755]]) + [0, 0, Z]
+    ctl = np.array([[0.0, -0.185, 1.654], [0.0330, -0.155, 1.688], [0.0625, -0.116, 1.718], [0.0865, -0.068, 1.742],
+                    [0.0975, -0.020, 1.752], [0.0885, 0.031, 1.758], [0.054, 0.060, 1.757], [0.0, 0.068, 1.755]]) + [0, 0, Z]
     # mirror past both ends so the curve meets the centre line square at the back
     full = np.concatenate([ctl, (ctl * [-1, 1, 1])[-2:-3:-1]])
     c = catmull_rom(full, 40)[:40 * 7 + 1]
@@ -287,7 +287,7 @@ def surf_dirs(c, field):
 
 # ─── jersey ───────────────────────────────────────────────────────────
 GUSSET = 13                      # columns of the sleeve, each way from the middle of the underarm, that lie folded under the arm
-SLEEVE_LEN = 0.094               # shoulder joint -> sleeve hem along the arm
+SLEEVE_LEN = 0.074               # shoulder joint -> sleeve hem along the arm
 SLEEVE_GAP = 0.0062              # the hem's distance from the arm
 
 def lerp(a, b, t):
@@ -426,11 +426,12 @@ def collar_outer(C):
 
 
 class Waist:
-    """top edge of the pants: a plane tipped with the hips, a little lower at the front"""
+    """top edge of the pants: a plane tipped with the hips, a little lower at the back,
+    where it would otherwise ride on the shelf over the seat"""
     def __init__(self, R):
-        self.z0 = (R.HIP['L'][2] + R.HIP['R'][2]) / 2 + 0.032
+        self.z0 = (R.HIP['L'][2] + R.HIP['R'][2]) / 2 + 0.062
         self.sx = (R.HIP['L'][2] - R.HIP['R'][2]) / (R.HIP['L'][0] - R.HIP['R'][0]) * 0.8
-        self.sy = 0.075
+        self.sy = -0.05
 
     def z(self, x, y):
         return self.z0 + self.sx * x + self.sy * (y - YC)
@@ -446,7 +447,7 @@ def jersey_drape(R, P, hull, col, body, waist, pants_field, log=print):
         # below the pads only the vertical threads pull: the jersey hangs from the plates to the waist
         ring = kind_low[a] & kind_low[b] & (rowof[a] == rowof[b])
         k = ss(z_pl - 0.05, z_pl + 0.05, V[a, 2])
-        return np.where(ring, 0.10 + 0.9 * k, 1.0)
+        return np.where(ring, 0.35 + 0.65 * k, 1.0)
     pins0 = np.concatenate([P.neck, P.low[0]])
     hems = np.concatenate([P.sleeve['L'][-1], P.sleeve['R'][-1]])
     W = pc.shrinkwrap(V, P.Q, hull, 0.004, iters=220, fixed=np.concatenate([pins0, hems]), edge_w=ew)
@@ -482,12 +483,12 @@ def jersey_drape(R, P, hull, col, body, waist, pants_field, log=print):
     # tucked in by hand: uneven slack round the waist, and more cloth than the band has room for, so it gathers
     th_ = np.arctan2(W[:, 0], -(W[:, 1] - YC))
     uneven = 0.40 * np.sin(3 * th_ + 0.6) + 0.34 * np.sin(5 * th_ + 2.1) + 0.30 * np.sin(8 * th_ + 4.0) + 0.24 * np.sin(13 * th_ + 1.0) + 0.28 * (np.abs(np.sin(th_)) - 0.45)
-    uneven = uneven + 1.3 * np.exp(-((np.pi - np.abs(th_)) / 0.75) ** 2)            # the seat pulls the band down, the shirt stays
+    uneven = uneven + 0.3 * np.exp(-((np.pi - np.abs(th_)) / 0.75) ** 2)            # the seat pulls the band down, the shirt stays
     def tuck(W_, idx_, rw, un):
         r = (rw[idx_[:, 0]] + rw[idx_[:, 1]]) / 2; u = (un[idx_[:, 0]] + un[idx_[:, 1]]) / 2
         dv = W_[idx_[:, 0]] - W_[idx_[:, 1]]; f = (dv[:, 2] / np.maximum(np.linalg.norm(dv, axis=1), 1e-9)) ** 2
         near = 1 - ss(9, 22, r)
-        return 1 + near * (f * 0.03 * u + (1 - f) * 0.045)
+        return 1 + near * (f * 0.03 * u + (1 - f) * 0.020)
     rest = rest * tuck(W, idx, rows, uneven)
     # the turned hem of the sleeves is double: it keeps its shape
     hemk = np.zeros(P.n)
@@ -520,6 +521,25 @@ def jersey_drape(R, P, hull, col, body, waist, pants_field, log=print):
     return dict(W=W, X1=X1, NQ=NQ, par=par, X3=X3, W2=W2, outer=outer, ledge=ledge, hem=hem, slv=slv, z_pl=z_pl)
 
 
+def hang_back(P, X, row, par, pants_f, waist):
+    """behind, the shirt hangs in a nearly straight line from the shoulder blades to the band and stands clear of the small
+    of the back; the solver lets it follow the spine and then piles the slack up in a ledge on the shelf over the seat"""
+    RIM, TOP = 3.0, 30.0                                                            # rows of the cloth: the lowest edge, and where the drape is left alone
+    xs = np.linspace(-0.18, 0.18, 37); rear = X[:, 1] > YC; ker = np.hanning(11)[1:-1]; ker /= ker.sum()
+    even = lambda a: np.convolve(np.pad(a, 4, mode='edge'), ker, 'valid'); f = lambda a: np.interp(X[:, 0], xs, even(a))
+    q = np.stack([xs, np.full(37, YC + 0.25), np.zeros(37)], 1); q[:, 2] = waist.z(xs, YC + 0.12) - 0.018; rim = q[:, 2].copy()
+    for _ in range(60):                                                             # the pants at the band, seen from behind
+        q[:, 1] -= 0.8 * (pants_f.grad(q)[0] - 0.0070)
+    at = rear & (np.abs(row - TOP) < 0.8); top = np.array([np.median(X[at & (np.abs(X[:, 0] - x) < 0.012)], 0) for x in xs])
+    turn = np.full(P.n, 99.0); turn[P.low.ravel()] = np.tile(np.minimum(np.arange(P.NC), P.NC - np.arange(P.NC)), P.JA + 1)
+    turn = turn[par].mean(1)                                                        # columns from the centre back; the mesh side panel starts at 22
+    t = np.clip((row - RIM) / (TOP - RIM), 0, 1); z = f(rim) + (f(top[:, 2]) - f(rim)) * t + 0.004 * np.clip(RIM - row, 0, 3)
+    y = f(q[:, 1]) + (f(top[:, 1]) - f(q[:, 1])) * t - 0.030 * t * (1 - t)
+    w = rear * (1 - ss(TOP - 9, TOP + 1, row)) * (1 - ss(12, 20, turn))
+    X = X.copy(); X[:, 1] += (y - X[:, 1]) * w; X[:, 2] += (z - X[:, 2]) * w
+    return X
+
+
 def jersey_base(P, jersey, R, col, noarm, pads, pants_f, waist):
     """the drape evened out into the surface the folds are put on"""
     NQ, par = jersey['NQ'], jersey['par']; X = jersey['X3']
@@ -528,6 +548,7 @@ def jersey_base(P, jersey, R, col, noarm, pads, pants_f, waist):
     row = np.full(P.n, 99.0); row[P.low.ravel()] = np.repeat(np.arange(P.JA + 1), P.NC); row = row[par].mean(1)
     free = (row > 4.2) & (row < 17)
     X = np.where(free[:, None], pc.smooth(X, NQ, 2, 0.5, fixed=np.where(~free)[0]), X)
+    X = hang_back(P, X, row, par, pants_f, waist)
     rad = X - [0, YC, 0]; rad[:, 2] = 0; rad /= np.linalg.norm(rad, axis=1, keepdims=True)
     X = X - rad * (0.007 * (1 - ss(3.2, 4.6, row)))[:, None]
     ribs = noarm.with_data(np.minimum(noarm.d, pads.d))
@@ -558,8 +579,6 @@ def fair_underarm(P, X, NQ, par, R, col, ribs, pants, waist):
     w = np.maximum(w, 0.42 * (1 - ss(0.30, 0.62, ang)) * ss(3.0, 6.0, lo) * (1 - ss(30, 46, lo)))
     X = X.copy(); cnt = np.maximum(np.diff(ptr), 1)[:, None]
     avg = lambda a: np.stack([np.bincount(row, a[adj, k], len(X)) for k in range(3)], 1) / cnt
-    # the seat dips behind, and the shirt hangs down over the band there instead of riding up with it
-    X[:, 2] -= 0.020 * ss(2.5, 5, lo) * (1 - ss(12, 34, lo)) * (1 - ss(0.03, 0.125, np.abs(X[:, 0]))) * (X[:, 1] > YC)
     seat = (lo > 3) & (lo < 34) & (X[:, 1] > YC) & (np.abs(X[:, 0]) < 0.16)
     # the solver leaves a lip of doubled cloth right below the arm: that patch is relaxed until it lies flat
     # on the ribs, and the arm (which holds the lip up) rests against it
@@ -598,7 +617,7 @@ def _ease(W, idx, sl, R, z_pl, extra=0.0):
     axis = np.where((s > 0)[:, None], R.ARM['L'], np.where((s < 0)[:, None], R.ARM['R'], [0, 0, 1.0]))
     f = np.einsum('ij,ij->i', dv, axis) ** 2
     t = 1 - ss(z_pl - 0.10, z_pl + 0.02, m[:, 2])
-    ev = 0.006 + (0.04 + extra) * t; eh = 0.008 + (0.016 + extra) * t
+    ev = 0.006 + (0.018 + extra) * t; eh = 0.005 + (0.004 + extra) * t
     ev = np.where(s != 0, 0.080 + extra, ev); eh = np.where(s != 0, 0.004 + extra, eh)
     return 1 + ev * f + eh * (1 - f)
 
@@ -615,10 +634,10 @@ def _mask(n, *off):
 # the back of the calf from the knee-ankle line. A big lean calf: fullest a third of the way down, the outer head
 # higher than the inner, a straight shin, and a steady taper into the Achilles tendon.
 LEG_T = [0.00, 0.08, 0.15, 0.22, 0.28, 0.34, 0.40, 0.46, 0.52, 0.58, 0.64, 0.70, 0.76, 0.82, 0.87, 0.92, 1.00]
-LEG_IN = [60, 53, 52, 55, 58, 61, 61.5, 59, 54, 48, 42.5, 37.5, 33.5, 31, 30, 31, 33]
-LEG_OUT = [62, 71, 80, 85, 87, 86, 82.5, 77, 71, 65.5, 60.5, 56, 53, 51, 50.5, 50, 45]
-LEG_SHIN = [59, 57, 55, 53, 51, 49, 47, 45, 43, 41, 39, 37, 35.5, 35, 36, 40, 60]
-LEG_CALF = [81, 95, 106, 114, 118, 119, 116, 109, 99, 88.5, 79, 71, 65, 60.5, 58, 57, 58]
+LEG_IN = [58, 50, 46.5, 47.5, 50, 52, 52.5, 50.5, 46, 41, 36.5, 32.5, 30, 28.5, 28, 29.5, 33]
+LEG_OUT = [60, 63, 67, 71, 73.5, 73.5, 70.5, 66, 61, 56, 51.5, 48, 46, 45.5, 46, 47, 45]
+LEG_SHIN = [57, 54, 50.5, 47.5, 45, 43, 41, 39, 37, 35.5, 34, 32.5, 32, 32.5, 34.5, 39, 60]
+LEG_CALF = [77, 82, 90, 97.5, 102, 102.5, 99.5, 93, 84.5, 75.5, 67.5, 61, 57, 54.5, 53.5, 53.5, 58]
 
 
 def leg_frame(R, s):
@@ -648,7 +667,7 @@ def shape_legs(B):
     return B
 
 
-PANTS_HEM = 0.045                # below the knee joint, along the shin
+PANTS_HEM = -0.006                # below the knee joint, along the shin
 
 
 def leg_pads(R, body):
@@ -667,7 +686,7 @@ def leg_pads(R, body):
             return th * (1 - ss(1 - e, 1 + e * 0.5, q)) * (fr > 0) * (X * sg > 0.0)
         TH = R.THIGH[s]
         t = np.maximum(t, pad(lerp(R.HIP[s], R.KNEE[s], 0.53), TH, 0.36, 0.060, 0.084, 0.0060, 0.09))
-        t = np.maximum(t, pad(R.KNEE[s] + TH * 0.002, unit(TH + R.SHIN[s]), 0.10, 0.050, 0.060, 0.0050, 0.10))
+        t = np.maximum(t, pad(R.KNEE[s] - TH * 0.036, unit(TH + R.SHIN[s]), 0.10, 0.050, 0.060, 0.0050, 0.10))
     return body.with_data(np.minimum(body.d, base.d - t))
 
 

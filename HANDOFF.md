@@ -15,7 +15,10 @@ where they disagree with this file, this file wins.
 
 ## 2. State
 
-Latest round: realism of the player and the cloth. Sculpted arms and hands, new skin maps, eyes and lids; pinhole knit,
+Latest round: proportions, against body-survey data and photos of players on the field. Longer neck, lower shoulders
+and knees, a higher jersey hem, shorter forearms, slimmer arms and calves, a flat pad deck, short sleeves, pants that end higher, an upright
+stance with the weight over the feet, and a helmet worn level, clear of the collar.
+Before that: realism of the player and the cloth. Sculpted arms and hands, new skin maps, eyes and lids; pinhole knit,
 mesh side panels, thread and stitched layered numbers; solved folds with a fold map (`folds.webp`); new gloves, cleats and
 wristbands; a harder key with a soft shadow, a rebuilt helmet lining and facemask. The whole model was rebuilt.
 Before that: digits, names, wordmarks, patches and collars of every team checked against photos; collars
@@ -71,6 +74,9 @@ Superseded from earlier rounds: the "accepted" helmet and player, the turf, the 
   each other. The part of the sock in the shoe is cut at a share of the sock's rows (`S['rows']`); a fixed row once swallowed
   the Chiefs' stripes, so after touching socks look at KC, CLE and CHI.
 - **The arms are sculpted, the wristband is fitted to the plain arm**: `skin()` presses the skin in under the band.
+- **Proportions**: the weights are `EXTRA` in `player_body.py`; `python3 tools/measure_body.py <cache>` prints the body next to
+  the survey's figures. How the helmet sits is `WEAR` in `helmet.js`; the cup and straps stay on the chin (`toChin`).
+  Sleeves can't get much shorter than `SLEEVE_LEN`: the cuff stripes, the swoosh and the shoulder number need the room.
 - `simplify_player.mjs` locks borders that must stay whole; if an edge comes out nicked, look there first.
 - The Browns 1946, Packers and most throwbacks have their own digit sets: check `font` before changing a team's digits.
 

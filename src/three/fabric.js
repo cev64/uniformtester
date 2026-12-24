@@ -534,6 +534,9 @@ uniform vec2 uCm; uniform vec2 uTile;
 uniform float uMicro; uniform float uCavity; uniform float uAO; uniform float uSmooth; uniform float uSmoothGloss; uniform float uPerfRough; uniform vec2 uShade; uniform float uUneven; uniform float uMean; uniform float uPitch; uniform float uThread;`)
       .replace('#include <lights_physical_pars_fragment>', DIFFUSE)
       .replace('#include <lights_fragment_begin>', SHADED)
+      // at the edge of a fold a sliver of the far side shows while its smooth normal still faces us: turning that one
+      // round lights it from nowhere, as a row of bright specks
+      .replace('#include <normal_fragment_begin>', THREE.ShaderChunk.normal_fragment_begin.replace('gl_FrontFacing ?', '( gl_FrontFacing || dot( vNormal, vViewPosition ) > - 0.15 * length( vViewPosition ) ) ?'))
       .replace('#include <normal_fragment_maps>', FRAG_MAPS);
     if (!fold) return;
     shader.vertexShader = shader.vertexShader.replace('#include <common>', `#include <common>\nvarying vec2 vFold; ${fold === 'decal' ? 'attribute vec2 fold;' : 'uniform vec4 uFoldRect;'}`)

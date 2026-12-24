@@ -692,6 +692,25 @@ const DRAWN = {
 // The file's geometry (quantised, with a transform per mesh) as plain floats in
 // metres, merged into one mesh per material. Facemasks and the rear port stay on
 // their own, they are switched on and off.
+// How the helmet is worn. It was modelled tipped back on the head; on a player it sits level: the front edge stays a
+// finger above the brows, the crown stands well over the eyes and the back edge clears the collar. The shell with
+// everything on it turns about its front edge; the chin cup stays on the chin and the straps stretch between the two.
+const WEAR = { pitch: 9, pivot: [0.033, 0.13], shift: [0, 0.006], chin: 0.009 };   // degrees; [up, forward] and up in metres
+const WORN = (() => {
+  const [y, z] = WEAR.pivot, [dy, dz] = WEAR.shift;
+  return new THREE.Matrix4().makeTranslation(0, y + dy, z + dz).multiply(new THREE.Matrix4().makeRotationX((WEAR.pitch * Math.PI) / 180)).multiply(new THREE.Matrix4().makeTranslation(0, -y, -z));
+})();
+// moves the chin cup and the near end of the straps to the chin, in the helmet's own space
+function toChin(P, N) {
+  const back = WORN.clone().invert(), p = new THREE.Vector3(), q = new THREE.Vector3(), n = new THREE.Vector3(), m = new THREE.Vector3();
+  for (let i = 0; i < P.length; i += 3) {
+    const w = 1 - THREE.MathUtils.smoothstep(Math.abs(P[i]), 0.05, 0.1); if (!w) continue;
+    q.copy(p.fromArray(P, i)); q.y += WEAR.chin; q.applyMatrix4(back);
+    m.copy(n.fromArray(N, i)).transformDirection(back);
+    p.lerp(q, w).toArray(P, i); n.lerp(m, w).normalize().toArray(N, i);
+  }
+}
+
 function assemble(root) {
   root.updateMatrixWorld(true);
   const v = new THREE.Vector3(), sets = new Map();
@@ -709,6 +728,7 @@ function assemble(root) {
       if (uv) { U[i * 2] = uv.getX(i); U[i * 2 + 1] = uv.getY(i); }
       O[i] = color.getX(i);
     }
+    if (['cup', 'cuppad', 'strap'].includes(key)) toChin(P, N);
     const f = new THREE.BufferGeometry();
     f.setAttribute('position', new THREE.BufferAttribute(P, 3));
     f.setAttribute('normal', new THREE.BufferAttribute(N, 3));
@@ -795,6 +815,11 @@ export class Helmet {
       this.loaded = true;
       if (this.pending) return this.set(...this.pending);
     });
+  }
+
+  // put it on a head: x, y, z = the head's centre at eye level
+  wear(x, y, z) {
+    new THREE.Matrix4().makeTranslation(x, y, z).multiply(WORN).decompose(this.group.position, this.group.quaternion, this.group.scale);
   }
 
   clear() {

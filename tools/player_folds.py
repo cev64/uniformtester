@@ -91,6 +91,8 @@ def jersey_excess(R, yc, z_waist, sleeve):
         L.append(((1 - side) * ss(.03, .07, up) * (1 - ss(.09, .20, up)) * np.clip(.040 + .06 * v1, 0, .16), (-.75 * e * np.clip(c / .12, 0, 1), one)))
         # taken in by the band: upright folds, in clusters, and tight gathers right above it
         L.append((np.clip(.05 + .05 * v2, 0, .18) * (1 - ss(.02, .20, up)) * ss(-.03, .0, up) + .07 * (1 - ss(.01, .05, up)), (one, .25 * v4)))
+        # behind, the shirt lies on the shelf over the seat: gathered there as well, it would roll up into ragged lobes
+        calm = 1 - .88 * ~front * (1 - ss(.15, .21, c)) * (1 - ss(.10, .17, up)); L = [(q * calm, d) for q, d in L]
         # out of the armpits: slack across the lines that run from there to the number, the shoulder blade and down the side
         for ca, cz, fr in ((.205, z_arm - .012, front), (.330, z_arm - .014, ~front)):
             da, dz = (ca - s if ca < .267 else s - ca), z - cz; r = np.hypot(da, dz) + 1e-6; th = np.arctan2(dz, da)
@@ -202,6 +204,9 @@ def fold_jersey(JP, X, row, NQ, par, R, yc, gusset, waist, col, body, pants_f, l
     # on the sleeves the cloth may stand up but not slide far, least of all by the armpit: the stripes have to stay straight
     B, Q = lv[2][:2]; N = pc.normals(B, Q); out = N * np.einsum('ij,ij->i', Y - B, N)[:, None]; w = ss(0, .15, np.abs(sl[2]))[:, None]
     Y = np.where(w > 0, B + out + (Y - B - out) * (1 - .85 * w), Y); w = w * each(lv, pit)[2][:, None]
+    # behind, the solver lets the shirt sink into the small of the back and sag onto the band: hold it near the line it hangs in
+    up = B[:, 2] - waist.z(B[:, 0], B[:, 1]); a = np.abs(np.arctan2(B[:, 0], -(B[:, 1] - yc)))
+    Y = Y + (B - Y) * (.7 * ss(1.95, 2.45, a) * (1 - ss(.08, .19, up)))[:, None]
     return dict(X=B * w + Y * (1 - w), Q=Q)
 
 
