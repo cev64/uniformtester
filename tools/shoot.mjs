@@ -30,10 +30,10 @@ function loadPlaywright() {
 const freePort = () => new Promise((r) => { const s = net.createServer(); s.listen(0, () => { const p = s.address().port; s.close(() => r(p)); }); });
 
 const VIEWS = {
-  front: { theta: 0, phi: 1.43, r: 5.3, target: [0, 0.98, 0] },
+  front: { theta: 0, phi: 1.5, r: 5.3, target: [0, 0.98, 0] },
   three: { theta: 0.62, phi: 1.36, r: 5.3, target: [0, 0.98, 0] },
-  side: { theta: Math.PI / 2, phi: 1.43, r: 5.3, target: [0, 0.98, 0] },
-  back: { theta: Math.PI, phi: 1.43, r: 5.3, target: [0, 0.98, 0] },
+  side: { theta: Math.PI / 2, phi: 1.5, r: 5.3, target: [0, 0.98, 0] },
+  back: { theta: Math.PI, phi: 1.5, r: 5.3, target: [0, 0.98, 0] },
   helmet: { theta: 0.75, phi: 1.45, r: 1.25, target: [0, 1.72, 0] },
   // centred forward of the shell so the facemask stays in frame
   helmetside: { theta: Math.PI / 2, phi: 1.5, r: 1.25, target: [0, 1.73, 0.1] },
@@ -44,6 +44,11 @@ const VIEWS = {
   helmettop: { theta: 0, phi: 0.02, r: 1.0, target: [0, 1.76, 0.02] },
   chest: { theta: 0.2, phi: 1.5, r: 2.0, target: [0, 1.35, 0] },
   backtop: { theta: Math.PI, phi: 1.5, r: 2.0, target: [0, 1.35, 0] },
+  neckside: { theta: Math.PI / 2, phi: 1.5, r: 1.8, target: [0, 1.68, 0] },
+  neckback: { theta: Math.PI, phi: 1.5, r: 1.8, target: [0, 1.68, 0] },
+  neckfront: { theta: 0, phi: 1.5, r: 1.8, target: [0, 1.68, 0] },
+  hemback: { theta: Math.PI, phi: 1.5, r: 1.8, target: [0, 1.12, 0] },
+  hemside: { theta: 2.2, phi: 1.5, r: 1.8, target: [0, 1.12, 0] },
   shoulder: { theta: 1.1, phi: 1.2, r: 1.6, target: [0.15, 1.45, 0] },
   pants: { theta: 0.5, phi: 1.5, r: 2.4, target: [0, 0.75, 0] },
   feet: { theta: 0.7, phi: 1.3, r: 1.5, target: [0, 0.2, 0] },
@@ -83,6 +88,8 @@ const VIEWS = {
   legside: { theta: Math.PI / 2, phi: 1.5, r: 1.5, target: [0.1, 0.33, 0] },
   legback: { theta: Math.PI, phi: 1.5, r: 1.5, target: [0, 0.33, 0] },
   neckfront: { theta: 0, phi: 1.45, r: 1.0, target: [0, 1.5, 0] },
+  hemback: { theta: Math.PI, phi: 1.5, r: 1.8, target: [0, 1.12, 0] },
+  hemside: { theta: 2.2, phi: 1.5, r: 1.8, target: [0, 1.12, 0] },
   armpitR: { theta: -0.75, phi: 1.45, r: 0.9, target: [-0.2, 1.38, 0.05] },
   armpitL: { theta: 0.75, phi: 1.45, r: 0.9, target: [0.2, 1.38, 0.05] },
   armpitbackR: { theta: Math.PI + 0.75, phi: 1.45, r: 0.9, target: [-0.2, 1.38, 0] },

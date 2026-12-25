@@ -236,6 +236,7 @@ MAKEHUMAN_DATA=<dir>/makehuman/data npm run build:model
 Helpers that are not part of that script:
 
 - `tools/player_{body,garments,cloth,folds,parts}.py`: the stages of `build_player.py`.
+- `tools/measure_body.py <cache>`: prints the body's measurements next to survey data.
 - `tools/cleat.py`: the Nike Vapor-style football cleat (upper, sole plate,
   studs, tongue, laces); `tools/glove.py`: the receiver gloves. Imported by
   `build_player.py`.

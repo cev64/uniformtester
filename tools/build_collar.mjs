@@ -66,9 +66,14 @@ const allCloth = triangles('jersey', (p) => p[1] > 1.5 && Math.abs(p[0]) < 0.19)
 const key = (p) => p.map((v) => Math.round(v * 2e4)).join(), edges = new Map();
 for (const t of cloth) for (let k = 0; k < 3; k++) { const id = [key(t.p[k]), key(t.p[(k + 1) % 3])].sort().join('|'); edges.set(id, (edges.get(id) || 0) + 1); }
 
+const CURL = 0.003;
 const rimPts = new Set(); for (const [id, n] of edges) if (n === 1) id.split('|').forEach((k) => rimPts.add(k));
+// The last millimetres of the cloth curl in round the edge of the hole. The band spans that curl, it doesn't follow it.
+const rimAt = [...rimPts].map((k) => k.split(',').map((v) => v / 2e4)).filter((p) => p[1] > 1.55);
+const lie = cloth.filter((t) => { const m = mul(add(add(t.p[0], t.p[1]), t.p[2]), 1 / 3); return !rimAt.some((p) => len(sub(p, m)) < CURL); });
+const lieRim = new Set(); { const e = new Map(); for (const t of lie) for (let k = 0; k < 3; k++) { const id = [key(t.p[k]), key(t.p[(k + 1) % 3])].sort().join('|'); e.set(id, (e.get(id) || 0) + 1); } edges.clear(); for (const [id, n] of e) { edges.set(id, n); if (n === 1) id.split('|').forEach((k) => lieRim.add(k)); } }
 const CELL = 0.01, cells = new Map(), cellOf = (v) => Math.floor(v / CELL);
-for (const t of cloth) for (let x = cellOf(t.lo[0]); x <= cellOf(t.hi[0]); x++) for (let y = cellOf(t.lo[1]); y <= cellOf(t.hi[1]); y++) for (let z = cellOf(t.lo[2]); z <= cellOf(t.hi[2]); z++) {
+for (const t of lie) for (let x = cellOf(t.lo[0]); x <= cellOf(t.hi[0]); x++) for (let y = cellOf(t.lo[1]); y <= cellOf(t.hi[1]); y++) for (let z = cellOf(t.lo[2]); z <= cellOf(t.hi[2]); z++) {
   const id = `${x},${y},${z}`; if (!cells.has(id)) cells.set(id, []); cells.get(id).push(t);
 }
 function around(p) {                                            // the triangles that can hold the nearest point
@@ -78,7 +83,7 @@ function around(p) {                                            // the triangles
     for (let i = -r; i <= r; i++) for (let j = -r; j <= r; j++) for (let k = -r; k <= r; k++) for (const t of cells.get(`${x + i},${y + j},${z + k}`) || []) S.add(t);
     if (S.size) return S;
   }
-  return cloth;
+  return lie;
 }
 
 // nearest point of the cloth: { q, n: smooth normal, h: height over it, free: past an open edge }
@@ -105,7 +110,7 @@ function nearest(p) {
       const zero = [0, 1, 2].filter((k) => B3[k] < 1e-6);
       let free = false;                                         // on the rim, and pulling away from it sideways
       for (const k of zero) { const e = [key(t.p[(k + 1) % 3]), key(t.p[(k + 2) % 3])].sort().join('|'); if (edges.get(e) === 1) free = true; }
-      if (zero.length === 2) { if (rimPts.has(key(t.p[[0, 1, 2].find((k) => !zero.includes(k))]))) free = true; }
+      if (zero.length === 2) { if (lieRim.has(key(t.p[[0, 1, 2].find((k) => !zero.includes(k))]))) free = true; }
       r = { q, n: unit(add(add(mul(t.n[0], u), t.n[1], v), t.n[2], w)), free };
     }
   }
@@ -128,7 +133,30 @@ function above(p, n) {
 
 // ─── the neckline ─────────────────────────────────────────────────────
 // Left half of the neck edge from the point of the V to the centre back, and a point 1.6 cm out from it across the
-// band: where a taut collar runs over the pads and round the neck of this player.
+// band: where a taut collar runs over the pads and round the neck. It was drawn on a player whose neck hole was
+// HOLE, and moves with the neck hole of this one: [distance from the axis, height] every 15 degrees, front to back.
+const HOLE = [
+  [0.1356, 1.6076], [0.1299, 1.6230], [0.1139, 1.6506], [0.1008, 1.6730], [0.0977, 1.6910], [0.1019, 1.7067], [0.1083, 1.7221],
+  [0.1148, 1.7311], [0.1171, 1.7304], [0.1127, 1.7228], [0.1016, 1.7167], [0.0919, 1.7137], [0.0880, 1.7126],
+];
+const AX = 0.03, NH = 13;
+function neckHole() {
+  const q = [...rimPts].map((k) => k.split(',').map((v) => v / 2e4)).filter((p) => p[1] > 1.5 && Math.hypot(p[0], p[2] - AX) < 0.17).map(([x, y, z]) => [Math.atan2(Math.abs(x), z - AX), Math.hypot(x, z - AX), y]);
+  return Array.from({ length: NH }, (_, i) => {                 // a line fitted to the rim either side of the angle
+    const a = (i / (NH - 1)) * Math.PI, near = q.filter((p) => Math.abs(p[0] - a) < 0.16), mid = [1, 2].map((c) => near.map((p) => p[c]).sort((x, y) => x - y)[near.length >> 1]);
+    // (loose edges elsewhere in the cloth lie well off the rim)
+    const w = q.map((p) => (Math.hypot(p[1] - mid[0], p[2] - mid[1]) < 0.02 ? Math.exp(-(((p[0] - a) / 0.1) ** 2)) : 0)), W = w.reduce((x, y) => x + y, 0), m = q.reduce((x, p, k) => x + p[0] * w[k], 0) / W;
+    return [1, 2].map((c) => { const v = q.reduce((x, p, k) => x + p[c] * w[k], 0) / W; let n = 0, d = 1e-9; q.forEach((p, k) => { n += w[k] * (p[0] - m) * (p[c] - v); d += w[k] * (p[0] - m) ** 2; }); return +(v + (n / d) * (a - m)).toFixed(4); });
+  });
+}
+const here = neckHole(), shift = here.map((h, i) => h.map((v, k) => v - (HOLE[i] || h)[k]));
+console.log('neck hole moved (mm, out/up, front to back)', shift.map((m) => m.map((v) => (v * 1e3).toFixed(0)).join('/')).join(' '));
+if (process.env.HOLE) { console.log(JSON.stringify(here)); process.exit(); }
+const front0 = shift[0][1], back0 = shift[NH - 1][1];
+const follow = ([x, y, z]) => {
+  const a = Math.atan2(Math.abs(x), z - AX), f = clamp((a / Math.PI) * (NH - 1), 0, NH - 1.001), i = f | 0, [dr, dy] = mix([...shift[i], 0], [...shift[i + 1], 0], f - i), r = Math.hypot(x, z - AX), k = (r + dr) / r;
+  return [x * k, y + dy, AX + (z - AX) * k];
+};
 const NECK = [
   [[-0.0019, 1.6177, 0.1628], [0.0098, 1.6135, 0.1686]], [[0.0102, 1.6298, 0.1512], [0.0229, 1.6239, 0.1576]],
   [[0.0196, 1.6409, 0.1410], [0.0330, 1.6358, 0.1470]], [[0.0283, 1.6521, 0.1302], [0.0419, 1.6474, 0.1350]],
@@ -141,7 +169,7 @@ const NECK = [
   [[0.0691, 1.7448, -0.0402], [0.0752, 1.7323, -0.0465]], [[0.0531, 1.7428, -0.0483], [0.0559, 1.7287, -0.0540]],
   [[0.0355, 1.7414, -0.0526], [0.0368, 1.7265, -0.0568]], [[0.0176, 1.7405, -0.0546], [0.0185, 1.7252, -0.0575]],
   [[0, 1.7401, -0.0551], [0, 1.7246, -0.0576]],
-];
+].map((st) => st.map(follow));
 const smoothRow = (P, n, fix) => {                              // even out a polyline, ends handled by `fix`
   for (let it = 0; it < n; it++) { const Q = P.map((p, i) => (i && i < P.length - 1 ? mix(p, mul(add(P[i - 1], P[i + 1]), 0.5), 0.5) : p)); fix?.(Q); P = Q; }
   return P;
@@ -309,9 +337,10 @@ meta.collar.yoke = [];
 for (let x = -0.185; x < 0.186; x += 0.005) { const q = front(x, tip - 0.018 + 0.3 * Math.abs(x)); if (q) meta.collar.yoke.push(q); }
 meta.collar.tack = front(0, tip - 0.0035);
 // level yokes: the same line at a range of heights, 1 cm apart
-meta.collar.yokes = { top: 1.63, step: 0.01, rows: [] };
-for (let r = 0; r < 9; r++) { const row = []; for (let x = -0.185; x < 0.186; x += 0.01) row.push(front(x, 1.63 - r * 0.01) || 0); meta.collar.yokes.rows.push(row); }
-meta.collar.seam = 1.7141;                                         // the back neck seam the names hang from (m)
+const TOP = +(1.63 + front0).toFixed(4);
+meta.collar.yokes = { top: TOP, step: 0.01, rows: [] };
+for (let r = 0; r < 9; r++) { const row = []; for (let x = -0.185; x < 0.186; x += 0.01) row.push(front(x, TOP - r * 0.01) || 0); meta.collar.yokes.rows.push(row); }
+meta.collar.seam = +(1.7141 + back0).toFixed(4);                                         // the back neck seam the names hang from (m)
 fs.writeFileSync(META, JSON.stringify(meta, null, 1) + '\n');
 await io.write(GLB, doc);
 console.log(`${GLB} ${(fs.statSync(GLB).size / 1024).toFixed(0)} KB`);
